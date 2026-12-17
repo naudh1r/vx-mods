@@ -77,7 +77,8 @@ jobs:
       - name: Publish the release
         working-directory: mods/${{ inputs.mod }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          # A token of the repo owner's, when saved as RELEASE_TOKEN, publishes under their name.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           TAG: ${{ steps.pack.outputs.tag }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
