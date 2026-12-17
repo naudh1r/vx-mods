@@ -1,0 +1,93 @@
+name: Release a mod
+
+# Run from the Actions tab: builds one mod's folder at the head of main with vxmod, then publishes
+# the tag <id>-v<version> with the zip and vxmod.json attached. The version comes from the
+# folder's package.json, and the release notes from its README's section for that version.
+on:
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: The mod's folder
+        required: true
+        default: after-hours
+      kit:
+        description: The branch of venus-extracurriculars/build whose kit builds it
+        required: true
+        default: hooks/vxmod-build
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the mods
+        uses: actions/checkout@v4
+        with:
+          path: mods
+
+      - name: Check out the kit
+        uses: actions/checkout@v4
+        with:
+          repository: venus-extracurriculars/build
+          ref: ${{ inputs.kit }}
+          path: build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the kit
+        working-directory: build
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd packages/modkit
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Pack the mod
+        id: pack
+        working-directory: mods/${{ inputs.mod }}
+        run: |
+          node "$GITHUB_WORKSPACE/build/packages/modkit/bin/vxmod.mjs" pack
+          id=$(node -p "require('./release/vxmod.json').id")
+          name=$(node -p "require('./release/vxmod.json').name")
+          version=$(node -p "require('./release/vxmod.json').version")
+          zip="release/$id-$version.zip"
+          test -f "$zip"
+          echo "tag=$id-v$version" >> "$GITHUB_OUTPUT"
+          echo "title=$name $version" >> "$GITHUB_OUTPUT"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s "$zip")" >> "$GITHUB_OUTPUT"
+          # The README's section for this version, up to the next heading.
+          awk -v head="## $version" '$0 == head {on = 1; next} on && /^## / {exit} on' README.md > notes.md
+          test -s notes.md || { echo "README.md has no section \"## $version\""; exit 1; }
+
+      - name: Publish the release
+        working-directory: mods/${{ inputs.mod }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pack.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$TAG is already released: a release's zip is never replaced. Raise the version instead."
+            exit 1
+          fi
+          kit=$(git -C "$GITHUB_WORKSPACE/build" rev-parse HEAD)
+          {
+            cat notes.md
+            echo
+            echo "sha256 \`${{ steps.pack.outputs.sha256 }}\`, ${{ steps.pack.outputs.size }} bytes."
+            echo "Built with \`vxmod\` from venus-extracurriculars/build at \`$kit\`."
+          } > body.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "${{ steps.pack.outputs.title }}" --notes-file body.md \
+            "${{ steps.pack.outputs.zip }}" release/vxmod.json

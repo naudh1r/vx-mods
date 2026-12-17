@@ -16,14 +16,25 @@ Once a release is on the [approved list](https://github.com/venus-extracurricula
 To try one before that, add this repo as a source under **Mods → Sources**. Its mods are not
 reviewed until they are on the approved list.
 
-## Building
+## Releasing
 
-Each folder is built with `vxmod`, the command that comes with the game's mod kit,
-`@vx/modkit`. The kit is not on npm yet, so run it from a checkout of
-[`build`](https://github.com/venus-extracurriculars/build)'s `core`:
+Raise the version in the folder's `package.json`, add a `## <version>` section to its README with
+what changed, and push to `main`. Then run **Release a mod** from the Actions tab, with the
+folder's name. It builds the folder with `vxmod` and publishes the tag `<id>-v<version>` with the
+zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
+
+A release's zip is never replaced: the workflow refuses a version that is already released.
+
+## Building by hand
+
+Each folder is built with `vxmod`, the command that comes with the game's mod kit, `@vx/modkit`.
+The kit is not on npm yet, so build it from a checkout of
+[`build`](https://github.com/venus-extracurriculars/build):
 
 ```
-cd build/packages/modkit
+cd build
+npm ci --ignore-scripts
+cd packages/modkit
 npm ci
 npm run build
 cd path/to/vx-mods/after-hours
@@ -31,12 +42,7 @@ node path/to/build/packages/modkit/bin/vxmod.mjs pack
 ```
 
 `pack` writes `release/<id>-<version>.zip` and `release/vxmod.json`. The same source gives the
-same zip, so a release can be checked by building its tag and comparing the sha256.
-
-## Releases
-
-A tag is `<id>-v<version>`, such as `after-hours-v0.7.20`, on `main`. A release's zip is never
-replaced: a change is a new version.
+same zip, so a release can be checked by building its tag and comparing the sha256 its notes give.
 
 ## Licence
 
