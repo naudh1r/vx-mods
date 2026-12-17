@@ -7,9 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       mod:
-        description: The mod's folder
+        description: The mod's folder (a new mod's folder is added to this list)
         required: true
-        default: after-hours
+        type: choice
+        options:
+          - after-hours
+          - emoji-extended
       kit:
         description: The branch of venus-extracurriculars/build whose kit builds it
         required: true

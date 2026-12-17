@@ -20,8 +20,8 @@ reviewed until they are on the approved list.
 ## Releasing
 
 Raise the version in the folder's `package.json`, add a `## <version>` section to its README with
-what changed, and push to `main`. Then run **Release a mod** from the Actions tab, with the
-folder's name. It builds the folder with `vxmod` and publishes the tag `<id>-v<version>` with the
+what changed, and push to `main`. Then run **Release a mod** from the Actions tab and pick the
+folder. A new mod's folder is added to the workflow's `options` list first. It builds the folder with `vxmod` and publishes the tag `<id>-v<version>` with the
 zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
 
 A release's zip is never replaced: the workflow refuses a version that is already released.
