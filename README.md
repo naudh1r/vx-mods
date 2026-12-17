@@ -7,6 +7,7 @@ release is a tag with the mod's zip and `vxmod.json` attached.
 | Mod | Folder | What it does |
 |---|---|---|
 | After Hours | [`after-hours/`](after-hours) | A Busy status, and a night in your room to text before you sleep |
+| Emoji Extended | [`emoji-extended/`](emoji-extended) | Every emoji on the phone, in place of the row of eight |
 
 ## Installing
 
