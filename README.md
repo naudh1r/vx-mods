@@ -28,7 +28,8 @@ GitHub repository address, remove that entry to avoid duplicate listings.
 
 Raise the version in the folder's `package.json`, add a `## <version>` section to its README with
 what changed, and push to `main`. Then run **Release a mod** from the Actions tab and pick the
-folder. The workflow builds it with `vxmod` and publishes the tag `<id>-v<version>` with the
+folder. Enter the same version without a leading `v` for the run title. The workflow checks
+it against `package.json` before building with `vxmod` and publishes the tag `<id>-v<version>` with the
 zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
 It then adds the release to `vxsource.json`.
 

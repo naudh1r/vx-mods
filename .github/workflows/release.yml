@@ -1,4 +1,8 @@
 name: Release a mod
+run-name: >-
+  Release ${{ inputs.mod == 'after-hours' && 'After Hours' ||
+              inputs.mod == 'emoji-extended' && 'Emoji Extended' ||
+              inputs.mod }} ${{ inputs.version }}
 
 # Run from the Actions tab: builds one mod's folder at the head of main with vxmod, then publishes
 # the tag <id>-v<version> with the zip and vxmod.json attached. The version comes from the
@@ -13,6 +17,10 @@ on:
         options:
           - after-hours
           - emoji-extended
+      version:
+        description: Version from the selected mod's package.json (without v)
+        required: true
+        type: string
       kit:
         description: The branch of venus-extracurriculars/build whose kit builds it
         required: true
@@ -35,6 +43,17 @@ jobs:
         with:
           path: mods
           fetch-depth: 0
+
+      - name: Check the run title against the package version
+        working-directory: mods/${{ inputs.mod }}
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ "$REQUESTED_VERSION" != "$version" ]]; then
+            echo "::error::Run the workflow again with version $version from package.json."
+            exit 1
+          fi
 
       - name: Check out the kit
         uses: actions/checkout@v4
