@@ -4,7 +4,7 @@ import { AFTER_HOURS_MOD, afterHoursText } from './shared/afterHoursText'
 export default {
   id: AFTER_HOURS_MOD,
   name: afterHoursText.name,
-  game: '0.9.2',
+  game: '>=0.9.2 <=0.9.4',
   scope: 'anytime',
   defaultOn: false,
   blurb: afterHoursText.blurb,
