@@ -14,6 +14,10 @@
         {
           "url": "https://raw.githubusercontent.com/naudh1r/vx-mods/main/after-hours/art/screenshots/02-night.webp",
           "caption": "Text from your room at night before going to sleep."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/naudh1r/vx-mods/main/after-hours/art/screenshots/03-late-night-reply.webp",
+          "caption": "Send a late-night text and get a reply the next morning."
         }
       ],
       "releases": [
