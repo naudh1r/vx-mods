@@ -14,15 +14,26 @@ release is a tag with the mod's zip and `vxmod.json` attached.
 Once a release is on the [approved list](https://github.com/venus-extracurriculars/mods), open
 **Mods → Browse** in the game and install it from there.
 
-To try one before that, add this repo as a source under **Mods → Sources**. Its mods are not
-reviewed until they are on the approved list.
+For the covers, screenshots and changelogs, paste this address into **Mods → Sources**,
+choose **Add source**, then open **Browse**.
+
+```text
+https://raw.githubusercontent.com/naudh1r/vx-mods/main/vxsource.json
+```
+
+This is a custom source. The game marks its mods as unreviewed. If you already added the
+GitHub repository address, remove that entry to avoid duplicate listings.
 
 ## Releasing
 
 Raise the version in the folder's `package.json`, add a `## <version>` section to its README with
 what changed, and push to `main`. Then run **Release a mod** from the Actions tab and pick the
-folder. A new mod's folder is added to the workflow's `options` list first. It builds the folder with `vxmod` and publishes the tag `<id>-v<version>` with the
+folder. The workflow builds it with `vxmod` and publishes the tag `<id>-v<version>` with the
 zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
+It then adds the release to `vxsource.json`.
+
+Write one bullet per change (up to 40, each at most 500 characters). For a new mod, add its
+folder to the workflow's `options` and its entry to the catalogue with an empty `releases` array.
 
 A release's zip is never replaced: the workflow refuses a version that is already released.
 

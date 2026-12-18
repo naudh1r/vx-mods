@@ -27,12 +27,14 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out the mods
         uses: actions/checkout@v4
         with:
           path: mods
+          fetch-depth: 0
 
       - name: Check out the kit
         uses: actions/checkout@v4
@@ -74,6 +76,10 @@ jobs:
           awk -v head="## $version" '$0 == head {on = 1; next} on && /^## / {exit} on' README.md > notes.md
           test -s notes.md || { echo "README.md has no section \"## $version\""; exit 1; }
 
+      - name: Prepare the Browse listing
+        working-directory: mods/${{ inputs.mod }}
+        run: node ../.github/update-source.mjs
+
       - name: Publish the release
         working-directory: mods/${{ inputs.mod }}
         env:
@@ -95,3 +101,15 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "${{ steps.pack.outputs.title }}" --notes-file body.md \
             "${{ steps.pack.outputs.zip }}" release/vxmod.json
+
+      - name: Publish the Browse listing
+        working-directory: mods
+        env:
+          TAG: ${{ steps.pack.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add vxsource.json
+          git commit -m "List $TAG in Browse"
+          git pull --rebase origin main
+          git push origin HEAD:main
