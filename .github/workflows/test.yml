@@ -1,0 +1,82 @@
+name: Test the mods
+run-name: >-
+  Test the mods against ${{ github.event_name == 'schedule' && 'core and main' || inputs.base || 'core' }}
+
+# Runs every mod's tests inside a checkout of venus-extracurriculars/build, all mods together,
+# then packs and checks each one with vxmod as a release would. On a push or pull request it tests
+# against core, whose kit builds the releases; once a week against core and main, so a change on
+# either shows here without a push.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The branch of venus-extracurriculars/build to test against
+        required: true
+        type: choice
+        options:
+          - core
+          - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Against ${{ matrix.base }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ${{ github.event_name == 'schedule' && fromJSON('["core","main"]') || fromJSON(format('["{0}"]', inputs.base || 'core')) }}
+    steps:
+      - name: Check out the mods
+        uses: actions/checkout@v4
+        with:
+          path: mods
+
+      - name: Check out the game
+        uses: actions/checkout@v4
+        with:
+          repository: venus-extracurriculars/build
+          ref: ${{ matrix.base }}
+          path: build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the game and build the kit
+        working-directory: build
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd packages/modkit
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Run the mods' tests
+        run: node mods/.github/test-mods.mjs build
+
+      - name: Pack and check each mod
+        if: ${{ !cancelled() }}
+        working-directory: mods
+        run: |
+          status=0
+          for dir in */; do
+            mod=${dir%/}
+            test -f "$mod/package.json" || continue
+            echo "::group::$mod"
+            (
+              cd "$mod"
+              node "$GITHUB_WORKSPACE/build/packages/modkit/bin/vxmod.mjs" pack &&
+              node "$GITHUB_WORKSPACE/build/packages/modkit/bin/vxmod.mjs" check release/*.zip
+            ) || { echo "::error::$mod does not pack or check against ${{ matrix.base }}"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status

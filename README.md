@@ -27,8 +27,8 @@ GitHub repository address, remove that entry to avoid duplicate listings.
 ## Releasing
 
 Raise the version in the folder's `package.json`, add a `## <version>` section to its README with
-what changed, and push to `main`. Then run **Release a mod** from the Actions tab and pick the
-folder. Enter the same version without a leading `v` for the run title. The workflow checks
+what changed, and push to `main`. Once **Test the mods** passes on that push, run **Release a
+mod** from the Actions tab and pick the folder. Enter the same version without a leading `v` for the run title. The workflow checks
 it against `package.json` before building with `vxmod` and publishes the tag `<id>-v<version>` with the
 zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
 It then adds the release to `vxsource.json`.
@@ -37,6 +37,23 @@ Write one bullet per change (up to 40, each at most 500 characters). For a new m
 folder to the workflow's `options` and its entry to the catalogue with an empty `releases` array.
 
 A release's zip is never replaced: the workflow refuses a version that is already released.
+
+## Testing
+
+A mod's tests go in a `test/` folder beside its `src/`. They run inside the game, not here:
+**Test the mods** copies every folder as it is into a checkout of
+[`build`](https://github.com/venus-extracurriculars/build) at `vxmods/<id>/`, runs all the mods'
+tests together with the game's Vitest setup, then packs and checks each mod with `vxmod`. It runs
+on every push and pull request against `core`, whose kit builds the releases, and once a week
+against `core` and `main`. Run it from the Actions tab to test against either. A test's folder
+never reaches the zip.
+
+In a test, `@vx/modkit/*` is the kit, as in the mod, and `@game/*` is the checkout's root, for the
+game's test fixtures (`@game/test/fixtures`). To run them by hand, with the kit built as below:
+
+```
+node .github/test-mods.mjs path/to/build [mod...]
+```
 
 ## Building by hand
 
