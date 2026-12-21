@@ -254,6 +254,43 @@
       ],
       "releases": [
         {
+          "version": "1.1.0",
+          "zip": "https://github.com/naudh1r/vx-mods/releases/download/emoji-extended-v1.1.0/emoji-extended-1.1.0.zip",
+          "size": 4738689,
+          "sha256": "99002ced0cbf5713b7c6b7ef213dbaa99478a8b0110766395d1be7c49bda4356",
+          "manifest": {
+            "manifest": 1,
+            "id": "emoji-extended",
+            "name": "Emoji Extended",
+            "author": "naudh1r",
+            "version": "1.1.0",
+            "blurb": "OpenMoji artwork on the phone, with flags, search, recent and frequently used emoji. Pick a skin tone and send up to three emoji on their own to see them large. Works offline.",
+            "source": "https://github.com/naudh1r/vx-mods",
+            "kit": "0.7.0",
+            "hooks": [
+              "emojiTool",
+              "sentText",
+              "renderer:gestures",
+              "renderer:quietLift",
+              "renderer:quietPress",
+              "renderer:registerHooks",
+              "renderer:useDismissLayer"
+            ],
+            "game": ">=0.9.2 <=0.9.4",
+            "main": false,
+            "scope": "anytime",
+            "defaultOn": false,
+            "offNote": "The phone goes back to its row of eight. What you sent stays as you sent it."
+          },
+          "changes": [
+            "Bundle offline OpenMoji 17 artwork for 3,944 Unicode sequences, including flags, with 1,914 base choices and 330 sets of five tones.",
+            "Show the smiley immediately and prepare recent emoji during idle time. Replace per-glyph canvas encoding with small WebP sheets.",
+            "Add frequently used emoji, keyword and alias search, a clear button, a hover and focus preview and arrow-key navigation.",
+            "Keep the panel on the stage near its edges and avoid picking while confirming an IME composition in search.",
+            "Skip segmentation for ASCII, preserve text presentation and improve handling of keycaps, flags and toned gestures."
+          ]
+        },
+        {
           "version": "1.0.0",
           "zip": "https://github.com/naudh1r/vx-mods/releases/download/emoji-extended-v1.0.0/emoji-extended-1.0.0.zip",
           "size": 23197,
