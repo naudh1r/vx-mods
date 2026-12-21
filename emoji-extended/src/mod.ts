@@ -3,7 +3,7 @@ import type { ModSpec } from '@vx/modkit/shared'
 export default {
   id: 'emoji-extended',
   name: 'Emoji Extended',
-  game: '0.9.2',
+  game: '>=0.9.2 <=0.9.4',
   scope: 'anytime',
   defaultOn: false,
   blurb:
