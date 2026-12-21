@@ -24,7 +24,7 @@ on:
       kit:
         description: The branch of venus-extracurriculars/build whose kit builds it
         required: true
-        default: hooks/vxmod-build
+        default: core
 
 permissions:
   contents: write
@@ -96,7 +96,6 @@ jobs:
           test -s notes.md || { echo "README.md has no section \"## $version\""; exit 1; }
 
       - name: Prepare the Browse listing
-        if: inputs.mod != 'emoji-extended'
         working-directory: mods/${{ inputs.mod }}
         run: node ../.github/update-source.mjs
 
@@ -123,7 +122,6 @@ jobs:
             "${{ steps.pack.outputs.zip }}" release/vxmod.json
 
       - name: Publish the Browse listing
-        if: inputs.mod != 'emoji-extended'
         working-directory: mods
         env:
           TAG: ${{ steps.pack.outputs.tag }}

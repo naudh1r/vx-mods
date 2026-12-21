@@ -31,7 +31,7 @@ what changed, and push to `main`. Then run **Release a mod** from the Actions ta
 folder. Enter the same version without a leading `v` for the run title. The workflow checks
 it against `package.json` before building with `vxmod` and publishes the tag `<id>-v<version>` with the
 zip and `vxmod.json` attached, the README's section as its notes, and the zip's sha256.
-It then adds the release to `vxsource.json`. Emoji Extended ships with the game, so its releases stay off this list.
+It then adds the release to `vxsource.json`.
 
 Write one bullet per change (up to 40, each at most 500 characters). For a new mod, add its
 folder to the workflow's `options` and its entry to the catalogue with an empty `releases` array.
