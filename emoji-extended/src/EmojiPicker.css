@@ -162,14 +162,6 @@
   font: 400 26px/1 var(--font-body);
 }
 
-/* An emoji drawn once as a picture, at the size the glyph stands. */
-.vu-emoji-pic {
-  display: block;
-  width: 30px;
-  height: 30px;
-  pointer-events: none;
-}
-
 .vu-emoji-tones .vu-emoji-cell {
   width: 44px;
   height: 32px;
@@ -178,4 +170,59 @@
 
 .vu-emoji-cell--on {
   background: var(--vu-tint);
+}
+
+.vu-emoji-grid .vu-emoji-cell {
+  min-width: 0;
+  font-size: 32px;
+}
+.vu-emoji-cell:focus-visible,
+.vu-emoji-grid .vu-emoji-cell:hover {
+  background: var(--vu-tint);
+  outline: 2px solid var(--vu-accent);
+  outline-offset: -2px;
+}
+.vu-emoji-preview {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  gap: 12px;
+  padding: 6px 8px 0;
+  border-top: 2px solid var(--vu-tint);
+  font-size: 38px;
+}
+.vu-emoji-preview > div {
+  min-width: 0;
+  flex: 1;
+}
+.vu-emoji-preview strong,
+.vu-emoji-preview small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+}
+.vu-emoji-preview small {
+  color: var(--vu-text-muted);
+  font-size: 12px;
+}
+.vu-emoji-tab {
+  min-width: 0;
+}
+
+/* On cold open, reveal the short history as a group once its pages have decoded. */
+.vu-emoji-grid[data-recent]:has(.vu-emoji-art[data-loading]) .vu-emoji-cell {
+  visibility: hidden;
+}
+.vu-emoji-grid[data-recent]:has(.vu-emoji-art[data-loading])::before {
+  content: '…';
+  grid-column: 1 / -1;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  color: var(--vu-text-muted);
+}
+.vu-emoji-tone .vu-emoji-art {
+  font-size: 25px;
 }

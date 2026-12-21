@@ -2,61 +2,32 @@
 
 By **naudh1r**.
 
-Every emoji on the phone, in place of the row of eight under the texting box.
+Turn it on in Mods to replace the row of eight beside the phone's composer with a smiley.
+It works offline. The picker and supported sent messages use OpenMoji colour artwork.
 
-## Playing
+## Using the picker
 
-- **Emoji Extended** is off until you switch it on in Mods. It can be switched on or off at any time.
-- A smiley stands beside the box, level with Send. It opens a panel over the box: a search, a
-  skin-tone hand, a row of tabs and the emoji under them. A press puts the emoji in at the caret
-  and the panel stays open for the next; Escape, a right-click or a press outside closes it.
-- The tabs are Recent, Smileys, People, Animals and nature, Food and drink, Activities, Travel and
-  places, Objects and Symbols. Recent comes first, the last 24 you used, newest first; until you
-  have used any it holds the phone's own eight.
-- Search matches the start of any word of an emoji's name ("heart", "cat"); Enter in it puts in
-  the first match and never sends the message.
-- The hand beside the search sets one skin tone, or the default yellow, for every hand and person
-  that has one. Recent emoji are kept untoned and drawn in the tone in force.
-- Emoji in texts, posts and comments stand a size up from the words around them, so they are as
-  tall as the letters. A text or comment of nothing but one to three emoji is drawn big, a text
-  with no bubble behind it. A one-line preview, such as a Notifications row, stays small.
-- What is sent and saved is the text as typed: the AI reads and writes emoji as it always has.
-  Switching the mod off brings the row of eight back and draws everything as plain text again.
+- Pick several emoji at the caret without closing the panel. Escape, right-click outside a field or a press outside the panel closes it.
+- Recent starts with the phone's eight and keeps up to 24 distinct picks. The star ranks that same history by use. Each pick earns a point, and a point loses half its weight every seven days. Recency breaks ties.
+- Search across categories by name, keyword or alias. Try `lol`, `:joy:`, `phoenix` or a country name. Hover or focus a cell to see its name and alias. Aliases work in picker search only.
+- Press Down from the focused smiley to open search, or Down from search to enter the results. Use the arrows to move, Up from the first row to return to search, and Enter to pick. Enter in search picks its first result.
+- The hand changes the tone on supported people and gestures, including in Recent. Choose yellow to reset. The tone selector offers one tone at a time. Incoming mixed-tone sequences can still display their own artwork.
+- One to three emoji with no caption appear large in supported messages. Ordinary text uses smaller inline pictures. One-line previews can request inline sizing. The phone can omit the bubble behind large emoji.
+- The native input, unhooked screens and messages with the mod disabled use the system font. Flags or newer emoji may look different there. If a picture is missing, the mod falls back to the original characters.
 
-## What it costs
+## Data and compatibility
 
-No AI calls and nothing in the save. The recent list and the skin tone are kept on this computer
-(`localStorage`, key `vu-emoji:prefs`), beside no save. The emoji list is a 42 KB file loaded the
-first time a panel opens.
+Only Unicode text is inserted. There are no new AI calls, save migrations or remote image requests.
+The existing localStorage key `vu-emoji:prefs` stores recent picks, frequency scores and tone on this device. If storage is blocked the picker still works for the session.
+The installed mod implements `emojiTool` and `sentText`. A comment box or preview must use those hooks to get the corresponding enhancement. The composer controls undo, focus and caret behavior.
 
-## How it draws
+## 1.1.0
 
-- The emoji are the system's own font, Windows 11's on Windows, so they match every other emoji
-  in the game. Country flags are left out, Windows drawing them as two letters; the other flags
-  are under Symbols. The list stops at Emoji 15.0, what Windows 11's font draws.
-- The panel stands on the stage itself, over the window it was opened from, its corner set against
-  the smiley's, so a short post or a reply box deep in a thread never cuts it off.
-- The grid puts only the rows in view on the page, about ten of them, and swaps rows in as it
-  scrolls; the scrollbar still measures the whole tab.
-- Each emoji in view is drawn once by the system font into a small picture, and the grid shows
-  the picture. Colour emoji are slow to draw, and a grid of pictures scrolls without redrawing
-  them. The pictures are drawn a few milliseconds' worth a frame, in the order shown, so a slow
-  machine draws fewer a frame rather than dropping one; until its picture is ready a cell shows
-  the emoji as text.
-- An emoji is told apart from text by Unicode's own rule: one drawn as an emoji by default (☕ and
-  😂 alike), or one with the emoji selector, a joiner or a keycap. ©, ™, a bare ❤ and digits stay
-  text.
-
-## Updating the emoji list
-
-`scripts/emojiData.mjs` builds `src/emojiData.json` from Unicode's
-`emoji-test.txt`:
-
-```
-node scripts/emojiData.mjs path/to/emoji-test.txt
-```
-
-Raise `MAX_VERSION` in the script once Windows draws a newer Emoji version.
+- Bundle offline OpenMoji 17 artwork for 3,944 Unicode sequences, including flags, with 1,914 base choices and 330 sets of five tones.
+- Show the smiley immediately and prepare recent emoji during idle time. Replace per-glyph canvas encoding with small WebP sheets.
+- Add frequently used emoji, keyword and alias search, a clear button, a hover and focus preview and arrow-key navigation.
+- Keep the panel on the stage near its edges and avoid picking while confirming an IME composition in search.
+- Skip segmentation for ASCII, preserve text presentation and improve handling of keycaps, flags and toned gestures.
 
 ## 1.0.0
 
@@ -67,15 +38,30 @@ Raise `MAX_VERSION` in the script once Windows draws a newer Emoji version.
 - Built from its own folder in `naudh1r/vx-mods` with `vxmod`, no longer part of the game.
   Your recent emoji and skin tone are kept.
 
-## Where the code is
+## Building
 
-| File | What it does |
-| --- | --- |
-| `src/mod.ts` | Says what the mod is: its id, name and blurb |
-| `src/renderer.ts` | Registers `emojiTool` (the smiley and its panel, loaded when first drawn) and `sentText` |
-| `src/EmojiPicker.tsx` | Draws the smiley, the panel, its tabs, search and tones, the rows in view and the pictures drawn of them |
-| `src/EmojiText.tsx` | Draws sent text with its emoji a size up, and a message of one to three drawn big |
-| `src/emojiData.json` | Lists every emoji the panel offers, by tab, with its name and whether it takes a tone |
-| `src/emojiPrefs.ts` | Keeps the recent list and the skin tone on this computer |
-| `src/EmojiPicker.css`, `src/EmojiText.css` | Dress the panel, and emoji among words and drawn big |
-| `scripts/emojiData.mjs` | Builds the emoji list from Unicode's file |
+The generated artwork and data are checked in. With the release kit built, run these commands from this folder.
+
+```sh
+node "$KIT/bin/vxmod.mjs" pack
+node "$KIT/bin/vxmod.mjs" check release/emoji-extended-1.1.0.zip
+```
+
+For regeneration, use Python 3.11+ with Pillow 12.3.0 (libwebp 1.6.0 for the recorded build).
+Run `node scripts/emojiData.mjs` or pass a cache directory as the first argument. Set `PYTHON` to choose an interpreter.
+The first run fetches three checksum-verified inputs. Subsequent runs can use the cache offline.
+The script verifies Unicode and artwork coverage, all five simple variants per tone set, tile uniqueness and lossless round trips.
+It regenerates the JSON under `src/`, credits and 3×3 pages under `assets/openmoji/`.
+Each 72 px picture has a two-pixel transparent gutter. Keep the page geometry in sync with EmojiArt.tsx and EmojiText.css.
+
+The kit copies assets beside the renderer and serves them under the installed mod's `vxmod://emoji-extended/` address.
+Keep the ID stable. A built-in host integration needs its own asset routing. See [verification notes](VERIFICATION.md) for the exact test scope.
+
+## Credits and licences
+
+Emoji artwork and search metadata by [OpenMoji](https://openmoji.org/), [release 17.0.0](https://github.com/hfg-gmuend/openmoji/releases/tag/17.0.0).
+The colour PNGs were arranged into lossless WebP pages and the metadata was filtered and normalized.
+These assets remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+See [credits](assets/openmoji/CREDITS.txt), [changes](assets/openmoji/NOTICE.txt) and the [licence](assets/openmoji/CC-BY-SA-4.0.txt).
+Unicode Emoji 17.0 data © Unicode, Inc. under the [Unicode licence](assets/UNICODE-LICENSE.txt).
+The independent mod code retains the repository's AGPL-3.0-only licence.

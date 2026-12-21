@@ -1,89 +1,96 @@
 import { useSyncExternalStore } from 'react'
+import tones from './emojiTones.json'
 
-/**
- * The emoji the player reached for last and the skin tone his hands and people are drawn in.
- * Kept on this computer, beside no save: it is how he types, not something a playthrough
- * depends on.
- */
-
+const variants: Record<string, string[]> = tones
 const KEPT = 'vu-emoji:prefs'
-
-/** How many recent emoji are kept; the composer's row shows the first of them. */
-export const RECENT_KEPT = 24
-
-/** What the row offers before he has picked anything. */
-const FIRST_RECENT = ['😂', '😭', '❤️', '👍', '🍆', '😳', '🔥', '🥺']
-
-/** The five skin-tone modifiers, light to dark; no tone is the default yellow. */
-export const SKIN_TONES = [0x1f3fb, 0x1f3fc, 0x1f3fd, 0x1f3fe, 0x1f3ff] as const
-
-interface Kept {
-  recent: string[]
-  /** An index into {@link SKIN_TONES}, or null for the default yellow. */
-  tone: number | null
-}
-
-function kept(): Kept {
-  try {
-    const raw = localStorage.getItem(KEPT)
-    const read = raw ? (JSON.parse(raw) as Partial<Kept>) : {}
-    const recent = Array.isArray(read.recent)
-      ? read.recent.filter((one): one is string => typeof one === 'string').slice(0, RECENT_KEPT)
-      : []
-    const tone =
-      typeof read.tone === 'number' && read.tone >= 0 && read.tone < SKIN_TONES.length
-        ? read.tone
-        : null
-    return { recent: recent.length > 0 ? recent : FIRST_RECENT, tone }
-  } catch {
-    return { recent: FIRST_RECENT, tone: null }
-  }
-}
-
-function keep(state: Kept): void {
-  try {
-    localStorage.setItem(KEPT, JSON.stringify({ recent: state.recent, tone: state.tone }))
-  } catch {
-    // A browser that keeps nothing still types; the row starts over next time.
-  }
-}
-
-interface EmojiPrefsState extends Kept {
-  /** Puts an emoji, untoned, at the front of the recent list. */
-  used: (emoji: string) => void
-  setTone: (tone: number | null) => void
-}
-
-let state: EmojiPrefsState
-const listeners = new Set<() => void>()
-
-function set(change: Partial<Kept>): void {
-  state = { ...state, ...change }
-  keep(state)
-  for (const listener of listeners) listener()
-}
-
-state = {
-  ...kept(),
-  used: (emoji) => set({ recent: [emoji, ...state.recent.filter((one) => one !== emoji)].slice(0, RECENT_KEPT) }),
-  setTone: (tone) => set({ tone })
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-/** One part of the prefs, drawn again whenever it changes; `getState` reads them outside a render. */
-export const useEmojiPrefs = Object.assign(
-  <T>(pick: (prefs: EmojiPrefsState) => T): T => useSyncExternalStore(subscribe, () => pick(state)),
-  { getState: (): EmojiPrefsState => state }
-)
-
-/** A hand or a person in a skin tone: the tone after its first code point, its FE0F dropped. */
+const LIMIT = 24
+const WEEK = 7 * 86400000
+const initial = ['😂', '😭', '❤️', '👍', '🍆', '😳', '🔥', '🥺']
 export function tonedEmoji(emoji: string, tone: number | null): string {
-  if (tone === null) return emoji
-  const points = [...emoji].map((char) => char.codePointAt(0) ?? 0)
-  const rest = points[1] === 0xfe0f ? points.slice(2) : points.slice(1)
-  return String.fromCodePoint(points[0], SKIN_TONES[tone], ...rest)
+  return tone === null || !Object.hasOwn(variants, emoji) ? emoji : (variants[emoji][tone] ?? emoji)
 }
+
+type Usage = [string, number, number]
+interface Preferences {
+  recent: string[]
+  tone: number | null
+  usage: Usage[]
+}
+
+function read(): Preferences {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEPT) ?? '{}')
+    const recent = Array.isArray(data.recent)
+      ? [
+          ...new Set<string>(
+            data.recent.filter((g: unknown) => typeof g === 'string' && g && g.length <= 64)
+          )
+        ].slice(0, LIMIT)
+      : []
+    const usage = Array.isArray(data.usage)
+      ? data.usage
+          .filter(
+            (u: unknown) =>
+              Array.isArray(u) &&
+              recent.includes(u[0]) &&
+              Number.isFinite(u[1]) &&
+              u[1] > 0 &&
+              Number.isFinite(u[2])
+          )
+          .slice(0, LIMIT)
+      : []
+    return {
+      recent: recent.length ? recent : initial,
+      tone: Number.isInteger(data.tone) && data.tone >= 0 && data.tone < 5 ? data.tone : null,
+      usage
+    }
+  } catch {
+    return { recent: initial, tone: null, usage: [] }
+  }
+}
+
+let prefs = read()
+const listeners = new Set<() => void>()
+function update(next: Preferences) {
+  prefs = next
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(prefs))
+  } catch {
+    /* Continue with session preferences. */
+  }
+  listeners.forEach((listener) => listener())
+}
+
+function score(glyph: string, now: number): number {
+  const previous = prefs.usage.find(([g]) => g === glyph)
+  return previous ? previous[1] * 2 ** (-Math.max(0, now - previous[2]) / WEEK) : 0
+}
+
+export function frequent(): string[] {
+  const now = Date.now()
+  return [...prefs.recent].sort((a, b) => score(b, now) - score(a, now))
+}
+
+export function used(glyph: string) {
+  const now = Date.now()
+  const recent = [glyph, ...prefs.recent.filter((g) => g !== glyph)].slice(0, LIMIT)
+  const usage: Usage[] = [
+    [glyph, score(glyph, now) + 1, now],
+    ...prefs.usage.filter(([g]) => g !== glyph && recent.includes(g))
+  ]
+  update({ ...prefs, recent, usage })
+}
+
+export function setTone(tone: number | null) {
+  if (prefs.tone !== tone) update({ ...prefs, tone })
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export const preferences = () => prefs
+export const useEmojiPrefs = () => useSyncExternalStore(subscribe, preferences)

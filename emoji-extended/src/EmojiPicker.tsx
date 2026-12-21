@@ -11,12 +11,18 @@ import {
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { gestures, quietLift, quietPress, useDismissLayer } from '@vx/modkit/renderer'
-import { tonedEmoji, useEmojiPrefs } from './emojiPrefs'
+import { tonedEmoji, useEmojiPrefs, used, setTone, frequent } from './emojiPrefs'
+import { Artwork } from './EmojiArt'
+import {
+  groups,
+  search,
+  alias,
+  fromHistory,
+  warmPicker,
+  warmSmileys,
+  type Entry
+} from './catalogue'
 import './EmojiPicker.css'
-
-/** One emoji as the catalogue lists it: the glyph, its name, and a 1 where it takes a tone. */
-type Entry = [string, string, 1?]
-type Catalogue = Record<string, Entry[]>
 
 /** The tabs, in the catalogue's own order, each with its icon; recent comes first. */
 const TABS: Array<{ id: string; label: string; icon: JSX.Element }> = [
@@ -29,6 +35,11 @@ const TABS: Array<{ id: string; label: string; icon: JSX.Element }> = [
         <polyline points="12 6 12 12 16 14" />
       </>
     )
+  },
+  {
+    id: 'frequent',
+    label: 'Frequently used',
+    icon: <path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />
   },
   {
     id: 'smileys',
@@ -119,51 +130,12 @@ const TABS: Array<{ id: string; label: string; icon: JSX.Element }> = [
     icon: (
       <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
     )
-  }
+  },
+  { id: 'flags', label: 'Flags', icon: <path d="M5 22V3h14l-3 5 3 5H5" /> }
 ]
 
 /** The hand the tone button shows, and each tone is offered on. */
 const TONE_HAND = '✋'
-
-/**
- * Each emoji the grid has shown, drawn once by the system's own emoji font into a small picture.
- * A grid of pictures scrolls cheaply; a grid of colour glyphs is redrawn glyph by glyph, which
- * Windows does slowly enough to stutter.
- */
-const pictures = new Map<string, string>()
-
-/** The picture's side, about twice the size it is shown, so a zoomed stage keeps it sharp. */
-const PICTURE_SIDE = 64
-
-let canvas: HTMLCanvasElement | null = null
-
-/** Draws one glyph and hands its picture on once encoded, which Chromium does off the page's thread. */
-function drawPicture(glyph: string, done: (picture: string) => void): void {
-  canvas ??= document.createElement('canvas')
-  canvas.width = PICTURE_SIDE
-  canvas.height = PICTURE_SIDE
-  const ink = canvas.getContext('2d')
-  if (!ink) return
-  ink.clearRect(0, 0, PICTURE_SIDE, PICTURE_SIDE)
-  ink.font = `${PICTURE_SIDE * 0.8}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`
-  ink.textAlign = 'center'
-  ink.textBaseline = 'alphabetic'
-  // Centred on the glyph's own ink rather than the font's line.
-  const size = ink.measureText(glyph)
-  const top = size.actualBoundingBoxAscent
-  const bottom = size.actualBoundingBoxDescent
-  ink.fillText(glyph, PICTURE_SIDE / 2, PICTURE_SIDE / 2 + (top - bottom) / 2)
-  // The bitmap is copied at the call, so the canvas is free for the next glyph at once.
-  canvas.toBlob((blob) => {
-    if (blob) done(URL.createObjectURL(blob))
-  })
-}
-
-/**
- * How long a frame spends drawing pictures, in milliseconds: a fast machine draws many in it and a
- * slow one a few, and neither drops a frame for it.
- */
-const DRAWING_A_FRAME = 4
 
 /** The grid's columns, and each row's height in pixels, as `EmojiPicker.css` lays them out. */
 const COLUMNS = 8
@@ -172,16 +144,6 @@ const ROW = 42
 /** Rows the grid shows at once, and the rows kept on either side so a quick scroll finds them. */
 const ROWS_SHOWN = 7
 const ROWS_SPARE = 3
-
-/** Glyphs being drawn, so a tab opened twice in quick succession does not draw one twice. */
-const drawing = new Set<string>()
-
-/** Loaded the first time a picker opens, so a phone nobody types emoji on never carries it. */
-let catalogue: Promise<Catalogue> | null = null
-function loadCatalogue(): Promise<Catalogue> {
-  catalogue ??= import('./emojiData.json').then((module) => module.default as unknown as Catalogue)
-  return catalogue
-}
 
 function Icon({ children }: { children: JSX.Element }): JSX.Element {
   return (
@@ -218,6 +180,25 @@ export function EmojiButton({
   const shut = !open || dead
   useDismissLayer(() => setOpen(false), !shut)
 
+  useEffect(() => {
+    if (dead) {
+      setOpen(false)
+      return
+    }
+    let live = true
+    let id = window.requestIdleCallback(
+      () => {
+        void warmPicker().then(() => {
+          if (live) id = window.requestIdleCallback(warmSmileys)
+        })
+      },
+      { timeout: 500 }
+    )
+    return () => {
+      live = false
+      window.cancelIdleCallback(id)
+    }
+  }, [dead])
   // A press anywhere outside the button and its panel closes it.
   useEffect(() => {
     if (shut) return
@@ -244,14 +225,24 @@ export function EmojiButton({
       const box = stage.getBoundingClientRect()
       // The browser build zooms the stage rather than the page: a rect over the stage's own width.
       const scale = box.width / stage.offsetWidth || 1
-      panel.style.setProperty('right', `${(box.right - button.right) / scale}px`)
-      panel.style.setProperty('bottom', `${(box.bottom - button.top) / scale + 10}px`)
+      const x = (button.right - box.left) / scale - panel.offsetWidth
+      const above = (button.top - box.top) / scale - panel.offsetHeight - 10
+      const y = above >= 8 ? above : (button.bottom - box.top) / scale + 10
+      panel.style.left = Math.max(8, Math.min(x, stage.offsetWidth - panel.offsetWidth - 8)) + 'px'
+      panel.style.top = Math.max(8, Math.min(y, stage.offsetHeight - panel.offsetHeight - 8)) + 'px'
     }
     place()
-    window.addEventListener('scroll', place, true)
+    const moved = (event: Event) => {
+      if (!(event.target instanceof Node && layer.current?.contains(event.target))) place()
+    }
+    const observer = new ResizeObserver(place)
+    if (layer.current) observer.observe(layer.current)
+    if (root.current?.parentElement) observer.observe(root.current.parentElement)
+    window.addEventListener('scroll', moved, true)
     window.addEventListener('resize', place)
     return () => {
-      window.removeEventListener('scroll', place, true)
+      observer.disconnect()
+      window.removeEventListener('scroll', moved, true)
       window.removeEventListener('resize', place)
     }
   }, [shut, stage])
@@ -265,13 +256,22 @@ export function EmojiButton({
         className={`vu-square vu-emoji-open${open && !dead ? ' vu-emoji-open--on' : ''}`}
         aria-label="Emoji"
         aria-expanded={!shut}
+        onFocus={warmPicker}
+        onPointerEnter={warmPicker}
         disabled={dead}
         {...gestures(dead, quietLift, quietPress)}
         // The field being typed in keeps its caret through the press.
         onMouseDown={(e) => e.preventDefault()}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setOpen(true)
+            requestAnimationFrame(() => layer.current?.querySelector('input')?.focus())
+          }
+        }}
         onClick={() => setOpen((was) => !was)}
       >
-        <Icon>{TABS[1].icon}</Icon>
+        <Icon>{TABS[2].icon}</Icon>
       </motion.button>
       {!shut &&
         stage &&
@@ -286,9 +286,11 @@ export function EmojiButton({
 }
 
 function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Element {
-  const [all, setAll] = useState<Catalogue | null>(null)
-  const recent = useEmojiPrefs((s) => s.recent)
-  const tone = useEmojiPrefs((s) => s.tone)
+  const { recent, tone } = useEmojiPrefs()
+  const [hover, setHover] = useState<Entry | null>(null)
+  const [active, setActive] = useState(0)
+  const searchBox = useRef<HTMLInputElement>(null)
+  const focusNext = useRef(false)
   const [tab, setTab] = useState('recent')
   const [query, setQuery] = useState('')
   const [toning, setToning] = useState(false)
@@ -296,32 +298,19 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
   // The first row scrolled into view: only the rows around it are on the page.
   const [topRow, setTopRow] = useState(0)
 
-  useEffect(() => {
-    let live = true
-    void loadCatalogue().then((loaded) => live && setAll(loaded))
-    return () => {
-      live = false
-    }
-  }, [])
-
-  // Every listed emoji by its glyph, so a recent one knows its name and whether it takes a tone.
-  const byGlyph = useMemo(
-    () => new Map(Object.values(all ?? {}).flat().map((entry) => [entry[0], entry])),
-    [all]
+  const words = query.trim().toLowerCase().replace(/^:|:$/g, '')
+  const shown = useMemo(
+    () =>
+      words
+        ? search(words)
+        : tab === 'recent'
+          ? fromHistory(recent)
+          : tab === 'frequent'
+            ? fromHistory(frequent())
+            : groups[tab],
+    [words, tab, recent]
   )
-
-  const words = query.trim().toLowerCase()
-  // Worked out once a tab or a search, not on every redraw.
-  const shown = useMemo<Entry[]>(() => {
-    if (!all) return []
-    if (words) {
-      return [...byGlyph.values()].filter(
-        ([, name]) => name.split(' ').some((word) => word.startsWith(words)) || name.startsWith(words)
-      )
-    }
-    if (tab === 'recent') return recent.map((glyph) => byGlyph.get(glyph) ?? [glyph, glyph])
-    return all[tab] ?? []
-  }, [all, byGlyph, words, tab, recent])
+  const preview = hover ?? shown[active]
 
   // The rows around the one in view, whatever the tab's length; the rest stand as empty height.
   const rows = Math.ceil(shown.length / COLUMNS)
@@ -332,65 +321,59 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
     [shown, firstRow, lastRow]
   )
 
-  // Whatever is on the page that has no picture yet is drawn in the order shown, a frame's worth
-  // at a time; until then a cell shows the glyph itself.
-  const [, setDrawn] = useState(0)
-  useEffect(() => {
-    const owed = [
-      ...new Set(onPage.map(([glyph, , toneable]) => (toneable ? tonedEmoji(glyph, tone) : glyph)))
-    ].filter((glyph) => !pictures.has(glyph) && !drawing.has(glyph))
-    if (owed.length === 0) return
-    let live = true
-    let frame = 0
-    // Pictures arriving within a frame are shown together, in one redraw.
-    let showing = 0
-    const arrived = (): void => {
-      if (!live || showing) return
-      showing = requestAnimationFrame(() => {
-        showing = 0
-        setDrawn((n) => n + 1)
-      })
-    }
-    const step = (): void => {
-      const until = performance.now() + DRAWING_A_FRAME
-      while (owed.length > 0 && performance.now() < until) {
-        const glyph = owed.shift() as string
-        drawing.add(glyph)
-        drawPicture(glyph, (picture) => {
-          pictures.set(glyph, picture)
-          drawing.delete(glyph)
-          arrived()
-        })
-      }
-      if (owed.length > 0) frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      live = false
-      cancelAnimationFrame(frame)
-      cancelAnimationFrame(showing)
-    }
-  }, [onPage, tone])
-
-  // A new tab or search starts at the top of the grid.
-  useEffect(() => {
-    grid.current?.scrollTo({ top: 0 })
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = 0
+    focusNext.current = false
     setTopRow(0)
+    setActive(0)
+    setHover(null)
   }, [tab, words])
-
-  // Read at the click, so the cells are handed one function for the panel's whole life.
+  useLayoutEffect(() => {
+    if (focusNext.current) {
+      const button = grid.current?.querySelector<HTMLButtonElement>('[data-index="' + active + '"]')
+      if (button) {
+        focusNext.current = false
+        button.focus({ preventScroll: true })
+        button.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  })
+  function move(next: number) {
+    if (!shown.length || !grid.current) return
+    const index = Math.max(0, Math.min(next, shown.length - 1))
+    const row = Math.floor(index / COLUMNS)
+    const box = grid.current
+    if (row * ROW < box.scrollTop) box.scrollTop = row * ROW
+    else if ((row + 1) * ROW + 30 > box.scrollTop + box.clientHeight)
+      box.scrollTop = (row + 1) * ROW + 30 - box.clientHeight
+    setTopRow(Math.floor(box.scrollTop / ROW))
+    setHover(null)
+    focusNext.current = true
+    setActive(index)
+    if (index === active) {
+      const target = box.querySelector<HTMLButtonElement>('[data-index="' + index + '"]')
+      if (target) {
+        target.focus({ preventScroll: true })
+        focusNext.current = false
+      }
+    }
+  }
   const picked = useRef(onPick)
   picked.current = onPick
-  const pick = useCallback(([glyph, , toneable]: Entry): void => {
-    useEmojiPrefs.getState().used(glyph)
-    picked.current(toneable ? tonedEmoji(glyph, useEmojiPrefs.getState().tone) : glyph)
-  }, [])
+  const pick = useCallback(
+    ([glyph]: Entry) => {
+      used(glyph)
+      picked.current(tonedEmoji(glyph, tone))
+    },
+    [tone]
+  )
 
   return (
     <div className="vu-pop vu-emoji-pop" role="dialog" aria-label="Emoji">
       <div className="vu-emoji-head">
         <input
           className="vu-input vu-emoji-search"
+          ref={searchBox}
           value={query}
           placeholder="Search emoji"
           aria-label="Search emoji"
@@ -398,6 +381,14 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             // Nothing typed here sends the message or turns the scene behind the phone.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) {
+              e.stopPropagation()
+              return
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              move(0)
+            }
             if (e.key === 'Enter') {
               e.preventDefault()
               e.stopPropagation()
@@ -405,6 +396,19 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
             }
           }}
         />
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="vu-emoji-tone"
+            onClick={() => {
+              setQuery('')
+              searchBox.current?.focus()
+            }}
+          >
+            ×
+          </button>
+        )}
         <motion.button
           type="button"
           className={`vu-emoji-tone${toning ? ' vu-emoji-tone--on' : ''}`}
@@ -414,7 +418,7 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setToning((was) => !was)}
         >
-          {tonedEmoji(TONE_HAND, tone)}
+          <Artwork glyph={tonedEmoji(TONE_HAND, tone)} />
         </motion.button>
       </div>
 
@@ -425,16 +429,21 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
               key={String(one)}
               type="button"
               role="radio"
+              aria-label={
+                one === null
+                  ? 'Default tone'
+                  : ['Light', 'Medium light', 'Medium', 'Medium dark', 'Dark'][one]
+              }
               aria-checked={tone === one}
               className={`vu-emoji-cell${tone === one ? ' vu-emoji-cell--on' : ''}`}
               {...gestures(false, quietLift, quietPress)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                useEmojiPrefs.getState().setTone(one)
+                setTone(one)
                 setToning(false)
               }}
             >
-              {tonedEmoji(TONE_HAND, one)}
+              <Artwork glyph={tonedEmoji(TONE_HAND, one)} />
             </motion.button>
           ))}
         </div>
@@ -464,57 +473,108 @@ function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }): JSX.Elemen
       <div className="vu-emoji-scroll">
         <div
           className="vu-emoji-grid"
+          data-recent={(!words && (tab === 'recent' || tab === 'frequent')) || undefined}
           ref={grid}
+          onKeyDown={(e) => {
+            const step = (
+              { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS } as Record<
+                string,
+                number
+              >
+            )[e.key]
+            if (step !== undefined) {
+              e.preventDefault()
+              e.stopPropagation()
+              if (active < COLUMNS && e.key === 'ArrowUp') searchBox.current?.focus()
+              else move(active + step)
+            }
+            if (e.key === 'Enter') e.stopPropagation()
+          }}
           // Rows change as the grid passes each one, not on every pixel of the scroll.
-          onScroll={(e) => setTopRow(Math.floor(e.currentTarget.scrollTop / ROW))}
+          onScroll={(e) => {
+            const row = Math.floor(e.currentTarget.scrollTop / ROW)
+            setTopRow(row)
+            if (
+              active < (row - ROWS_SPARE) * COLUMNS ||
+              active >= (row + ROWS_SHOWN + ROWS_SPARE) * COLUMNS
+            ) {
+              setActive(Math.min(shown.length - 1, row * COLUMNS))
+              setHover(null)
+            }
+          }}
         >
           {firstRow > 0 && <div className="vu-emoji-gap" style={{ height: firstRow * ROW }} />}
-          {onPage.map((entry) => (
-            <EmojiCell
-              key={entry[0]}
-              entry={entry}
-              tone={entry[2] ? tone : null}
-              picture={pictures.get(entry[2] ? tonedEmoji(entry[0], tone) : entry[0])}
-              onPick={pick}
-            />
-          ))}
+          {onPage.map((entry, i) => {
+            const index = firstRow * COLUMNS + i
+            return (
+              <EmojiCell
+                key={entry[0]}
+                entry={entry}
+                index={index}
+                current={index === active}
+                glyph={tonedEmoji(entry[0], tone)}
+                onPick={pick}
+                onHover={setHover}
+                onFocus={setActive}
+              />
+            )
+          })}
           {lastRow < rows && (
             <div className="vu-emoji-gap" style={{ height: (rows - lastRow) * ROW }} />
           )}
-          {all && shown.length === 0 && <p className="vu-empty vu-empty--flush">No emoji found</p>}
+          {shown.length === 0 && <p className="vu-empty vu-empty--flush">No emoji found</p>}
         </div>
         <div className="vu-scroll-fade" />
+      </div>
+      <div className="vu-emoji-preview">
+        {preview && (
+          <>
+            <Artwork glyph={tonedEmoji(preview[0], tone)} />
+            <div>
+              <strong>{preview[1]}</strong>
+              <small>:{alias(preview)}:</small>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )
 }
 
-/** One emoji in the grid, redrawn only when its own tone or picture changes. */
 const EmojiCell = memo(function EmojiCell({
   entry,
-  tone,
-  picture,
-  onPick
+  index,
+  current,
+  glyph,
+  onPick,
+  onHover,
+  onFocus
 }: {
   entry: Entry
-  tone: number | null
-  /** The glyph drawn as a picture, once it has been; the glyph itself until then. */
-  picture: string | undefined
+  index: number
+  current: boolean
+  glyph: string
   onPick: (entry: Entry) => void
-}): JSX.Element {
+  onHover: (entry: Entry | null) => void
+  onFocus: (index: number) => void
+}) {
   return (
     <button
       type="button"
+      data-index={index}
+      tabIndex={current ? 0 : -1}
       className="vu-emoji-cell"
       aria-label={entry[1]}
+      onMouseEnter={() => onHover(entry)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => {
+        onHover(null)
+        onFocus(index)
+      }}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onPick(entry)}
     >
-      {picture ? (
-        <img className="vu-emoji-pic" src={picture} alt="" draggable={false} />
-      ) : (
-        tonedEmoji(entry[0], tone)
-      )}
+      <Artwork glyph={glyph} />
     </button>
   )
 })

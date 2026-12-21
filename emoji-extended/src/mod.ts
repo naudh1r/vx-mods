@@ -7,6 +7,6 @@ export default {
   scope: 'anytime',
   defaultOn: false,
   blurb:
-    'Every emoji on the phone, not just eight. A smiley beside the box opens them all in tabs, with search, the ones you used last first and a skin tone for hands and people. Emoji in texts and posts stand a size up from the words, and a text of nothing but a few is drawn big. No AI calls.',
+    'OpenMoji artwork on the phone, with flags, search, recent and frequently used emoji. Pick a skin tone and send up to three emoji on their own to see them large. Works offline.',
   offNote: 'The phone goes back to its row of eight. What you sent stays as you sent it.'
 } satisfies ModSpec

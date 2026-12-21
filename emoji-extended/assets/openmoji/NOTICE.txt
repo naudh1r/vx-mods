@@ -1,0 +1,8 @@
+Emoji artwork and search metadata by OpenMoji contributors, https://openmoji.org/
+Source https://github.com/hfg-gmuend/openmoji/releases/tag/17.0.0
+Licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+The 72 px colour PNGs were arranged on transparent WebP pages. Names and
+keywords were selected and normalized. These adapted assets remain under
+CC BY-SA 4.0. See CREDITS.txt for individual authors and CC-BY-SA-4.0.txt.
+Unicode Emoji 17.0 sequences and names © 2025 Unicode, Inc.
+https://www.unicode.org/emoji/ — see ../UNICODE-LICENSE.txt.
