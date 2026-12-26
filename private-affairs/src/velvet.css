@@ -1,0 +1,20 @@
+.vu-shop[data-shop='mod:private-affairs'] {
+  --shop-mast: #592946;
+  --shop-mast-ink: #fff1e8;
+  --shop-mast-muted: #f8dbe1;
+  --shop-accent: #94355d;
+  --shop-accent-ink: #fff6ef;
+  --shop-accent-shadow: #632640;
+}
+
+[data-theme='night'] .vu-shop[data-shop='mod:private-affairs'] {
+  --shop-mast: #743858;
+  --shop-accent: #efa1bf;
+  --shop-accent-ink: #3c192e;
+  --shop-accent-shadow: #af537a;
+}
+
+.vu-shop[data-shop='mod:private-affairs'] .vu-shop-head {
+  background-image: radial-gradient(ellipse at 68% 140%, #f6adc337, transparent 65%);
+  border-bottom: 4px solid #da8caa;
+}
