@@ -14,7 +14,7 @@ My stuff. The store has nine products. Items are personal and cannot be
 given as gifts. Turning the mod off hides the tab and owned items. Enabling
 it again restores access to the saved quantities.
 
-There are no item actions, contraception effects, pregnancy rolls or AI
+There are no item actions, contraception effects, pregnancy rolls or additional AI
 requests in this prototype. The icons use the game's emoji rendering.
 
 ## Protection preference
@@ -43,7 +43,7 @@ the selection under the mod’s own character data.
 
 The playthrough save can carry changes to an NPC’s preference with that
 player across semesters. A saved override takes priority over the character
-default. The editor only changes the default. Preferences do not change automatically.
+default. The editor only changes the default. Affection alone never changes a preference.
 
 ## Phase 2B · Scene and DM context
 
@@ -55,6 +55,25 @@ omit the line. Disabling the mod stops new prompts from adding it.
 The line asks the model to mention the preference only when relevant.
 It establishes neither consent nor actual contraceptive use. No additional
 AI requests, item consumption or pregnancy checks occur.
+
+## Phase 2C · Lasting decisions
+
+For the same eligible relationships, the mod checks the latest six DM
+messages (including the new text) or the transcript in the scene ledger
+for English protection terms such as condoms, pills or birth control.
+Only a match adds a decision field to that existing request. Scene opening,
+continuation and closing dialogue do not request it.
+
+The model must report a lasting, voluntary change and quote one NPC line.
+The mod checks the choice and quote against the new reply or the NPC’s
+scene lines before updating the playthrough. The character default stays
+intact. A one-time exception like “tonight only” should leave it unchanged.
+A preference is never evidence of actual contraceptive use.
+
+Indirect or non-English conversations can be missed. A keyword can also
+match unrelated talk. The model judges intent, so a matching quote alone
+cannot guarantee a correct interpretation. Regenerating a DM does not
+undo a preference already saved by the previous reply.
 
 ## Local checks
 

@@ -1,3 +1,4 @@
+import { afterDmReply, dmRequest, involved, ledgerRequest, slotSettled } from './decisions'
 import type { Character, CharInfo } from '@vx/modkit/shared'
 import { registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
@@ -15,14 +16,16 @@ const preferences: Record<Preference, string> = {
 
 // Match the game's profileLines gate for private sexual preferences.
 function protectionLines(character: Character, info?: CharInfo): string[] {
-  const flags = info?.flags
-  if (!(flags?.isLover || flags?.hasCrush || flags?.benefits)) return []
+  if (!involved(info)) return []
   return [
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`
   ]
 }
 
 registerHooks(id, {
+  requests: { dm: dmRequest, ledger: ledgerRequest },
+  afterDmReply,
+  slotSettled,
   prompts: {
     scene: {
       lines: ({ cast, state }) => cast.length === 1

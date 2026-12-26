@@ -67,7 +67,7 @@ export function currentPreference(character: Character): Preference {
   return Object.hasOwn(overrides, character.charId) ? overrides[character.charId] : baseline(character)
 }
 
-// For a future confirmed change at settlement. Null restores the character default.
+// For confirmed changes in a reply or at settlement. Null restores the character default.
 export function changePreference(charId: string, choice: Preference | null): void {
   if (!charId || charId === '__proto__' || (choice !== null && !valid(choice))) return
   const overrides = { ...relationships.read().overrides }
