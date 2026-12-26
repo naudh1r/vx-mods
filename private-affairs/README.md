@@ -5,6 +5,8 @@ By naudh1r. Local shopping and character preference prototype for Venus Universi
 Requires a game build exposing the renderer hook `shopVendor`. The stock
 0.7.0 kit lacks that hook. The prototype uses the unreleased BunnyShop
 extension based on official core 99623dd2.
+The editor placement requires the fork’s editor-field-placement change. On
+older vendor builds the dropdown remains in Generation settings.
 
 Install the packed ZIP in Mods and enable Private Affairs. In BunnyShop,
 choose Velvet, press Buy and confirm. Each purchase adds one package to
@@ -18,7 +20,7 @@ requests in this prototype. The icons use the game's emoji rendering.
 ## Protection preference
 
 In the desktop game open Manage Characters, edit a character, expand More
-settings and open Generation settings. Select a protection preference and
+settings and find Protection preference below Sexual Preferences. Select a value and
 save. Cancelling leaves the original choice intact. Private Affairs can be
 enabled in an existing game and works independently of Photo Feature.
 

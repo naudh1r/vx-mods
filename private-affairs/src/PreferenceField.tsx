@@ -2,6 +2,7 @@ import type { EditorField } from '@vx/modkit/renderer'
 import { baseline, fallback, labels, valid, writeBaseline } from './preferences'
 
 export const preferenceField: EditorField = {
+  placement: 'more',
   read: baseline,
   write: writeBaseline,
   Field: ({ value, charId, onChange }) => (

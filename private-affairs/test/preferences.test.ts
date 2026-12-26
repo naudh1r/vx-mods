@@ -22,6 +22,11 @@ beforeEach(() => {
   setHookRules({ isOn: (key) => key === id && on, order: () => 0 })
 })
 
+it('appears once in More settings and stays out of Generation settings', () => {
+  expect(editorFields('more').map(entry => entry.modId)).toEqual([id])
+  expect(editorFields('generation')).toEqual([])
+})
+
 it('leaves the generation schema unchanged', () => {
   on = false
   const fields = promptFields('character')
