@@ -43,8 +43,18 @@ the selection under the mod’s own character data.
 
 The playthrough save can carry changes to an NPC’s preference with that
 player across semesters. A saved override takes priority over the character
-default. The editor only changes the default. This milestone provides the
-storage and tests. Scenes do not yet read preferences or trigger changes.
+default. The editor only changes the default. Preferences do not change automatically.
+
+## Phase 2B · Scene and DM context
+
+In one-on-one scenes and DMs, the existing prompt gets one private line
+when the NPC has a crush, is a lover or has benefits with the player.
+This follows the game's Sexual Preferences rule. Solo and group scenes
+omit the line. Disabling the mod stops new prompts from adding it.
+
+The line asks the model to mention the preference only when relevant.
+It establishes neither consent nor actual contraceptive use. No additional
+AI requests, item consumption or pregnancy checks occur.
 
 ## Local checks
 

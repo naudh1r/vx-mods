@@ -1,5 +1,10 @@
+import { buildScenePrompt, buildSoloPrompt } from '@game/src/renderer/prompts/scenePrompt'
+import { buildTextingPrompt } from '@game/src/renderer/prompts/textingPrompt'
+import { DEFAULT_ROMANCE } from '@shared/relationship'
+import { calendarOf } from '@shared/semesters'
+import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { character, playthroughRecord } from '@game/test/fixtures'
+import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
@@ -98,4 +103,63 @@ it.each(['he', 'she', 'they'] as const)('isolates both NPC preferences across sa
   changePreference('a', null)
   expect(currentPreference(a)).toBe(first)
   expect(currentPreference(b)).toBe('flexible')
+})
+
+function prompts(info?: ReturnType<typeof charInfo>, gender?: 'male') {
+  const npc = character({ charId: 'partner', gender, ...editorWrites(character(), () => 'condoms') })
+  const state = {
+    playthroughId: 'test', date: 0, time: 0 as const, readerPronouns: game().playerPronouns,
+    backgrounds: { interior: [], exterior: [] }, lorebook: [], roster: [],
+    charInfo: info ? { [npc.charId]: info } : {}, npcRelationships: {},
+    classes: {}, playerSchedule: {}, classRosters: {}, calendar: calendarOf('spring', [], {}),
+    bg: null, classCode: null, projectClass: null, playerJob: null, jobId: null, visitJobId: null,
+    giftNotes: [], emotions: {}, onStage: [], lessNsfwText: false, history: {},
+    memoryBudgets: DEFAULT_MEMORY_BUDGETS, memoryBudget: 500, romance: DEFAULT_ROMANCE,
+    cgReady: {}, customCgReady: {}, outfitReady: {}, roomReady: {}
+  }
+  const scene = (cast: typeof npc[]) =>
+    buildScenePrompt(cast, 'Hello', state, 'SETTING', 'READER').user
+  return {
+    solo: buildSoloPrompt('Hello', state, 'SETTING', 'READER').user,
+    pair: scene([npc]),
+    group: scene([npc, character()]),
+    dm: buildTextingPrompt(npc, info, undefined, 'Hello', state, 'READER').user
+  }
+}
+
+it.each(['isLover', 'hasCrush', 'benefits'] as const)('limits private context to pairs and DMs for %s', flag => {
+  const info = charInfo()
+  info.flags[flag] = true
+  const { pair, group, solo, dm } = prompts(info)
+  for (const request of [pair, dm]) {
+    expect(request.match(/requires condoms/g)).toHaveLength(1)
+    expect(request).toContain('Never infer consent')
+  }
+  expect(group).not.toContain('requires condoms')
+  expect(solo).not.toContain('requires condoms')
+})
+
+it('omits protection for missing or uninvolved contacts', () => {
+  for (const info of [undefined, charInfo()]) {
+    expect(JSON.stringify(prompts(info))).not.toContain('requires condoms')
+  }
+})
+
+it('reads the current save on each request and respects disabling mid-game', () => {
+  const info = charInfo()
+  info.flags.benefits = true
+  changePreference('partner', 'pills')
+  const save = JSON.parse(JSON.stringify(game().toGameSave()))
+  changePreference('partner', null)
+  expect(prompts(info, 'male').pair).toContain('requires condoms')
+  game().loadSave(save, playthroughRecord(), {})
+  on = false
+  expect(JSON.stringify(prompts(info, 'male'))).not.toContain('prefers birth control pills')
+  on = true
+  const { pair, dm } = prompts(info, 'male')
+  for (const request of [pair, dm]) {
+    expect(request).toContain('prefers birth control pills')
+    expect(request).not.toContain('requires condoms')
+  }
+  changePreference('partner', null)
 })
