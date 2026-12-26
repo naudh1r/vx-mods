@@ -1,6 +1,6 @@
 # Private Affairs
 
-By naudh1r. Local shopping prototype for Venus University 0.9.4.
+By naudh1r. Local shopping and character preference prototype for Venus University 0.9.4.
 
 Requires a game build exposing the renderer hook `shopVendor`. The stock
 0.7.0 kit lacks that hook. The prototype uses the unreleased BunnyShop
@@ -14,6 +14,35 @@ it again restores access to the saved quantities.
 
 There are no item actions, contraception effects, pregnancy rolls or AI
 requests in this prototype. The icons use the game's emoji rendering.
+
+## Protection preference
+
+In the desktop game open Manage Characters, edit a character, expand More
+settings and open Generation settings. Select a protection preference and
+save. Cancelling leaves the original choice intact. Private Affairs can be
+enabled in an existing game and works independently of Photo Feature.
+
+| Character default | Chance |
+| --- | ---: |
+| Condoms only | 30% |
+| Prefers pills | 25% |
+| Prefers unprotected | 20% |
+| Flexible | 25% |
+
+The same choices apply to male and female NPCs with any player pronouns.
+They describe a preferred method between partners. They do not establish
+consent, who takes medication, current protection or pregnancy eligibility.
+
+New character drafts receive a local draw after generation, with no extra
+prompt fields or requests. Generating a fresh draft draws again. Characters
+without a saved choice get a repeatable default from their character ID.
+Reading it leaves character files untouched. Saving the character stores
+the selection under the mod’s own character data.
+
+The playthrough save can carry changes to an NPC’s preference with that
+player across semesters. A saved override takes priority over the character
+default. The editor only changes the default. This milestone provides the
+storage and tests. Scenes do not yet read preferences or trigger changes.
 
 ## Local checks
 
