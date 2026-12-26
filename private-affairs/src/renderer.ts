@@ -1,4 +1,5 @@
-import { afterDmReply, dmRequest, involved, ledgerRequest, slotSettled } from './decisions'
+import { privateTab } from './PrivateTab'
+import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
 import type { Character, CharInfo } from '@vx/modkit/shared'
 import { registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
@@ -14,22 +15,22 @@ const preferences: Record<Preference, string> = {
   flexible: 'is flexible about protection'
 }
 
-// Match the game's profileLines gate for private sexual preferences.
-function protectionLines(character: Character, info?: CharInfo): string[] {
-  if (!involved(info)) return []
+function protectionLines(character: Character, info?: CharInfo, query = ''): string[] {
+  if (!involved(info) && !intimate.test(query)) return []
   return [
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`
   ]
 }
 
 registerHooks(id, {
+  contactTab: privateTab,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
   slotSettled,
   prompts: {
     scene: {
-      lines: ({ cast, state }) => cast.length === 1
-        ? protectionLines(cast[0], state.charInfo[cast[0].charId])
+      lines: ({ cast, state, query }) => cast.length === 1
+        ? protectionLines(cast[0], state.charInfo[cast[0].charId], query)
         : []
     },
     dm: { lines: ({ character, info }) => protectionLines(character, info) }

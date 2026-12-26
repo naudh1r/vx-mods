@@ -45,21 +45,34 @@ export function writeBaseline(value: unknown): Partial<Character> {
   return profile.with({ ex: {} }, { preference: value })
 }
 
-// Only explicit changes with this player belong in the save. A missing entry
-// follows the character's baseline, including later edits in Manage Characters.
-type State = { overrides: Record<string, Preference> }
-const relationships = saveField<State>(id, {
-  empty: { overrides: {} },
-  normalize(value) {
-    const raw = value && typeof value === 'object' && 'overrides' in value ? value.overrides : null
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { overrides: {} }
-    const overrides: Record<string, Preference> = {}
-    for (const [key, choice] of Object.entries(raw)) {
-      if (key && key !== '__proto__' && valid(choice)) overrides[key] = choice
+// A disclosure can reveal a default without freezing it as a relationship override.
+type State = {
+  overrides: Record<string, Preference>
+  disclosed: Record<string, Preference>
+  last: Record<string, string>
+}
+
+function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string, T> {
+  const out: Record<string, T> = {}
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (key && key !== '__proto__' && check(value)) out[key] = value
     }
-    return { overrides }
+  }
+  return out
+}
+
+export const relationships = saveField<State>(id, {
+  empty: { overrides: {}, disclosed: {}, last: {} },
+  normalize(value) {
+    const data = value && typeof value === 'object' ? value as Partial<State> : {}
+    return {
+      overrides: entries(data.overrides, valid),
+      disclosed: entries(data.disclosed, valid),
+      last: entries(data.last, (v): v is string => typeof v === 'string' && /^\d{1,2}\/\d{1,2}$/.test(v))
+    }
   },
-  carry: (state) => state
+  carry: state => state
 })
 
 export function currentPreference(character: Character): Preference {
@@ -67,11 +80,26 @@ export function currentPreference(character: Character): Preference {
   return Object.hasOwn(overrides, character.charId) ? overrides[character.charId] : baseline(character)
 }
 
-// For confirmed changes in a reply or at settlement. Null restores the character default.
+// Phase 2C overrides already required a verified NPC statement.
+export function knownPreference(character: Character, state = relationships.read()): Preference | undefined {
+  const key = character.charId
+  if (Object.hasOwn(state.overrides, key)) return state.overrides[key]
+  if (Object.hasOwn(state.disclosed, key) && state.disclosed[key] === baseline(character)) return state.disclosed[key]
+  return undefined
+}
+
+export function disclose(character: Character, choice: Preference): void {
+  const key = character.charId
+  if (knownPreference(character) === choice) return
+  if (currentPreference(character) !== choice) return changePreference(key, choice)
+  const state = relationships.read()
+  relationships.set({ ...state, disclosed: { ...state.disclosed, [key]: choice } })
+}
+
 export function changePreference(charId: string, choice: Preference | null): void {
   if (!charId || charId === '__proto__' || (choice !== null && !valid(choice))) return
   const overrides = { ...relationships.read().overrides }
   if (choice === null) delete overrides[charId]
   else overrides[charId] = choice
-  relationships.set({ overrides })
+  relationships.set({ ...relationships.read(), overrides })
 }

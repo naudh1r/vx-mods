@@ -48,9 +48,10 @@ default. The editor only changes the default. Affection alone never changes a pr
 ## Phase 2B · Scene and DM context
 
 In one-on-one scenes and DMs, the existing prompt gets one private line
-when the NPC has a crush, is a lover or has benefits with the player.
-This follows the game's Sexual Preferences rule. Solo and group scenes
-omit the line. Disabling the mod stops new prompts from adding it.
+when the NPC has a crush, is a lover, has benefits or has previously had
+sex with the player. Before a first encounter, English intimacy cues in
+the one-on-one scene action, summary or dialogue can also trigger the line.
+These cues are approximate. Solo and group scenes omit the line. Disabling the mod stops new prompts from adding it.
 
 The line asks the model to mention the preference only when relevant.
 It establishes neither consent nor actual contraceptive use. No additional
@@ -74,6 +75,25 @@ Indirect or non-English conversations can be missed. A keyword can also
 match unrelated talk. The model judges intent, so a matching quote alone
 cannot guarantee a correct interpretation. Regenerating a DM does not
 undo a preference already saved by the previous reply.
+
+## Phase 2D · Private Affairs contact tab
+
+Open an NPC's profile after the game records the sex milestone. The tab
+uses the game's hadSex flag, even for strangers without a phone number.
+It stays available through a breakup. Editing the milestone off hides
+the tab again. Enabling the mod mid-game honors existing milestones.
+
+Protection preference starts as **Unknown**. A quoted disclosure in an
+eligible DM or one-on-one scene can reveal the current preference without
+changing it. A verified lasting decision also reveals it. Phase 2C
+overrides count as known. The tab never reveals an undisclosed editor
+default, and an edit to a different default hides the old disclosure.
+
+Last recorded encounter shows the game date (month/day) from the latest
+scene ledger naming that NPC in a sex act while the mod was enabled.
+Group encounters can record dates for multiple participants. Older saves
+without a recorded date show **Date unknown**. The mod does not scan old
+messages, infer pregnancy or track active contraception.
 
 ## Local checks
 

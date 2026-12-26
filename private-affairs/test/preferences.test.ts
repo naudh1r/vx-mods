@@ -8,10 +8,10 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
-import { baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
+import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
 import '../src/renderer'
 
 // Use the real kit dispatch and persistence without booting Electron's window bridge.
@@ -21,7 +21,8 @@ vi.mock('@vx/modkit/renderer', async () => {
   const character = (key: string) => game().characters[key]
   const characterInfo = (key: string) => game().charInfo[key]
   const scene = () => ({ cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
-  return { registerHooks, saveField, recordField, character, characterInfo, scene }
+  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  return { registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate }
 })
 
 let on = true
@@ -137,7 +138,7 @@ function prompts(info?: ReturnType<typeof charInfo>, gender?: 'male') {
   }
 }
 
-it.each(['isLover', 'hasCrush', 'benefits'] as const)('limits private context to pairs and DMs for %s', flag => {
+it.each(['isLover', 'hasCrush', 'benefits', 'hadSex'] as const)('limits private context to pairs and DMs for %s', flag => {
   const info = charInfo()
   info.flags[flag] = true
   const { pair, group, solo, dm } = prompts(info)
@@ -203,7 +204,7 @@ function discussion(eligible = true) {
   const reply = (messages: string[], choice = 'pills', evidence = quote) => afterDmReply({
     charId, character: npc, reply: { messages, ...{ [field]: { choice, quote: evidence } } }
   })
-  return { npc, dm, ledger, reply }
+  return { npc, dm, ledger, reply, info, state }
 }
 
 it('checks only the latest six DM messages and skips unrelated and uninvolved requests', () => {
@@ -214,7 +215,7 @@ it('checks only the latest six DM messages and skips unrelated and uninvolved re
   expect(dm('Hi', ['Condoms?', ...Array(6).fill('Hi')]).user).not.toContain(field)
   const other = discussion(false)
   expect(other.dm('Pills?').user).not.toContain(field)
-  expect(other.ledger().user).not.toContain(field)
+  expect(other.ledger([other.npc], [{ speaker: READER_SPEAKER, text: 'I need allergy pills.' }]).user).not.toContain(field)
   other.reply([quote])
   expect(currentPreference(other.npc)).toBe('condoms')
 })
@@ -249,4 +250,61 @@ it('uses the existing one-on-one scene ledger and checks the speaker before savi
   slotSettled(ctx)
   expect(currentPreference(npc)).toBe('pills')
   expect(baseline(npc)).toBe('condoms')
+})
+
+it('gates the tab on the encounter milestone alone, including strangers and former partners', () => {
+  const { info, npc } = discussion()
+  const tabs = (isContact: boolean) => contactTabs({ charId: npc.charId, isContact }).map(row => row.tab.id)
+  info.flags.isLover = true
+  expect(tabs(true)).toEqual([])
+  info.flags.isLover = info.flags.hasCrush = false
+  info.flags.hadSex = true
+  expect(tabs(false)).toEqual([id])
+  info.flags.brokenUp = 1
+  expect(tabs(true)).toEqual([id])
+  on = false
+  expect(tabs(true)).toEqual([])
+  on = true
+  expect(tabs(false)).toEqual([id])
+  info.flags.hadSex = false
+  expect(tabs(true)).toEqual([])
+})
+
+it('keeps a default private until disclosed and persists knowledge without an override', () => {
+  const { npc, info, reply, dm } = discussion(false)
+  info.flags.hadSex = true
+  expect(dm('Protection?').user).toContain(field)
+  expect(knownPreference(npc)).toBeUndefined()
+  const statement = 'I always require condoms.'
+  reply(['I am not saying.'], 'condoms', statement)
+  expect(knownPreference(npc)).toBeUndefined()
+  reply([statement], 'condoms', statement)
+  expect(knownPreference(npc)).toBe('condoms')
+  expect(relationships.read().overrides[npc.charId]).toBeUndefined()
+  const saved = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave(saved, playthroughRecord(), { [npc.charId]: npc })
+  expect(knownPreference(npc)).toBe('condoms')
+  expect(knownPreference(character({ ...npc, ...editorWrites(npc, () => 'pills') }))).toBeUndefined()
+  delete saved.ex[id]
+  game().loadSave(saved, playthroughRecord(), {})
+  expect(knownPreference(npc)).toBeUndefined()
+})
+
+it('supplies first-encounter context without unlocking early, then accepts a first-scene disclosure', () => {
+  const { npc, info, ledger, state } = discussion(false)
+  const scene = (text: string) => buildScenePrompt([npc], text, state, 'SETTING', 'READER').user
+  expect(scene('Say hi')).not.toContain('requires condoms')
+  expect(scene('What about protection?')).toContain('requires condoms')
+  expect(contactTabs({ charId: npc.charId, isContact: false })).toEqual([])
+  expect(ledger().user).toContain(field)
+  const before = game()
+  const after = { ...info, flags: { ...info.flags, hadSex: true } }
+  useGameStore.setState({ charInfo: { [npc.charId]: after } })
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  slotSettled({ before, closingCast: [npc], ledger: {
+    ...decision, acts: [{ kind: 'sex', chars: [key], inPublic: false }]
+  } })
+  expect(knownPreference(npc)).toBe('pills')
+  expect(relationships.read().last[npc.charId]).toMatch(/^\d+\/\d+$/)
+  expect(contactTabs({ charId: npc.charId, isContact: false })).toHaveLength(1)
 })

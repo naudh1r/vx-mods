@@ -1,0 +1,22 @@
+.vu-contact-card.pa-contact {
+  grid-column: 1 / -1;
+}
+
+.pa-contact .vu-contact-field {
+  padding-block: 12px;
+}
+
+.pa-contact .vu-contact-field + .vu-contact-field {
+  border-top: 1px solid color-mix(in srgb, var(--vu-text-muted) 30%, transparent);
+  padding-top: 24px;
+}
+
+.pa-contact strong {
+  font: 700 24px var(--font-body);
+  color: var(--vu-text);
+}
+
+.pa-contact span {
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}
