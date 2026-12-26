@@ -20,3 +20,10 @@
   color: var(--vu-text-muted);
   font: 16px/1.5 var(--font-body);
 }
+
+.pa-encounters:empty::before {
+  content: 'No encounters recorded yet.';
+  grid-column: 1 / -1;
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}

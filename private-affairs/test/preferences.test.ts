@@ -1,3 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { shopCatalog } from '@game/src/renderer/views/shopCatalog'
+import { velvet } from '../src/velvet'
 import { charKeyOf, READER_SPEAKER } from '@shared/types'
 import { mergeLedgerReplies } from '@game/src/renderer/prompts/textLedgerPrompt'
 import { buildLedgerPrompt, buildScenePrompt, buildSoloPrompt } from '@game/src/renderer/prompts/scenePrompt'
@@ -8,7 +12,7 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
 import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
@@ -22,7 +26,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const characterInfo = (key: string) => game().charInfo[key]
   const scene = () => ({ cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
-  return { registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate }
+  return { registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -307,4 +311,27 @@ it('supplies first-encounter context without unlocking early, then accepts a fir
   expect(knownPreference(npc)).toBe('pills')
   expect(relationships.read().last[npc.charId]).toMatch(/^\d+\/\d+$/)
   expect(contactTabs({ charId: npc.charId, isContact: false })).toHaveLength(1)
+})
+
+it.each(['he', 'she', 'they'] as const)('shows live Velvet package counts on the player profile for %s', playerPronouns => {
+  useGameStore.setState({ playerPronouns })
+  on = false
+  expect(profileTabs()).toEqual([])
+  on = true
+  const [entry] = profileTabs()
+  expect(entry.modId).toBe(id)
+  const products = shopCatalog([{ modId: id, vendor: velvet }]).shelves.get('mod:' + id)!
+  const ids = products.map(item => item.id)
+  const seen: string[] = []
+  const html = renderToStaticMarkup(createElement(entry.tab.Panel, {
+    theme: 'day',
+    itemCount: (key: string) => {
+      seen.push(key)
+      return key === ids[0] ? 7 : 0
+    }
+  }))
+  expect(seen).toEqual(ids)
+  expect(html).toContain('Classic Condoms')
+  expect(html).toContain('>7</span>')
+  expect(html).toContain('>0</span>')
 })

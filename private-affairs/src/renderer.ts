@@ -1,3 +1,4 @@
+import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
 import type { Character, CharInfo } from '@vx/modkit/shared'
@@ -24,6 +25,7 @@ function protectionLines(character: Character, info?: CharInfo, query = ''): str
 
 registerHooks(id, {
   contactTab: privateTab,
+  profileTab: playerTab,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
   slotSettled,

@@ -2,11 +2,11 @@
 
 By naudh1r. Local shopping and character preference prototype for Venus University 0.9.4.
 
-Requires a game build exposing the renderer hook `shopVendor`. The stock
-0.7.0 kit lacks that hook. The prototype uses the unreleased BunnyShop
-extension based on official core 99623dd2.
-The editor placement requires the fork’s editor-field-placement change. On
-older vendor builds the dropdown remains in Generation settings.
+Requires a game build with the `shopVendor` and `profileTab` hooks. Use the
+fork's `main-next` integration including `hooks/player-profile-tab` and the
+editor field placement change. Rebuild the game and the kit before loading
+this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
+extensions.
 
 Install the packed ZIP in Mods and enable Private Affairs. In BunnyShop,
 choose Velvet, press Buy and confirm. Each purchase adds one package to
@@ -16,6 +16,18 @@ it again restores access to the saved quantities.
 
 There are no item actions, contraception effects, pregnancy rolls or additional AI
 requests in this prototype. The icons use the game's emoji rendering.
+
+## Player profile
+
+Open **Bunnyboard → Profile → Private Affairs**. All players can see the
+tab immediately. The original portrait and name stay above the panel.
+Switch back to Profile to see Bio and Stats.
+
+Each Velvet tile reads the number of packages owned from the game inventory,
+including zero. Each condom pack contains three. Buying a pill pack does
+not activate birth control. This dashboard is read-only and has no separate
+inventory save. The encounter section uses the same latest recorded dates
+as the NPC tabs, with names hidden until known.
 
 ## Protection preference
 
