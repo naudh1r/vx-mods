@@ -10,6 +10,7 @@ import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
 import { letterBlock, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
 import { LetterOpener, LetterPanel } from './LetterPanel'
+import { farewellRequest, gameOverWords } from './endings'
 import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { atHearing } from './stage'
@@ -56,6 +57,8 @@ function protectionLines(character: Character, info: CharInfo | undefined, query
 }
 
 const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
+  const last = farewellRequest(request, input.date, input.time)
+  if (last) return last
   const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time)
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
@@ -80,6 +83,7 @@ registerHooks(id, {
   sceneStaging,
   exercisedStats,
   slotExpels,
+  gameOverWords,
   fileFeedPost,
   sceneCall: sendOffer,
   inventoryAction,

@@ -421,9 +421,13 @@ letter. Spending the morning on anything else is not going, and that means expul
   With all three marked, or after eight turns, the mod decides and the Dean says it in his own words. Two bad answers expel, one
   at a second hearing, and whoever came along makes up for one. Anything never answered is dodged. Otherwise the pregnancy is
   registered there and the hearing stays on the record.
+- **Whoever was called in too.** The Dean decides about her apart. If the player is expelled, she can stay, unless she gave him no
+  straight answer or the player put it all on her; taking the blame speaks for her. If the player stays, so does she.
 - **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if
   she has told of the pregnancy. One who has to leave stays on campus for now: her leaving is not implemented.
 
 Scene posts made of a hearing are kept off the feed, and an opening is told that it is private. No hearing falls in midterm
-week. An expulsion plays the game's own ending. The hearing asks for no call of its own.
+week. An expulsion ends the playthrough on words of its own: leaving with her, leaving her
+behind, never having come, going alone, or with the father who came along and loves her. The call the game sends for the evening nobody
+will see writes that goodbye instead, and authored lines stand in where it does not. The hearing asks for no call of its own.
 The pictures are `src/dean/`, by naudh1r.

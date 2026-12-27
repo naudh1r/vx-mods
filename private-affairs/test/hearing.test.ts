@@ -1,11 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { modRequest, sceneCut, sceneReplyLanded, sceneStaging, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { gameOverWords, modRequest, sceneCut, sceneReplyLanded, sceneStaging, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { charKeyOf } from '@shared/types'
 import { reader } from '../src/conception'
-import { companions, dueNow, heldOn } from '../src/hearing'
+import { companions, dueNow, fateOf, heldOn } from '../src/hearing'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import { stage, type Mark } from '../src/stage'
@@ -141,7 +141,7 @@ it('asks for marks only while he still listens, and lets the scene end only once
   expect([has(['end_scene']), sceneStaging()]).toEqual([['end_scene'], null])
   sit(carrier)
   expect(has(['end_scene'])).toEqual([])
-  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers', 'hearingLastWord'])
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers', 'hearingLastWord', 'hearingHers', 'hearingBlame'])
   const line = ask(['summary', 'end_scene']).schema.schema.properties.lines.items
   expect(line.properties.speaker.enum).toContain(sceneStaging()!.voices![0].name)
   expect(line.required).toEqual(['speaker', 'bg', 'text'])
@@ -156,4 +156,42 @@ it('asks for marks only while he still listens, and lets the scene end only once
   for (let i = 0; i < 8; i++) say([])
   expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])
   expect(ask(['summary']).user).toContain('expelled')
+})
+
+it('judges whoever was called in apart, once the reader goes, and ends on what came of it', () => {
+  const own = { lines: ['You receive an email.'], title: 'Game over', message: ['Expelled.'] }
+  const words = (opening: Record<string, unknown> | null = null) => gameOverWords(own, { reason: 'expulsion', opening })
+  const bad: [string, Mark][] = [['knew', 'lie'], ['why', 'dodged'], ['hush', 'honest']]
+  const reply = (extra: object) => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot: 'continue', cast: [] } as never,
+    reply: { deanMood: 'stern', hearingAnswers: bad.map(([question, answer]) => ({ question, answer })), ...extra } })
+  const end = (...extras: object[]) => {
+    sit(start(false))
+    extras.forEach(reply)
+    const [{ text }] = slotStatusLines({ nextSlot: 2 * day + 1, ...ctx() })
+    slotSettled(ctx(), spendPackage)
+    return [state().fate?.kind, text.includes('can stay')]
+  }
+  expect(words()).toEqual(own)
+  expect(end({})).toEqual(['behind', true])
+  expect(end({ hearingHers: 'evasive' }, { hearingHers: 'open' })).toEqual(['behind', true])
+  expect(end({ hearingHers: 'evasive', hearingBlame: 'self' })).toEqual(['behind', true])
+  expect(end({ hearingBlame: 'her' }, { hearingBlame: 'none', hearingHers: 'open' })).toEqual(['together', false])
+  const { lines, title, message } = words()
+  expect([title === own.title, lines.length > 4, message[0].includes('Ann')]).toEqual([false, true, true])
+  // Its own words where the last call wrote enough of them.
+  const farewell = ['One.', 'Two.', ' ', 'Three.', 'Four.', 7]
+  expect(words({ privateAffairsFarewell: farewell }).lines).toEqual(['One.', 'Two.', 'Three.', 'Four.'])
+  expect(words({ privateAffairsFarewell: ['One.'] }).lines).toEqual(lines)
+  // Nobody is expelled where the reader is let stay, and nothing is kept of it.
+  sit(start(false))
+  say(honest)
+  slotSettled(ctx(), spendPackage)
+  expect([state().fate, words()]).toEqual([undefined, own])
+})
+
+it('lets the father go with her only where he came along and loves her', () => {
+  start(true)
+  const hearing = (by?: string) => ({ carriers: [reader], notes: [], ...(by ? { with: by } : {}) })
+  expect([fateOf(hearing('bea'), [], day), fateOf(hearing('ann'), [], day), fateOf(hearing(), [], day), fateOf(undefined, [reader], day), fateOf(undefined, [], day)].map(one => one?.kind))
+    .toEqual(['father', 'alone', 'alone', 'missed', undefined])
 })

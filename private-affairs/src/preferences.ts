@@ -128,6 +128,8 @@ export type State = {
   cases: Record<string, Case>
   /** Who has registered only after a letter, for good. */
   record: Record<string, true>
+  /** How the playthrough ends once this slot is over, never on a save that goes on. */
+  fate?: Fate
   /** The reader has been at a hearing before, and the day of it while its semester lasts. */
   sat?: { on?: number }
   /** How far along the reader was on finding out. */
@@ -215,6 +217,11 @@ export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; re
  * a hearing has decided she has to leave.
  */
 export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true; verdict?: 'out' }
+/**
+ * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, who had
+ * come to speak for them, and on a missed one whether somebody called in as well was expelled too.
+ */
+export type Fate = { kind: 'together' | 'behind' | 'missed' | 'alone' | 'father'; who: string[]; by?: string; gone?: true }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true
@@ -382,6 +389,7 @@ export const relationships = saveField<State>(id, {
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),
     sat: state.sat && {},
+    fate: undefined,
     held: {},
     fresh: {},
     texted: {},
