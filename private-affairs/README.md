@@ -394,8 +394,7 @@ A pregnancy that ends stops the talk, but nobody forgets. Nothing is asked of th
 ## Phase 4C, part 1 · Letters from the Dean
 
 Once everyone is talking about a pregnancy nobody has registered, the Office of the Dean of Students writes. Two
-mornings later the slot's opening tells of a letter, the landing reads **UNREAD LETTER**, and it waits in My stuff until it is opened there.
-Reading uses nothing up. An opened one can be shown to whoever is in a scene, through Items.
+mornings later the slot's opening tells of a letter, which opens by itself once the narration is read. It stays in My stuff to read again. An opened one can be shown to whoever is in a scene, through Items.
 
 1. **The first** gives a week to register, even past week 8. A registration past it is late, and goes on the record for good.
 2. **The second** comes if that week passes, with the day of a hearing. The landing then reads **HEARING** and the day.

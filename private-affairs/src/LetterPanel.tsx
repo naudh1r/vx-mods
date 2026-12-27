@@ -1,8 +1,8 @@
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
-import { formatNumericGameDate } from '@vx/modkit/renderer'
+import { formatNumericGameDate, interludeNow, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
-import { letterBy, lettersOf, longDate, paragraphs } from './letters'
+import { letterBy, lettersOf, longDate, openLetter, paragraphs } from './letters'
 import { relationships } from './preferences'
 
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
@@ -26,6 +26,22 @@ export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
       <button className="vu-btn vu-btn--primary vu-paper pa-letter-close" onClick={onClose}>Close</button>
     </article>
   </div>, host)
+}
+
+/** Opens a letter that has come by itself, once the morning's narration is read and the landing stands free. */
+export function LetterOpener({ sceneMode, cinematic, covered, uiHidden, blocked, awaitingInput }: ScreenSlotProps['stageLayer']) {
+  const now = useClock()
+  const state = relationships.use()
+  const next = now && lettersOf(now.date, state).find(({ letter }) => !letter.read)
+  const carrier = next?.carrier
+  const at = next?.at
+  const free = awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
+  useEffect(() => {
+    if (!free || carrier === undefined || at === undefined) return
+    const timer = setTimeout(() => { openLetter(carrier, at) }, 700)
+    return () => clearTimeout(timer)
+  }, [free, carrier, at])
+  return null
 }
 
 /** On the landing: a letter not opened yet, then the hearing one opened gave. */

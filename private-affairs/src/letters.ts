@@ -138,6 +138,11 @@ function markRead(carrier: string, at: number) {
   relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, letters: own.letters.map((one, i) => i === at ? { ...one, read: true } : one) } } })
 }
 
+/** Opens a letter over whatever stands, which is reading it. */
+export function openLetter(carrier: string, at: number) {
+  if (openPanel(letterPanel, letterId(carrier, at))) markRead(carrier, at)
+}
+
 export const stuffCards: ModHooks['stuffCards'] = () => {
   const now = clock()
   if (!now) return []
@@ -149,10 +154,7 @@ export const stuffCards: ModHooks['stuffCards'] = () => {
       : letter.kind === 'warning' ? `Register by ${longDate(own.until, now.season)}.` : `Hearing on ${longDate(own.hearing!, now.season)} at 10:00 a.m.`,
     from: `Came ${formatNumericGameDate(letter.on, now.season)}`,
     word: 'Read',
-    onUse() {
-      markRead(carrier, at)
-      openPanel(letterPanel, letterId(carrier, at))
-    }
+    onUse: () => { openLetter(carrier, at) }
   }))
 }
 
@@ -192,7 +194,7 @@ export function letterLine(date: number, season: Season): string {
 /** Has the opening of the day a letter comes tell of it, still closed. */
 export const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
   if (input.time !== 0 || !lettersOf(input.date).some(({ letter }) => letter.on === input.date)) return request
-  const block = 'LETTER\nA letter from the Office of the Dean of Students has come for the reader, slid under the door this morning. The reader has put it with their things without opening it. Give it one line of the narration. Never say or guess what is in it.\n\n'
+  const block = 'LETTER\nA letter from the Office of the Dean of Students has come for the reader, slid under the door this morning. The reader has only just picked it up and not opened it yet. Make it the last line of the narration. Never say or guess what is in it.\n\n'
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
 }

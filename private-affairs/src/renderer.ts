@@ -9,7 +9,7 @@ import { initializePills, inventoryAction, pillContext, remaining } from './pill
 import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
 import { introRequest, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
-import { LetterPanel } from './LetterPanel'
+import { LetterOpener, LetterPanel } from './LetterPanel'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
@@ -71,6 +71,7 @@ registerHooks(id, {
   backgrounds: [clinic],
   settleSceneStats,
   panelLayer: NoticeOpener,
+  stageLayer: LetterOpener,
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel },
   landingStatus: BodyStatus,
   stuffCards,
