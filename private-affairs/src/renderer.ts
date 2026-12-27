@@ -1,4 +1,4 @@
-import { items, offerLine, showsLetter, clearOffer, sendOffer } from './Items'
+import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from './Items'
 import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
@@ -55,7 +55,7 @@ registerHooks(id, {
   contactTab: privateTab,
   scenePlay: items,
   sceneReplyLanded: clearOffer,
-  sceneCut: clearOffer,
+  sceneCut: cutOffer,
   sceneCall: sendOffer,
   inventoryAction,
   gameEntered() {

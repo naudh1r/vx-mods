@@ -128,7 +128,7 @@ export function lettersOf(date: number, state: State = relationships.read()): { 
     .sort((a, b) => a.letter.on - b.letter.on)
 }
 
-const letterId = (carrier: string, at: number) => `${carrier}:${at}`
+export const letterId = (carrier: string, at: number) => `${carrier}:${at}`
 export const letterBy = (arg: string | undefined, date: number, state: State) => lettersOf(date, state).find(({ carrier, at }) => letterId(carrier, at) === arg)
 
 function markRead(carrier: string, at: number) {
@@ -182,6 +182,16 @@ export function paragraphs(carrier: string, letter: Letter, own: Case, season: S
 /** The newest letter the reader has opened, which is the one there is to show. */
 export function shownLetter(date: number, state: State = relationships.read()) {
   return lettersOf(date, state).findLast(({ letter }) => letter.read)
+}
+
+/** Keeps whom a letter was shown to. */
+export function fileShown(shown: readonly { who: string; which: string }[]) {
+  const state = relationships.read()
+  const cases = Object.fromEntries(Object.entries(state.cases).map(([carrier, own]) => [carrier, { ...own, letters: own.letters.map((letter, at) => {
+    const more = shown.filter(({ who, which }) => which === letterId(carrier, at) && !letter.seen?.includes(who)).map(({ who }) => who)
+    return more.length ? { ...letter, seen: [...new Set([...letter.seen ?? [], ...more])] } : letter
+  }) }]))
+  relationships.set({ ...state, cases })
 }
 
 /** What a scene is told as the reader shows the letter to somebody. */

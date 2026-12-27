@@ -6,7 +6,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { reader } from '../src/conception'
 import { decisionLine, finish, openTo, readerLines } from '../src/decide'
-import { introRequest, latest, letterLine, lettersOf, mayRegisterLate, officeDay } from '../src/letters'
+import { fileShown, introRequest, latest, letterId, letterLine, lettersOf, mayRegisterLate, officeDay } from '../src/letters'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import '../src/renderer'
@@ -188,4 +188,14 @@ it('calls nothing late that comes in time, and quotes only an opened letter', ()
   expect(line()).not.toContain('10 in the morning')
   stuffCards()[1].onUse()
   expect(line()).toContain('10 in the morning')
+})
+
+it('keeps whom each letter was shown to', () => {
+  yours()
+  through(57, 59)
+  fileShown([{ who: 'ann', which: letterId(reader, 0) }])
+  fileShown([{ who: 'ann', which: letterId(reader, 0) }, { who: 'bea', which: letterId(reader, 1) }])
+  expect(state().cases[reader].letters[0].seen).toEqual(['ann'])
+  through(60, 70)
+  expect(state().cases[reader].letters.map(({ seen }) => seen)).toEqual([['ann'], undefined])
 })

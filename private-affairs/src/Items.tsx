@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { sceneField, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
-import { shownLetter } from './letters'
+import { scene, sceneField, submitAction, takeTurnFromReply, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
+import { LetterMessage, shownTo } from './LetterMessage'
+import { fileShown, letterId, shownLetter } from './letters'
 import { relationships } from './preferences'
 import { id } from './mod'
 import { velvet } from './velvet'
 
 const products = velvet.items.filter(item => ['classic', 'premium', 'oil', 'lubricant', 'blindfold', 'vibrator'].includes(item.id))
-type Offer = { item: string | null; condom?: true }
+/** `shown` is who has seen which letter in this scene, and the line of it that showed them. */
+type Shown = { who: string; which: string; at: number }
+type Offer = { item: string | null; condom?: true; shown?: Shown[] }
 /** The Dean's latest letter, shown rather than offered. */
 const letter = 'letter'
 const isCondom = (key: string | null) => key === 'classic' || key === 'premium'
@@ -14,21 +18,41 @@ const offer = sceneField<Offer>(id, {
   empty: { item: null },
   // Saves from before the condom mark hold the item alone.
   normalize(value) {
-    const { item, condom } = value && typeof value === 'object' ? value as Partial<Offer> : { item: value }
+    const { item, condom, shown } = value && typeof value === 'object' ? value as Partial<Offer> : { item: value } as { item: unknown; condom?: true; shown?: Shown[] }
     return {
       item: typeof item === 'string' && (item === letter || products.some(p => p.id === item)) ? item : null,
-      ...(condom === true ? { condom } : {})
+      ...(condom === true ? { condom } : {}),
+      ...(Array.isArray(shown) && shown.every(one => typeof one?.who === 'string' && typeof one.which === 'string' && Number.isSafeInteger(one.at)) ? { shown } : {})
     }
   }
 })
 export function clearOffer() {
-  const { item, condom } = offer.read()
-  if (item) offer.set({ item: null, ...(condom ? { condom } : {}) })
+  const { item, ...rest } = offer.read()
+  if (item) offer.set({ ...rest, item: null })
 }
 /** As a turn goes out: a condom offered with it stays on the scene, so "Prefer without" cannot overrule it. */
 export function sendOffer() {
-  const { item, condom } = offer.read()
-  if (isCondom(item) && !condom) offer.set({ item, condom: true })
+  const { item, condom, ...rest } = offer.read()
+  if (isCondom(item) && !condom) offer.set({ ...rest, item, condom: true })
+}
+/** Shows the letter with what is said, as a turn of its own. */
+function showLetter(said: string, to: string, present: readonly string[], which: string) {
+  if (!takeTurnFromReply()) return
+  const now = offer.read()
+  const at = scene()?.lines.length ?? 0
+  offer.set({ ...now, item: letter, shown: [...now.shown ?? [], ...present.map(who => ({ who, which, at }))] })
+  void submitAction(`"${said}" I show ${to} the letter from the Dean's office.`)
+}
+/** A turn taken back showed nobody anything. */
+export function cutOffer({ length }: { length: number }) {
+  clearOffer()
+  const { shown, ...rest } = offer.read()
+  if (shown?.some(({ at }) => at >= length)) offer.set({ ...rest, shown: shown.filter(({ at }) => at < length) })
+}
+/** Files whom a finished scene showed a letter. */
+export function settleShown() {
+  const { shown } = offer.read()
+  if (shown) fileShown(shown)
 }
 export const showsLetter = () => offer.read().item === letter
 export function offeredCondom() {
@@ -48,7 +72,8 @@ export function offerLine(counts: Readonly<Record<string, number>> = {}) {
 export const items: ScenePlay = {
   Seat({ Seat, open, visible }) {
     const view = useScene(s => s)
-    const selected = offer.use().item
+    const { item } = offer.use()
+    const selected = item === letter ? null : item
     const shown = visible && view?.active && view.present.length && !view.created && !view.replay &&
       !view.quiz && !view.scripted && !view.activity && !view.ending && !view.resolved
     return <Seat label="Items" state={!shown ? 'gone' : view.atTurn ? 'shown' : 'dim'} onClick={open} badge={selected ? 1 : undefined}>
@@ -60,8 +85,16 @@ export const items: ScenePlay = {
   Panel({ theme, onClose, itemCount }) {
     const { host, overlayProps } = useModalShell(onClose)
     const { item: selected, ...rest } = offer.use()
+    const [showing, setShowing] = useState(false)
+    const present = useScene(s => s?.present) ?? []
     const now = useClock()
     const mail = now && shownLetter(now.date, relationships.use())
+    const which = mail ? letterId(mail.carrier, mail.at) : ''
+    const knows = !!mail && present.every(who => mail.letter.seen?.includes(who) || rest.shown?.some(one => one.who === who && one.which === which))
+    if (showing) {
+      const to = shownTo(present)
+      return <LetterMessage theme={theme} to={to} onClose={onClose} onSend={said => { onClose(); showLetter(said, to, present, which) }} />
+    }
     if (!host) return null
     const available = products.map(item => ({
       ...item, count: quantity(item.id, itemCount?.('mod:' + id + ':' + item.id) ?? 0)
@@ -69,13 +102,12 @@ export const items: ScenePlay = {
     return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
       <section className="pa-items vu-paper" role="dialog" aria-modal="true" aria-label="Items">
         <h2>Items</h2>
-        <p>{available.length || mail
+        <p>{!available.length && mail ? 'Show it to whoever is with you.' : available.length
           ? 'Choose one item to offer with your next action. Only confirmed use counts when the scene ends.'
           : 'No scene items available. Visit Velvet in BunnyShop.'}</p>
-        {mail && <button type="button" aria-pressed={selected === letter} className="vu-btn vu-btn--quiet"
-          onClick={() => { offer.set({ ...rest, item: selected === letter ? null : letter }); onClose() }}>
-          <span>✉️ Letter from the Dean</span>
-          <span>{selected === letter ? 'Put away' : 'Show'}</span>
+        {mail && <button type="button" className="vu-btn vu-btn--quiet" disabled={knows} onClick={() => { setShowing(true) }}>
+          <span>✉️ Letter from the Dean{knows && <small>You already showed this to {shownTo(present)}</small>}</span>
+          {!knows && <span>Show</span>}
         </button>}
         {available.map(item => <button type="button" key={item.id} aria-pressed={selected === item.id}
           className="vu-btn vu-btn--quiet" onClick={() => { offer.set({ ...rest, item: selected === item.id ? null : item.id }); onClose() }}>

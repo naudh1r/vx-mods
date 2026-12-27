@@ -2,6 +2,7 @@ import { settleVisit } from './clinic'
 import { settleChances, slotOf } from './conception'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
+import { settleShown } from './Items'
 import { settleCases } from './letters'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
@@ -269,6 +270,7 @@ function settleSlot(ctx: SlotSettled) {
   if (ledger && relationships.read().closing.length) relationships.set({ ...relationships.read(), closing: [] })
   if (lateNight || before.replaying || before.createdScene) return
   if (before.time === 1) introduce(before.playerFirstName)
+  settleShown()
   settleChances(ctx)
   settleVisit(ctx)
   keepRegister(before.date, before.time)

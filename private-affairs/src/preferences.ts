@@ -204,8 +204,8 @@ function ending(v: unknown): v is Ending {
 export type Knower = { on: number; said: number; from?: string; father?: true; quiet?: true; hurt?: true; seen?: true }
 /** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know. */
 export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true }
-/** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too. */
-export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; read?: true }
+/** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too, `seen` whom they have shown it to. */
+export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; read?: true; seen?: string[] }
 /**
  * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
  * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
@@ -228,8 +228,9 @@ function rumor(v: unknown): v is Rumor {
 
 function letter(v: unknown): v is Letter {
   if (!v || typeof v !== 'object') return false
-  const { kind, on, reader, read } = v as Letter
+  const { kind, on, reader, read, seen } = v as Letter
   return (kind === 'warning' || kind === 'notice') && Number.isSafeInteger(on) && flag(reader) && flag(read)
+    && (seen === undefined || (Array.isArray(seen) && seen.every(one => typeof one === 'string')))
 }
 function openCase(v: unknown): v is Case {
   if (!v || typeof v !== 'object') return false
