@@ -3,6 +3,7 @@ import { CycleTracker } from './CycleTracker'
 import { expecting, shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps } from '@vx/modkit/renderer'
 import { id } from './mod'
+import { knownBy } from './rumors'
 import { condomLabels, knownPreference, labels, relationships } from './preferences'
 import './private.css'
 
@@ -21,6 +22,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
   // Hers to say: until she has, the tab stands as it did.
   const before = ending?.knew && !ending.known ? ending.before : undefined
+  const talk = state.rumors[charId]?.aired ? ' · Everyone’s talking' : ''
+  const others = knownBy(charId, state)
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
@@ -42,12 +45,14 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {pregnant && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {pregnant.week}</strong>
-        <span>Told you on {state.told[charId]} · {standing}</span>
+        <span>Told you on {state.told[charId]} · {standing}{talk}</span>
+        {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
       </div>}
       {before && now && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {Math.floor(Math.max(0, now.date - before.since - before.paused) / 7) + 1}</strong>
-        <span>Told you on {before.told} · {before.what ? standings[before.what] : 'Undecided'}</span>
+        <span>Told you on {before.told} · {before.what ? standings[before.what] : 'Undecided'}{talk}</span>
+        {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
       </div>}
       {over && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>

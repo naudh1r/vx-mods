@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { character, formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { checkEvery, sinceCheckup } from './decide'
+import { isOut, knownBy } from './rumors'
 import { relationships, type Notice } from './preferences'
 
 export const noticePanel = 'private-affairs-notice'
@@ -54,10 +55,11 @@ export function PregnancyStatus() {
   const registered = state.decisions[reader]?.what === 'register'
   const since = sinceCheckup(state, now.date)
   if (along !== undefined) {
-    const told = Object.keys(state.confided).flatMap(key => character(key)?.firstName ?? [])
+    const told = knownBy(reader, state)
     facts.unshift(state.appointment ? 'Appointment booked, any morning'
       : since === undefined ? 'Not registered' : since >= checkEvery ? 'Check-up due' : `Next check-up ${day(now.date + checkEvery - since)}`)
-    if (told.length) facts.unshift(`Told ${told.join(', ')}`)
+    if (told.length) facts.unshift(`Known by ${told.join(', ')}`)
+    if (isOut(reader, state) && state.rumors[reader].aired) facts.unshift('Everyone’s talking')
   }
   if (along === undefined && !facts.length) return null
   return (

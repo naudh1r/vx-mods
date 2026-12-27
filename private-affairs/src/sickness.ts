@@ -34,7 +34,7 @@ export function queasyLines(cast: readonly Character[], date: number, time: numb
   if (rests.length) return [...lines, ...rests]
   if (queasy(reader, date, state)) {
     lines.push(state.known
-      ? 'The reader has felt queasy since waking up, and knows it is their own pregnancy. Nobody else does unless the reader has told them.'
+      ? 'The reader has felt queasy since waking up, and knows it is their own pregnancy. Anybody else knows only if the reader has told them, or another line here says so.'
       : 'The reader has felt queasy since waking up. Nobody knows why, so do not suggest a cause.')
   }
   return lines

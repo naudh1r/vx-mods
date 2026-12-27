@@ -30,8 +30,8 @@ Open **Bunnyboard → Profile → Private Affairs**. All players can see the
 tab immediately. The original portrait and name stay above the panel.
 Switch back to Profile to see Bio and Stats.
 
-Each Velvet tile reads the number of packages owned from the game inventory,
-including zero. Each condom pack contains three. Buying a pill pack does
+Only what the player owns is listed. Each tile reads the number of packages owned from the game inventory.
+Each condom pack contains three. Buying a pill pack does
 not activate birth control. The mod saves loose units left in open packs separately. The encounter section uses the same latest recorded dates
 as the NPC tabs, with names hidden until known.
 
@@ -372,3 +372,21 @@ settles anything for her nor says whether she has been in.
 
 Each pregnancy stands alone, however many there are. No birth is ever shown: one eight weeks along on a semester's last day is
 over when the next begins, with one line in the first report and nothing on how. An earlier one carries on.
+
+## Phase 4B, part 4 · Rumours
+
+A pregnancy, the player's or an NPC's by the player, passes from friend to friend once its carrier knows of it.
+Who the father is is a second secret, which may stay behind. It has nothing to do with the game's own gossip.
+
+- **How it starts.** The player tells somebody, alone, in company or in a DM. An NPC may tell her closest friend. After eight
+  weeks it shows, and somebody around may notice.
+- **How it travels.** Each evening somebody who knows may tell one friend: 1% for one who is close or has promised to keep it
+  secret and 4% for anybody else, one person each, and 10% for one who dislikes or was hurt by those it is about, up to three.
+  Two weeks on it is old news to all but the last. The save decides, so a reload repeats it.
+- **What it does.** Somebody who has heard may bring it up alone, and never before anybody who does not know. The father, a
+  lover or a crush who hears it from somebody else keeps one bad memory of it and may text about it. What an NPC has not
+  told the player herself, nobody gives away.
+- **What the player sees.** Whoever they know has heard, on the profile or her tab. Once six people know, the next report says
+  so and both read *Everyone's talking*. Nothing else comes of it yet.
+
+A pregnancy that ends stops the talk, but nobody forgets. Nothing is asked of the model in a call of its own.

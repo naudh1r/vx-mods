@@ -3,6 +3,7 @@ import { affectionFor, charKeyOf, dispositionOf, seededRand, type Character, typ
 import { daysAlong, reader } from './conception'
 import { expecting, readyToTell } from './expecting'
 import { id } from './mod'
+import { heardOf, isOut, overheardLine } from './rumors'
 import { relationships, type Decision, type Effects, type State, type What } from './preferences'
 
 export const decideField = 'privateAffairsDecides'
@@ -25,6 +26,8 @@ const decideTopic = /\b(?:regist\w*|student health|clinic|decid\w*|decision|hid(
 const readerTopic = /\b(?:expecting|two (?:pink )?lines|positive|you(?:['’]re| are) (?:the|going to be a) (?:father|dad)|be a (?:father|dad)|be parents|it['’]s yours)\b/i
 // What somebody who knew of it may be told in few words.
 const overTopic = /\b(?:ended it|not (?:having|keeping) (?:it|the baby)|t(?:ook|aken) care of it|it['’]s (?:over|done)|went through with it|appointment|procedure|clinic)\b/i
+
+export const mayBeAboutReader = (text: string) => pregnantTopic.test(text) || readerTopic.test(text)
 
 const week = (along: number) => Math.floor(along / 7) + 1
 const has = (record: object, key: string) => Object.hasOwn(record, key)
@@ -129,6 +132,9 @@ export function readerLines(npc: Character, date: number, text: string, where: '
   const along = state.known ? daysAlong(state, reader, date) : undefined
   if (along === undefined) {
     const over = has(state.endings, reader) ? state.endings[reader] : undefined
+    if (over && raised && !confided && !has(state.heard, charId) && heardOf(charId, reader, state)) {
+      return [`${name} had heard that the reader was pregnant. It is over since, which ${name} does not know unless ${source(where === 'dm')} shows the reader saying so. Never give it away or explain what happened, and never bring in a baby.`]
+    }
     if (!over || !(raised || (where !== 'group' && sinceEnding(reader, date, state) !== undefined))) return []
     if (has(state.heard, charId)) {
       return [`The reader was pregnant and is not any more${over.date ? `, since ${over.date}` : ''}. ${name} has heard so from the reader.${over.by === charId ? ` ${name} was the father.` : ''} ${where === 'group' ? 'Anybody else here knows only if the reader has told them. ' : ''}${name} has feelings of their own about it, and lets the reader decide how much to talk of it. ${fair}`]
@@ -136,10 +142,12 @@ export function readerLines(npc: Character, date: number, text: string, where: '
     return confided
       ? [`The reader told ${name} of being pregnant, and is not any more. ${name} does not know that unless ${source(where === 'dm')} shows the reader saying so. ${where === 'group' ? 'Anybody else here knows of neither unless the reader has told them. ' : ''}Never give it away or explain what happened, and never bring in a baby.`] : []
   }
+  const overheard = overheardLine(npc, date, raised, where)
+  if (overheard !== undefined) return overheard ? [overheard] : []
   if (!raised && (!confided || where === 'group')) return []
-  const by = state.pregnancies[reader].by === charId ? `${name} is the father.` : `${name} is not the father, and knows who is only if the reader has said.`
+  const by = state.pregnancies[reader].by === charId ? `${name} is the father.` : `${name} is not the father, ${state.rumors[reader]?.who[charId]?.father ? `and knows that ${character(state.pregnancies[reader].by)?.firstName ?? 'somebody else'} is` : 'and knows who is only if the reader has said'}.`
   return [confided
-    ? `The reader is pregnant, in week ${week(along)}, and has told ${name}. ${by} ${where === 'group' ? 'Anybody else here knows only if the reader has told them. ' : ''}What to do about it is the reader's own decision, whatever ${name} feels or hopes. Do not bring in a birth or the university finding out, nor an end to the pregnancy unless the reader does.`
+    ? `The reader is pregnant, in week ${week(along)}, and has told ${name}. ${by} ${where === 'group' ? 'Anybody else here knows only if the reader has told them, or as said below. ' : ''}${isOut(reader, state) ? 'Word of it has got around campus. ' : ''}What to do about it is the reader's own decision, whatever ${name} feels or hopes. Do not bring in a birth or the university finding out, nor an end to the pregnancy unless the reader does.`
     : `The reader is pregnant, in week ${week(along)}. ${name} does not know, unless ${source(where === 'dm')} shows the reader saying so, and reacts to it only once the reader does. ${by}`]
 }
 
@@ -265,6 +273,7 @@ export function finish(carrier: string, date: string, on: number) {
     ...state,
     pregnancies: without(state.pregnancies, carrier), told: without(state.told, carrier), toldAt: without(state.toldAt, carrier),
     decisions: without(state.decisions, carrier), checkups: without(state.checkups, carrier), fresh: without(state.fresh, carrier),
+    ...(has(state.rumors, carrier) ? { rumors: { ...state.rumors, [carrier]: { ...state.rumors[carrier], over: true } } } : {}),
     endings: { ...state.endings, [carrier]: { how: 'ended', date, knew: own || has(state.told, carrier), known: own, on, ...(own ? { by: state.pregnancies[reader].by } : {}),
       // She says herself when it is done, and until then it looks to the reader as it did.
       ...(!own && has(state.told, carrier) ? { before: {

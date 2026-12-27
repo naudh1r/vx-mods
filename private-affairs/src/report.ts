@@ -4,6 +4,7 @@ import { daysAlong, reader, slotOf } from './conception'
 import { foresee, sceneLines, type Reported } from './encounters'
 import { decisionSaid, groupTold } from './decide'
 import { expecting, toldField } from './expecting'
+import { rumorsSaid, unaired } from './rumors'
 import { id } from './mod'
 import { npcPills, pillsSaid, remaining } from './pills'
 import { relationships } from './preferences'
@@ -121,6 +122,14 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
     for (const { npc: heard, effects } of groupTold(closingCast, ledger)) {
       lines.push(status(`You told ${characterInfo(heard.charId)?.nameKnown ? heard.firstName : '???'} you’re ${effects.readerOver ? 'not pregnant anymore' : 'pregnant'}.`))
     }
+  }
+  if (ledger) for (const npc of closingCast) {
+    const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'
+    for (const carrier of rumorsSaid(npc, ledger).others ?? []) lines.push(status(`You told ${name} that ${character(carrier)?.firstName} is pregnant.`))
+  }
+  if (ledger) for (const carrier of unaired()) {
+    lines.push(status(carrier === reader ? 'Conversations stop when you walk past. Everyone seems to know you’re pregnant...'
+      : `People go quiet when ${character(carrier)?.firstName} walks in. Everyone seems to know she’s pregnant...`, 'negative'))
   }
   if (ledger) for (const charId of relationships.read().closing) {
     const name = charId === reader ? undefined : character(charId)?.firstName
