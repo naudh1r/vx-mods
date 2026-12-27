@@ -15,7 +15,7 @@ const longest = 320
 const nameOf = (charId: string | undefined) => (charId && character(charId)?.firstName) || 'somebody'
 const listed = (ids: readonly string[]) => ids.length < 2 ? ids.map(nameOf).join('') : `${ids.slice(0, -1).map(nameOf).join(', ')} and ${nameOf(ids.at(-1))}`
 
-type Scene = { title: string; over: (names: string) => string; lines: (fate: Fate) => string[] }
+type Scene = { title: string; over: (names: string, gone?: true) => string; lines: (fate: Fate) => string[] }
 
 const scenes: Record<Fate['kind'], Scene> = {
   together: {
@@ -52,7 +52,7 @@ const scenes: Record<Fate['kind'], Scene> = {
   },
   missed: {
     title: 'The empty chair',
-    over: names => names ? `The Dean decided without you, and you were expelled. ${names} went in alone.` : 'The Dean decided without you, and you were expelled.',
+    over: (names, gone) => names ? `The Dean decided without you, and you were expelled. ${names} went in alone${gone ? ', and was expelled too' : ''}.` : 'The Dean decided without you, and you were expelled.',
     lines({ who: [one], gone }) {
       return [
         'The letter is under your door before dinner. This one is short.',
@@ -99,7 +99,7 @@ const scenes: Record<Fate['kind'], Scene> = {
 const told: Record<Fate['kind'], (names: string) => string> = {
   together: names => `The reader and ${names} have both been expelled at the hearing and leave Veridan together tonight.`,
   behind: names => `The reader has been expelled at the hearing. ${names} was let stay, and stays behind.`,
-  missed: names => `The reader never went to the hearing and was expelled without being heard, by a letter from the Dean this afternoon.${names ? ` ${names} went in alone and waited for the reader.` : ''}`,
+  missed: names => `The reader never went to the hearing and was expelled without being heard, by a letter from the Dean this afternoon.${names ? ` ${names} went in alone and sat beside the empty chair. That the reader never came is the heart of this goodbye: say so plainly in one line, let ${names} answer it in their own way, and do not let it be forgiven in passing.` : ''}`,
   alone: () => 'The reader, who is pregnant, has been expelled at the hearing and leaves Veridan alone.',
   father: names => `The reader, who is pregnant, has been expelled at the hearing. ${names}, the father, was not, and leaves with the reader all the same.`
 }
@@ -116,7 +116,7 @@ export function farewellRequest(request: StructuredRequest, date: number, time: 
     user: [request.user, '',
       'THE LAST EVENING',
       `Forget the evening above: the story ends here. ${told[kind](names)}${kind === 'missed' && gone ? ` ${names} was expelled too.` : ''}${by ? ` ${nameOf(by)} had come to the hearing to speak for the reader.` : ''}`,
-      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done, and how people parted. Every student got in by a lottery draw, so this seat goes to a stranger in the next one and cannot be won back; let one line touch on that. End on a quiet image.`,
+      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done, and how people parted. Every student got in by a lottery draw, so this seat goes to a stranger in the next one and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
       'Nobody brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.',
       'Only this is read. Keep every other field as short as it may be, with one short line in "lines" and empty lists.'
     ].join('\n'),
@@ -137,5 +137,5 @@ export const gameOverWords: ModHooks['gameOverWords'] = ({ reason, opening }) =>
   const { fate } = relationships.read()
   if (reason !== 'expulsion' || !fate) return undefined
   const { title, over, lines } = scenes[fate.kind]
-  return { title, lines: written(opening) ?? lines(fate), message: [`Your university life is over. ${over(listed(fate.who))} You can load an earlier save from the main menu.`] }
+  return { title, lines: written(opening) ?? lines(fate), message: [`Your university life is over. ${over(listed(fate.who), fate.gone)} You can load an earlier save from the main menu.`] }
 }

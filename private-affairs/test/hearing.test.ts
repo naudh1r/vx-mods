@@ -182,6 +182,8 @@ it('judges whoever was called in apart, once the reader goes, and ends on what c
   const farewell = ['One.', 'Two.', ' ', 'Three.', 'Four.', 7]
   expect(words({ privateAffairsFarewell: farewell }).lines).toEqual(['One.', 'Two.', 'Three.', 'Four.'])
   expect(words({ privateAffairsFarewell: ['One.'] }).lines).toEqual(lines)
+  relationships.set({ ...state(), fate: { kind: 'missed', who: ['ann'], gone: true } })
+  expect(words().message[0]).toContain('Ann went in alone, and was expelled too.')
   // Nobody is expelled where the reader is let stay, and nothing is kept of it.
   sit(start(false))
   say(honest)
