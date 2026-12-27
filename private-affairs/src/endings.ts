@@ -1,5 +1,5 @@
-import { character, type ModHooks } from '@vx/modkit/renderer'
-import { genderOf, PRONOUNS, type StructuredRequest } from '@vx/modkit/shared'
+import { character, scene, type ModHooks } from '@vx/modkit/renderer'
+import { genderOf, PRONOUNS, READER_SPEAKER, type StructuredRequest } from '@vx/modkit/shared'
 import { fateOf, heldOn } from './hearing'
 import { relationships, type Fate } from './preferences'
 import { atHearing } from './stage'
@@ -11,6 +11,8 @@ const farewellField = 'privateAffairsFarewell'
 const least = 4
 const most = 10
 const longest = 320
+/** How much of what the reader said at the hearing it is told, the latest of it. */
+const quoted = 10
 
 const nameOf = (charId: string | undefined) => (charId && character(charId)?.firstName) || 'somebody'
 const listed = (ids: readonly string[]) => ids.length < 2 ? ids.map(nameOf).join('') : `${ids.slice(0, -1).map(nameOf).join(', ')} and ${nameOf(ids.at(-1))}`
@@ -31,6 +33,22 @@ const scenes: Record<Fate['kind'], Scene> = {
         `You find two seats at the back of the last tram. ${They} takes the window, then takes your hand.`,
         'In the next draw they’ll pull two more numbers, and somewhere two strangers will scream and call home, the way you once did.',
         `Veridan gets smaller behind the glass, and ${nameOf(one)} doesn’t let go.`
+      ]
+    }
+  },
+  apart: {
+    title: 'Two trams',
+    over: names => `You and ${names} were both expelled, and you left without each other.`,
+    lines({ who: [one] }) {
+      const { They, them, they, their } = PRONOUNS[genderOf(character(one))]
+      return [
+        'You have until five to clear your room. Nobody comes by to help.',
+        `${nameOf(one)} is at the stop when you get there, two boxes at ${their} feet.`,
+        `You say ${their} name. ${They} looks at you the way ${they} looked at the Dean.`,
+        '"You told him it was my fault," is all you get.',
+        `The doors close behind ${them}, and it isn’t your tram.`,
+        'In the next draw they’ll pull two more numbers. You hope those two are kinder to each other.',
+        'The next tram is in twenty minutes. Campus security waits with you, a few steps away.'
       ]
     }
   },
@@ -97,7 +115,8 @@ const scenes: Record<Fate['kind'], Scene> = {
 }
 
 const told: Record<Fate['kind'], (names: string) => string> = {
-  together: names => `The reader and ${names} have both been expelled at the hearing and leave Veridan together tonight.`,
+  together: names => `The reader and ${names} have both been expelled at the hearing, and leave Veridan on the same tram tonight.`,
+  apart: names => `The reader and ${names} have both been expelled at the hearing, ${names} because the reader put it all on her. They do not leave together: she takes a tram of her own and does not wait. Nothing is made up between them tonight.`,
   behind: names => `The reader has been expelled at the hearing. ${names} was let stay, and stays behind.`,
   missed: names => `The reader never went to the hearing and was expelled without being heard, by a letter from the Dean this afternoon.${names ? ` ${names} went in alone and sat beside the empty chair. That the reader never came is the heart of this goodbye: say so plainly in one line, let ${names} answer it in their own way, and do not let it be forgiven in passing.` : ''}`,
   alone: () => 'The reader, who is pregnant, has been expelled at the hearing and leaves Veridan alone.',
@@ -111,12 +130,15 @@ export function farewellRequest(request: StructuredRequest, date: number, time: 
   if (!fate || !properties || typeof properties !== 'object' || !Array.isArray(required)) return undefined
   const names = listed(fate.who)
   const { kind, by, gone } = fate
+  const said = atHearing() ? (scene()?.lines ?? []).filter(({ speaker }) => speaker === READER_SPEAKER).slice(1).slice(-quoted).map(({ text }) => text.slice(0, longest)) : []
   return {
     ...request,
     user: [request.user, '',
       'THE LAST EVENING',
       `Forget the evening above: the story ends here. ${told[kind](names)}${kind === 'missed' && gone ? ` ${names} was expelled too.` : ''}${by ? ` ${nameOf(by)} had come to the hearing to speak for the reader.` : ''}`,
-      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done, and how people parted. Every student got in by a lottery draw, so this seat goes to a stranger in the next one and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
+      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done. Every student got in by a lottery draw held once a year, so this seat goes to a stranger in next year's and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
+      ...(said.length ? [`In the Dean's office the reader said, in this order: ${said.map(line => `"${line}"`).join(' ')}`] : []),
+      ...(names ? [`How ${names} and the reader part follows from how the reader has treated her in all of this, and from who she is. Somebody who was stood by may be close. Somebody who was lied about, blamed or left to it is hurt, cold or angry, and shows it: no hand held, no leaning on the reader and no quiet forgiveness that was not earned.`] : []),
       'Nobody brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.',
       'Only this is read. Keep every other field as short as it may be, with one short line in "lines" and empty lists.'
     ].join('\n'),

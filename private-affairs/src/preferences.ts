@@ -218,10 +218,11 @@ export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; re
  */
 export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true; verdict?: 'out' }
 /**
- * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, who had
+ * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, `apart`
+ * being both expelled with the reader having put it on her, who had
  * come to speak for them, and on a missed one whether somebody called in as well was expelled too.
  */
-export type Fate = { kind: 'together' | 'behind' | 'missed' | 'alone' | 'father'; who: string[]; by?: string; gone?: true }
+export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' | 'father'; who: string[]; by?: string; gone?: true }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true

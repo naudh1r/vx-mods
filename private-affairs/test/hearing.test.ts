@@ -175,7 +175,8 @@ it('judges whoever was called in apart, once the reader goes, and ends on what c
   expect(end({})).toEqual(['behind', true])
   expect(end({ hearingHers: 'evasive' }, { hearingHers: 'open' })).toEqual(['behind', true])
   expect(end({ hearingHers: 'evasive', hearingBlame: 'self' })).toEqual(['behind', true])
-  expect(end({ hearingBlame: 'her' }, { hearingBlame: 'none', hearingHers: 'open' })).toEqual(['together', false])
+  expect(end({ hearingBlame: 'her' }, { hearingBlame: 'none', hearingHers: 'open' })).toEqual(['apart', false])
+  expect(end({ hearingHers: 'evasive' })).toEqual(['together', false])
   const { lines, title, message } = words()
   expect([title === own.title, lines.length > 4, message[0].includes('Ann')]).toEqual([false, true, true])
   // Its own words where the last call wrote enough of them.

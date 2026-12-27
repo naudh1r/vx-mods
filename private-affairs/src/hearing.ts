@@ -116,6 +116,9 @@ export function expels(hearing: Hearing, state: State = relationships.read()): b
 /** Who was called in along with the reader. */
 const calledIn = (carriers: readonly string[]) => carriers.filter(carrier => carrier !== reader)
 
+/** Whom the reader has put it on, by their last word on it. */
+const blamed = (notes: Hearing['notes']) => notes.findLast(note => note.blame)?.blame
+
 /**
  * Whether whoever was called in goes as well once the reader does. That nobody registered stands
  * against her as it is: her giving him no straight answer, or the reader putting it all on her,
@@ -124,7 +127,7 @@ const calledIn = (carriers: readonly string[]) => carriers.filter(carrier => car
 export function herGoes({ carriers, notes }: Hearing): boolean {
   if (!calledIn(carriers).length) return false
   const hers = notes.findLast(note => note.hers)?.hers
-  const blame = notes.findLast(note => note.blame)?.blame
+  const blame = blamed(notes)
   return Number(hers === 'evasive') + (blame === 'her' ? 1 : blame === 'self' ? -1 : 0) > 0
 }
 
@@ -338,7 +341,7 @@ export function fateOf(hearing: Hearing | undefined, absent: readonly string[], 
   }
   if (!expels(hearing)) return undefined
   const who = calledIn(hearing.carriers)
-  if (who.length) return { kind: herGoes(hearing) ? 'together' : 'behind', who, ...(hearing.with ? { by: hearing.with } : {}) }
+  if (who.length) return { kind: !herGoes(hearing) ? 'behind' : blamed(hearing.notes) === 'her' ? 'apart' : 'together', who, ...(hearing.with ? { by: hearing.with } : {}) }
   const father = relationships.read().pregnancies[reader]?.by
   return hearing.with && hearing.with === father && characterInfo(father)?.flags.isLover ? { kind: 'father', who: [father] }
     : { kind: 'alone', who: [], ...(hearing.with ? { by: hearing.with } : {}) }
