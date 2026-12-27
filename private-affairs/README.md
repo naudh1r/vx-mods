@@ -133,7 +133,8 @@ default for this playthrough, kept across semesters. It is locked during a scene
 | Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is on them. Otherwise unconfirmed |
 
 Any line naming protection, the player's own included, rules the setting out for
-that scene, and so does evidence the scene disputes. A condom offered through Items
+that scene, and so does evidence the scene disputes. Pulling out rules out only Always
+use condoms. A condom offered through Items
 rules out Prefer without. Vague wording such as "you sleep together" counts as
 vaginal intercourse only when the setting decides. It decides only between male
 and female characters. The contact tab marks such a result **Your default**.
@@ -221,7 +222,8 @@ transcript matters. The mod requires a sex act in the game ledger for that
 participant and the game's milestone, even for strangers. It checks narration
 or partner lines, ignores reader claims and repeated evidence, and guards
 against duplicate settlement of a slot. The model's label stands when its
-quotes appear in the scene, unless the quote or another line contradicts it.
+quotes appear in the scene, whether or not they say "condom", unless the quote or
+another line contradicts it.
 A disputed label counts as unconfirmed and spends nothing. A bottle can be used independently
 of the milestone. Replays and created scenes do not spend inventory.
 

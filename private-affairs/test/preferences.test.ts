@@ -565,7 +565,7 @@ it('charges surviving reader use once, saves two loose units and runs out after 
 it.each([
   ['classic', classic, READER_SPEAKER], ['classic', 'They refused to use a classic condom.', ''],
   ['classic', 'Could we use a classic condom?', ''], ['premium', 'They used the reader’s premium condom.', ''],
-  ['classic', 'They discussed a classic condom.', ''], ['none', 'They kissed.', '']
+  ['classic', 'They discussed a classic condom.', '']
 ])('ignores uncertain or unavailable %s evidence %s from %s', (source, text, speaker) => {
   const { run } = encounter()
   expect(run(source, text, 'vaginal', speaker).percent).toBeNull()
@@ -591,6 +591,8 @@ it.each([
   ['classic', 'Without a word you put on one of your classic condoms.', 0],
   ['partner', 'You use the condom she brought.', 0],
   ['none', 'You leave the condom in the drawer.', 30],
+  ['none', 'You did not even put one on.', 30],
+  ['classic', 'You tear the classic wrapper and roll the latex down.', 0],
   ['none', 'You roll on one of your classic condoms.', null],
   ['none', 'Next time, no condom.', null],
   ['classic', 'You offer one of your classic condoms.', null],
@@ -730,6 +732,9 @@ it('lets the reader’s default decide only a scene that never mentions protecti
     expect(quietScene('condoms', 'flexible', spoken).result.condom).toBe('unclear')
     expect(game().inventory[0].count).toBe(1)
   }
+  const withdrawal = { lines: ['She asks you to pull out later.'] }
+  expect(quietScene('without', 'flexible', withdrawal).result.condom).toBe('none')
+  expect(quietScene('condoms', 'flexible', withdrawal).result.condom).toBe('unclear')
 })
 
 it.each([

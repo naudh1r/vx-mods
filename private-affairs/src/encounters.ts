@@ -83,7 +83,6 @@ function owned(ctx: SlotSettled, text: string) {
   return /\b(?:your|reader['’]s)\b/i.test(text) || !!name && text.toLowerCase().replaceAll('’', "'").includes(name + "'s")
 }
 
-const condomWord = /\b(?:condoms?|rubbers?)\b/i
 const absent = /\b(?:without (?:(?:a|any|the|your|his|her) )?(?:condoms?|rubbers?|protection)|no (?:condoms?|rubbers?|protection)|unprotected|condomless|nothing between)\b/i
 const declined = /\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,3}(?:need|use|wear|bother|put|roll|get)\b|\b(?:refus|declin)\w+\b/i
 const insisted = /\b(?:not|never|\w+n't|refus\w+|won't)\b[^.!?]*\b(?:without|no (?:condoms?|protection)|unprotected)\b/i
@@ -107,18 +106,14 @@ type Claim = { source: unknown; act: string; line: string }
 // The model reads the scene. These checks only refuse an answer its own quote or the scene disputes.
 function protection(ctx: SlotSettled, claim: Claim, claims: readonly Claim[], scene: readonly string[]): Outcome['condom'] {
   const { source, act, line } = claim
-  // "It" or "one" counts only close to a line that names a condom.
-  const at = scene.indexOf(line)
-  const about = condomWord.test(line) ||
-    (/\b(?:it|one)\b/i.test(line) && at >= 0 && scene.slice(Math.max(0, at - 3), at + 4).some(l => condomWord.test(l)))
   if (source === 'none') {
-    const usable = real(line) && !insisted.test(line) && !saysUsed(line) &&
-      !proposed.test(line) && !spentOne.test(line) && (about || absent.test(line) || /\b(?:bare|raw)\b/i.test(line))
+    const usable = !!line && real(line) && !insisted.test(line) && !saysUsed(line) &&
+      !proposed.test(line) && !spentOne.test(line)
     if (!usable && !saysNone(act)) return 'unclear'
     return scene.some(saysUsed) && claims.every(c => c.source === 'none' || c.source === 'unclear') ? 'unclear' : 'none'
   }
   if (source !== 'reader' && source !== 'classic' && source !== 'premium' && source !== 'partner' && source !== 'unknown_source') return 'unclear'
-  const usable = about && real(line) && !absent.test(line) && !declined.test(line) && !proposed.test(line) && !discarded.test(line)
+  const usable = !!line && real(line) && !absent.test(line) && !declined.test(line) && !proposed.test(line) && !discarded.test(line)
   const proof = usable ? line : saysUsed(act) ? act : ''
   if (!proof || (scene.some(saysNone) && claims.every(c => c.source !== 'none'))) return 'unclear'
   if (source === 'partner' || source === 'unknown_source') return source
@@ -127,7 +122,8 @@ function protection(ctx: SlotSettled, claim: Claim, claims: readonly Claim[], sc
   return spend(ctx, known ? source : 'reader') ?? 'unclear'
 }
 
-const mentioned = /\b(?:condoms?|rubbers?|protection|unprotected|protected|contracept\w*|birth[ -]?control|(?:the|my|your) pills?|raw|bareback|pull\w* out|nothing between)\b/i
+const mentioned = /\b(?:condoms?|rubbers?|protection|unprotected|protected|contracept\w*|birth[ -]?control|(?:the|my|your) pills?|raw|bareback|latex|foil pack\w*|nothing between)\b/i
+const withdrawal = /\bpull\w* out\b/i
 
 // Fills only the silence: the game recorded sex between a man and a woman and no line named protection.
 function byHabit(ctx: SlotSettled, npc: Character, found: Outcome): Outcome {
@@ -181,7 +177,9 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
     return [{ partner: row.partner, kind: row.kind, source: row.condom, act, line: find(row.condomLine), id: plain(row.actLine) }]
   })
   const settled = new Map<string, number | null>()
-  const silent = !lines.some(l => mentioned.test(l.text))
+  // Pulling out is no word on condoms, though it makes a worn one unlikely.
+  const wears = relationships.read().habit === 'condoms'
+  const silent = !lines.some(l => mentioned.test(l.text) || (wears && withdrawal.test(l.text)))
   const used = new Set<string>()
   for (const npc of closingCast) {
     const key = charKeyOf(npc.firstName, npc.lastName)
