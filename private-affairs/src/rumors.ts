@@ -173,7 +173,7 @@ const unseen = (name: string, where: 'scene' | 'dm') =>
   `The reader has no idea of that, unless ${where === 'dm' ? 'RECENT MESSAGES' : 'SCENE SO FAR'} shows it. ${name} may bring it up, in whatever way fits how ${name} feels about it.`
 
 /** The reader's own pregnancy, for somebody who has it from anybody but them. */
-export function overheardLine(npc: Character, date: number, raised: boolean, where: 'scene' | 'group' | 'dm'): string | undefined {
+export function overheardLine(npc: Character, date: number, raised: boolean, where: 'scene' | 'group' | 'dm', shown = false): string | undefined {
   const state = relationships.read()
   const { charId, firstName: name } = npc
   const knower = heardOf(charId, reader, state)
@@ -183,7 +183,7 @@ export function overheardLine(npc: Character, date: number, raised: boolean, whe
   const what = `${name} has heard${knower.from ? ` from ${nameOf(knower.from)}` : ''} that the reader is pregnant. ${father}.`
   if (where === 'group') return raised ? `${what} ${name} says nothing of it in front of anybody who does not know.` : ''
   if (!raised && (knower.seen || !(date - knower.on < staleAfter || knower.hurt))) return ''
-  return `${what} ${knower.seen ? 'The reader knows that.' : unseen(name, where)} What to do about it is the reader's own decision. Do not bring in a birth or the university finding out.`
+  return `${what} ${knower.seen ? 'The reader knows that.' : unseen(name, where)} What to do about it is the reader's own decision. Do not bring in a birth${shown ? '' : ' or the university finding out'}.`
 }
 
 /** Who besides the reader she is said to have told, or who else of the scene knows. */

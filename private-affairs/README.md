@@ -3,9 +3,9 @@
 By naudh1r. Standalone development mod for Venus University 0.9.4.
 
 Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`,
-`botContact`, `slotStatusLines` with its scene, `noPeriod` and `reachOut`. Use the
+`botContact`, `slotStatusLines` with its scene, `noPeriod`, `reachOut` and `stuffCards`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out`, `hooks/stuff-cards` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -346,7 +346,7 @@ Every pregnancy, and every chance still waiting, pauses over breaks between seme
 ## Phase 4B, part 3 · Decisions
 
 A pregnancy can be registered with Student Health until week 8, ended until week 10, or left
-unregistered. Being caught is not implemented, so leaving it has no consequence yet.
+unregistered, at the risk of a letter from the Dean.
 
 **The player's own.** Once she knows, Student Health's chat offers *What are my options?*, *Register* and
 *End the pregnancy*, the last two after a second yes. Somebody who finds out later than week 8 may still
@@ -387,6 +387,23 @@ Who the father is is a second secret, which may stay behind. It has nothing to d
   lover or a crush who hears it from somebody else keeps one bad memory of it and may text about it. What an NPC has not
   told the player herself, nobody gives away.
 - **What the player sees.** Whoever they know has heard, on the profile or her tab. Once six people know, the next report says
-  so and both read *Everyone's talking*. Nothing else comes of it yet.
+  so and both read *Everyone's talking*, and the Dean's office hears of it.
 
 A pregnancy that ends stops the talk, but nobody forgets. Nothing is asked of the model in a call of its own.
+
+## Phase 4C, part 1 · Letters from the Dean
+
+Once everyone is talking about a pregnancy nobody has registered, the Office of the Dean of Students writes. Two
+mornings later the slot's opening tells of a letter, the landing reads **UNREAD LETTER**, and it waits in My stuff until it is opened there.
+Reading uses nothing up. An opened one can be shown to whoever is in a scene, through Items.
+
+1. **The first** gives a week to register, even past week 8. A registration past it is late, and goes on the record for good.
+2. **The second** comes if that week passes, with the day of a hearing. The landing then reads **HEARING** and the day.
+   The hearing itself is not implemented, so nothing happens on it.
+
+Registering or ending the pregnancy closes the case, and the letters are gone. The father keeps his until she has told him. The office is shut on weekends, holidays
+and in the break, and calls no hearing past the last day of classes. A new semester starts over, but for the record.
+
+An NPC gets letters of her own. A few days into the first she may register, or end the pregnancy, by herself; talking to her can settle it
+sooner. The player is written to as well once three people name him as the father and she has told him herself. No letter
+says whose pregnancy it is. The paper is `src/letter/letter.webp`, by naudh1r.

@@ -16,8 +16,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const choice = npc && knownPreference(npc, state)
   const pregnant = now && !state.endings[charId] && Object.hasOwn(state.told, charId) ? expecting(charId, now.date, state) : undefined
   const decision = state.decisions[charId]
-  const standing = !decision?.known ? 'Undecided'
-    : standings[decision.what]
+  const standing = decision?.known ? standings[decision.what]
+    : decision?.was ? standings[decision.was] : 'Undecided'
   const ending = state.endings[charId]
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
   // Hers to say: until she has, the tab stands as it did.

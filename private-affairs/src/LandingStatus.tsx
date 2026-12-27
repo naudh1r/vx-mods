@@ -1,6 +1,7 @@
 import { useClock, useGameFacts, useModOption, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { reader } from './conception'
+import { LetterStatus } from './LetterPanel'
 import { checkupDue, resting } from './decide'
 import { ownCycle } from './cycle'
 import { id } from './mod'
@@ -11,7 +12,7 @@ type Props = ScreenSlotProps['landingStatus']
 
 /** The labels under the date: what the calendar says of her, then how the reader woke up. */
 export function BodyStatus(props: Props) {
-  return <><PeriodStatus {...props} /><QueasyStatus {...props} /></>
+  return <><PeriodStatus {...props} /><QueasyStatus {...props} /><LetterStatus {...props} /></>
 }
 
 function QueasyStatus({ Status, date }: Props) {

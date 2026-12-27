@@ -124,6 +124,10 @@ export type State = {
   heard: Record<string, true>
   /** Who on campus has heard of whose pregnancy, by whoever carries it. */
   rumors: Record<string, Rumor>
+  /** The Dean's office's open cases, by whoever carries. */
+  cases: Record<string, Case>
+  /** Who has registered only after a letter, for good. */
+  record: Record<string, true>
   /** How far along the reader was on finding out. */
   learned?: number
   /** A visit booked to end the reader's pregnancy. */
@@ -167,8 +171,8 @@ export type State = {
 }
 
 export type What = 'register' | 'hide' | 'end'
-/** `along` counts the days of the pregnancy; `seen` and `nagged` keep the reader's own check-ups. */
-export type Decision = { what: What; along: number; known: boolean; seen?: number; nagged?: number }
+/** `along` counts the days of the pregnancy; `was` is what the reader still takes it to be; `seen` and `nagged` keep the reader's own check-ups. */
+export type Decision = { what: What; along: number; known: boolean; was?: What; seen?: number; nagged?: number }
 /**
  * `knew` is whether the reader knew of the pregnancy, `known` whether they know it is over. Until
  * they do, `before` is what they still take for true. `on` is the day it ended, and of the reader's
@@ -183,8 +187,8 @@ const optional = (v: unknown) => v === undefined || Number.isSafeInteger(v)
 
 function decision(v: unknown): v is Decision {
   if (!v || typeof v !== 'object') return false
-  const { what, along, known, seen, nagged } = v as Decision
-  return isWhat(what) && Number.isSafeInteger(along) && typeof known === 'boolean' && optional(seen) && optional(nagged)
+  const { what, along, known, seen, nagged, was } = v as Decision
+  return isWhat(what) && (was === undefined || isWhat(was)) && Number.isSafeInteger(along) && typeof known === 'boolean' && optional(seen) && optional(nagged)
 }
 
 function ending(v: unknown): v is Ending {
@@ -200,6 +204,14 @@ function ending(v: unknown): v is Ending {
 export type Knower = { on: number; said: number; from?: string; father?: true; quiet?: true; hurt?: true; seen?: true }
 /** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know. */
 export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true }
+/** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too. */
+export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; read?: true }
+/**
+ * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
+ * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
+ * stands only while its letters going would tell the reader something nobody has.
+ */
+export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true
@@ -212,6 +224,18 @@ function rumor(v: unknown): v is Rumor {
   if (!v || typeof v !== 'object') return false
   const { who, friend, out, aired, over } = v as Rumor
   return !!who && typeof who === 'object' && Object.values(who).every(knower) && optional(out) && [friend, aired, over].every(flag)
+}
+
+function letter(v: unknown): v is Letter {
+  if (!v || typeof v !== 'object') return false
+  const { kind, on, reader, read } = v as Letter
+  return (kind === 'warning' || kind === 'notice') && Number.isSafeInteger(on) && flag(reader) && flag(read)
+}
+function openCase(v: unknown): v is Case {
+  if (!v || typeof v !== 'object') return false
+  const { letters, until, hearing, answered, late, closed } = v as Case
+  return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag)
+    && (hearing !== undefined || letters.every(({ kind }) => kind !== 'notice'))
 }
 
 /** What a reply let him know, to be filed once he can read it. */
@@ -284,7 +308,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -306,6 +330,8 @@ export const relationships = saveField<State>(id, {
       confided: entries(data.confided, (v): v is string => typeof v === 'string'),
       heard: entries(data.heard, (v): v is true => v === true),
       rumors: entries(data.rumors, rumor),
+      cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
+      record: entries(data.record, (v): v is true => v === true),
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
       appointment: data.appointment === true && carries ? true : undefined,
       asking: (data.asking === 'register' || data.asking === 'end') && carries ? data.asking : undefined,
@@ -347,6 +373,8 @@ export const relationships = saveField<State>(id, {
     endings: Object.fromEntries(Object.entries(state.endings).map(([key, e]) => [key, e.on === undefined ? e : { ...e, on: e.on - back }])),
     rumors: Object.fromEntries(Object.entries(state.rumors).map(([key, r]) => [key, { ...r, ...(r.out === undefined ? {} : { out: r.out - back }),
       who: Object.fromEntries(Object.entries(r.who).map(([one, k]) => [one, { ...k, on: k.on - back }])) }])),
+    // The office starts over with the semester.
+    cases: {},
     held: {},
     fresh: {},
     texted: {},

@@ -2,6 +2,7 @@ import { settleVisit } from './clinic'
 import { settleChances, slotOf } from './conception'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
+import { settleCases } from './letters'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
 import { advancePills, initializePills, pillField, pillsSaid, pillTopic } from './pills'
@@ -252,6 +253,7 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   // After what she said in the scene, which comes before anything she settles alone.
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
   spreadRumors(ctx)
+  settleCases(ctx)
 }
 
 function settleSlot(ctx: SlotSettled) {

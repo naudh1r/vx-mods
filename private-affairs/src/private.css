@@ -172,3 +172,56 @@
   font-size: 17px;
   transform-origin: center;
 }
+
+.pa-letter {
+  position: relative;
+  margin: auto;
+  height: 96%;
+  aspect-ratio: 3 / 4;
+  background-size: 100% 100%;
+  box-shadow: 0 20px 60px #0008;
+  container-type: size;
+  color: #2b2024;
+}
+
+.pa-letter-text {
+  position: absolute;
+  inset: 7.5cqh 10cqw 16cqh;
+  font: 400 1.85cqh/1.6 var(--font-mono);
+}
+
+.pa-letter-text h2 {
+  margin: 0;
+  color: #7d2140;
+  font: 400 4.3cqh/1 var(--font-display);
+  text-align: center;
+}
+
+.pa-letter-text h3 {
+  margin: 1.3cqh 0 4cqh;
+  color: #7d2140;
+  font: 700 1.35cqh/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.pa-letter-text p { margin: 0 0 2cqh; }
+.pa-letter-text .pa-letter-date { text-align: right; }
+
+.pa-letter-sign {
+  position: absolute;
+  right: 14.5cqw;
+  bottom: 4.6cqh;
+  width: 26cqw;
+  font: 400 1.3cqh/1 var(--font-mono);
+  text-align: center;
+}
+
+.pa-letter .pa-letter-close {
+  position: absolute;
+  left: 9cqw;
+  bottom: 5.5cqh;
+  padding: 10px 24px 10px 18px;
+  font-size: 17px;
+}

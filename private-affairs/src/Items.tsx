@@ -1,11 +1,14 @@
 import { createPortal } from 'react-dom'
-import { sceneField, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
+import { sceneField, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
+import { shownLetter } from './letters'
 import { relationships } from './preferences'
 import { id } from './mod'
 import { velvet } from './velvet'
 
 const products = velvet.items.filter(item => ['classic', 'premium', 'oil', 'lubricant', 'blindfold', 'vibrator'].includes(item.id))
 type Offer = { item: string | null; condom?: true }
+/** The Dean's latest letter, shown rather than offered. */
+const letter = 'letter'
 const isCondom = (key: string | null) => key === 'classic' || key === 'premium'
 const offer = sceneField<Offer>(id, {
   empty: { item: null },
@@ -13,7 +16,7 @@ const offer = sceneField<Offer>(id, {
   normalize(value) {
     const { item, condom } = value && typeof value === 'object' ? value as Partial<Offer> : { item: value }
     return {
-      item: typeof item === 'string' && products.some(p => p.id === item) ? item : null,
+      item: typeof item === 'string' && (item === letter || products.some(p => p.id === item)) ? item : null,
       ...(condom === true ? { condom } : {})
     }
   }
@@ -27,6 +30,7 @@ export function sendOffer() {
   const { item, condom } = offer.read()
   if (isCondom(item) && !condom) offer.set({ item, condom: true })
 }
+export const showsLetter = () => offer.read().item === letter
 export function offeredCondom() {
   return offer.read().condom === true
 }
@@ -56,6 +60,8 @@ export const items: ScenePlay = {
   Panel({ theme, onClose, itemCount }) {
     const { host, overlayProps } = useModalShell(onClose)
     const { item: selected, ...rest } = offer.use()
+    const now = useClock()
+    const mail = now && shownLetter(now.date, relationships.use())
     if (!host) return null
     const available = products.map(item => ({
       ...item, count: quantity(item.id, itemCount?.('mod:' + id + ':' + item.id) ?? 0)
@@ -63,9 +69,14 @@ export const items: ScenePlay = {
     return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
       <section className="pa-items vu-paper" role="dialog" aria-modal="true" aria-label="Items">
         <h2>Items</h2>
-        <p>{available.length
+        <p>{available.length || mail
           ? 'Choose one item to offer with your next action. Only confirmed use counts when the scene ends.'
           : 'No scene items available. Visit Velvet in BunnyShop.'}</p>
+        {mail && <button type="button" aria-pressed={selected === letter} className="vu-btn vu-btn--quiet"
+          onClick={() => { offer.set({ ...rest, item: selected === letter ? null : letter }); onClose() }}>
+          <span>✉️ Letter from the Dean</span>
+          <span>{selected === letter ? 'Put away' : 'Show'}</span>
+        </button>}
         {available.map(item => <button type="button" key={item.id} aria-pressed={selected === item.id}
           className="vu-btn vu-btn--quiet" onClick={() => { offer.set({ ...rest, item: selected === item.id ? null : item.id }); onClose() }}>
           <span>{item.emoji} {item.name}</span>

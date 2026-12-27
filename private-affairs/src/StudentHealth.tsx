@@ -1,8 +1,9 @@
 import type { ComponentType } from 'react'
 import { botSays, formatNumericGameDate, useClock, useGameFacts, type BotButtonProps, type BotContact } from '@vx/modkit/renderer'
-import { readerGenderOf } from '@vx/modkit/shared'
+import { readerGenderOf, type Season } from '@vx/modkit/shared'
 import './private.css'
 import { daysAlong, reader } from './conception'
+import { latest, longDate, mayRegisterLate } from './letters'
 import { mayEnd, mayRegister, sinceEnding } from './decide'
 import { id } from './mod'
 import { packDays, remaining } from './pills'
@@ -63,7 +64,7 @@ const options = [
 ]
 
 /** What somebody who knows she is pregnant can settle here, one yes at a time. */
-function PregnancyButtons({ Button, date }: { Button: ComponentType<BotButtonProps>; date: number }) {
+function PregnancyButtons({ Button, date, season }: { Button: ComponentType<BotButtonProps>; date: number; season: Season }) {
   const state = relationships.use()
   const along = daysAlong(state, reader, date)
   if (along === undefined) return null
@@ -72,14 +73,18 @@ function PregnancyButtons({ Button, date }: { Button: ComponentType<BotButtonPro
     if (botSays(id, lines, { asked })) relationships.set({ ...relationships.read(), ...next() })
   }
   const { appointment, learned } = state
+  const late = mayRegisterLate(reader, date, state)
+  const open = mayRegister(along, learned) || late
+  const written = latest(reader, date, state)
   // A yes is good only while there is still time for it.
-  const asking = state.asking === 'register' ? mayRegister(along, learned) && state.asking : state.asking && mayEnd(along) && state.asking
+  const asking = state.asking === 'register' ? open && state.asking : state.asking && mayEnd(along) && state.asking
   const registered = state.decisions[reader]?.what === 'register'
   if (asking) {
     return (
       <>
         <Button onClick={() => asking === 'register'
-          ? say('Yes, register me.', ['You’re registered. Come in for a check-up every two weeks. Your first one is two weeks from today.'],
+          ? say('Yes, register me.', ['You’re registered. Come in for a check-up every two weeks. Your first one is two weeks from today.',
+            ...(written ? [`We’ll let the Dean’s office know, so the letter is taken care of.${along >= 56 ? ' It does go on your record as a late registration.' : ''}`] : [])],
             () => ({ asking: undefined, decisions: { ...relationships.read().decisions, [reader]: { what: 'register', along, known: true } } }))
           : say('Yes, book it.', ['You’re booked. Come in any morning before the end of week 10, and we’ll be ready for you. You can still cancel here before then.'],
             () => ({ asking: undefined, appointment: true }))}>
@@ -91,8 +96,9 @@ function PregnancyButtons({ Button, date }: { Button: ComponentType<BotButtonPro
   }
   return (
     <>
-      <Button onClick={() => { say('What are my options?', options, () => ({})) }}>What are my options?</Button>
-      {!registered && !appointment && mayRegister(along, learned) && <Button onClick={() => {
+      <Button onClick={() => { say('What are my options?', [...options, ...(!written ? [] : late ? [`The Dean’s office has written to you, so you can still register until ${longDate(state.cases[reader].until, season)}.`]
+        : written.kind === 'notice' && !open ? ['The Dean’s office has called a hearing, so we can’t register you before that anymore.'] : [])], () => ({})) }}>What are my options?</Button>
+      {!registered && !appointment && open && <Button onClick={() => {
         say('I want to register my pregnancy.', ['We can do that now. It puts you on the university’s register, which your professors and housing never see. Shall we go ahead?'], () => ({ asking: 'register' }))
       }}>Register</Button>}
       {!appointment && mayEnd(along) && <Button onClick={() => {
@@ -120,7 +126,7 @@ export const studentHealth: BotContact = {
     const { readerPronouns } = useGameFacts()
     const own = readerGenderOf(readerPronouns) === 'female'
     const active = now && own && until !== undefined && remaining(now.date, until) > 0
-    if (now && known) return <div className="pa-answers"><PregnancyButtons Button={Button} date={now.date} /></div>
+    if (now && known) return <div className="pa-answers"><PregnancyButtons Button={Button} date={now.date} season={now.season} /></div>
     return (
       <div className="pa-answers">
         <Button onClick={() => { botSays(id, contraception, { asked: 'What are my options for contraception?' }) }}>

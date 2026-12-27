@@ -4,6 +4,7 @@ import { formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell
 import { readerGenderOf } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { checkEvery, sinceCheckup } from './decide'
+import { mayRegisterLate } from './letters'
 import { isOut, knownBy } from './rumors'
 import { relationships, type Notice } from './preferences'
 
@@ -57,7 +58,8 @@ export function PregnancyStatus() {
   if (along !== undefined) {
     const told = knownBy(reader, state)
     facts.unshift(state.appointment ? 'Appointment booked, any morning'
-      : since === undefined ? 'Not registered' : since >= checkEvery ? 'Check-up due' : `Next check-up ${day(now.date + checkEvery - since)}`)
+      : since === undefined ? mayRegisterLate(reader, now.date, state) ? `Register by ${day(state.cases[reader].until)}` : 'Not registered' : since >= checkEvery ? 'Check-up due' : `Next check-up ${day(now.date + checkEvery - since)}`)
+    if (state.record[reader]) facts.push('Late registration on your record')
     if (told.length) facts.unshift(`Known by ${told.join(', ')}`)
     if (isOut(reader, state) && state.rumors[reader].aired) facts.unshift('Everyone’s talking')
   }
