@@ -15,7 +15,13 @@ export function introduce(firstName: string) {
 const contraception = [
   'Condoms are good for one time each, so use a new one every time.',
   'A pack of birth control pills works for 28 days from the day it is started. Try not to leave a gap before the next one.',
-  'You can use both. And you never owe anyone sex without protection.'
+  'You can use both. And you never owe anyone sex without protection.',
+  'If something goes wrong, emergency contraception works best within a day and can still help for three.'
+]
+
+const testing = [
+  'A home test can miss a pregnancy for the first two weeks. After that you can trust it.',
+  'A late period doesn’t always mean you are pregnant. If yours is late and the test is negative, wait a few days and take another.'
 ]
 
 export const studentHealth: BotContact = {
@@ -35,6 +41,9 @@ export const studentHealth: BotContact = {
       <>
         <Button onClick={() => { botSays(id, contraception, { asked: 'What are my options for contraception?' }) }}>
           Ask about contraception
+        </Button>
+        <Button onClick={() => { botSays(id, testing, { asked: 'When should somebody take a pregnancy test?' }) }}>
+          Ask about testing
         </Button>
         {active && <Button onClick={() => {
           const day = (date: number) => formatNumericGameDate(date, now.season)

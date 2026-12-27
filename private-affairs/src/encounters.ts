@@ -1,6 +1,7 @@
 import { characterInfo, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, genderOf, readerGenderOf, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { acceptsWithout } from './habit'
+import { expose, reader, slotOf } from './conception'
 import { offeredCondom } from './Items'
 import { relationships, type Outcome } from './preferences'
 import { remaining, npcPills } from './pills'
@@ -179,6 +180,7 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
     if (!act) return []
     return [{ partner: row.partner, kind: row.kind, source: row.condom, act, line: find(row.condomLine), id: plain(row.actLine) }]
   })
+  const settled = new Map<string, number | null>()
   const silent = !lines.some(l => mentioned.test(l.text))
   const used = new Set<string>()
   for (const npc of closingCast) {
@@ -205,6 +207,12 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
     }
     result ??= { kind: 'unclear', condom: 'unclear', percent: null }
     outcomes[npc.charId] = silent && !disputed ? byHabit(ctx, npc, result) : result
+    settled.set(npc.charId, outcomes[npc.charId].percent)
   }
   relationships.set({ ...relationships.read(), outcomes, slot })
+  for (const npc of closingCast) {
+    const own = readerGenderOf(before.playerPronouns) === 'female'
+    const percent = settled.get(npc.charId)
+    if (percent) expose(slotOf(before.date, before.time), own ? reader : npc.charId, own ? npc.charId : reader, percent)
+  }
 }

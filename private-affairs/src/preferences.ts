@@ -80,7 +80,32 @@ function outcome(v: unknown): v is Outcome {
     && (percent === null || (Number.isInteger(percent) && percent >= 0 && percent <= 100))
 }
 
-type State = {
+/** An encounter still waiting for its one roll. `slot` counts half-days; `cut` is what a dose took off. */
+export type Chance = { slot: number; carrier: string; by: string; percent: number; cut?: number }
+export type Pregnancy = { since: number; paused: number; by: string }
+export type Notice = 'positive' | 'negative' | 'dose'
+
+function chance(v: unknown): v is Chance {
+  if (!v || typeof v !== 'object') return false
+  const { slot, carrier, by, percent, cut } = v as Chance
+  return Number.isSafeInteger(slot) && typeof carrier === 'string' && !!carrier && typeof by === 'string'
+    && Number.isInteger(percent) && percent > 0 && percent <= 100 && (cut === undefined || (cut >= 0 && cut <= 1))
+}
+
+function pregnancy(v: unknown): v is Pregnancy {
+  if (!v || typeof v !== 'object') return false
+  const { since, paused, by } = v as Pregnancy
+  return Number.isSafeInteger(since) && Number.isSafeInteger(paused) && paused >= 0 && typeof by === 'string'
+}
+
+export type State = {
+  term: number
+  chances: Chance[]
+  pregnancies: Record<string, Pregnancy>
+  test?: { date: number; positive: boolean }
+  known?: true
+  dose?: number
+  notice?: Notice
   habit: Habit
   classic: number
   premium: number
@@ -107,11 +132,22 @@ function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string,
   return out
 }
 
+// The game's own last day of a semester, counted from day 0.
+const semesterDays = 123
+
 export const relationships = saveField<State>(id, {
-  empty: { habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> : {}
     return {
+      term: Number.isSafeInteger(data.term) ? data.term! : 0,
+      chances: Array.isArray(data.chances) ? data.chances.filter(chance) : [],
+      pregnancies: entries(data.pregnancies, pregnancy),
+      test: data.test && Number.isSafeInteger(data.test.date) && typeof data.test.positive === 'boolean'
+        ? { date: data.test.date, positive: data.test.positive } : undefined,
+      known: data.known === true ? true : undefined,
+      dose: Number.isSafeInteger(data.dose) ? data.dose : undefined,
+      notice: data.notice === 'positive' || data.notice === 'negative' || data.notice === 'dose' ? data.notice : undefined,
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
       premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
@@ -130,6 +166,13 @@ export const relationships = saveField<State>(id, {
   },
   carry: (state, { back }) => ({
     ...state,
+    term: state.term + 1,
+    chances: state.chances.map(c => ({ ...c, slot: c.slot - 2 * back })),
+    // A pregnancy waits out the break: only the semester's own days count.
+    pregnancies: Object.fromEntries(Object.entries(state.pregnancies).map(([key, p]) =>
+      [key, { ...p, since: p.since - back, paused: p.paused + Math.max(0, back - semesterDays) }])),
+    test: state.test && { ...state.test, date: state.test.date - back },
+    dose: state.dose === undefined ? undefined : state.dose - 2 * back,
     slot: undefined,
     until: state.until !== undefined && state.until > back ? state.until - back : undefined,
     reminded: undefined,

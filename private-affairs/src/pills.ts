@@ -1,6 +1,7 @@
 import { genderOf, readerGenderOf, seededRand, type Character, type ReaderPronouns } from '@vx/modkit/shared'
 import { bunnybotSays, character, gameFacts, rosterIds, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
 import { id } from './mod'
+import { careAction } from './conception'
 import { baseline, relationships, type Preference } from './preferences'
 
 export const packDays = 28
@@ -11,7 +12,9 @@ export function remaining(date: number, until = relationships.read().until) {
 }
 
 export const inventoryAction: InventoryAction = {
-  offer({ id, date, count }) {
+  offer(item) {
+    const { id, date, count } = item
+    if (id === 'test' || id === 'emergency') return careAction.offer(item)
     const { playthroughId, readerPronouns } = gameFacts()
     if (id !== 'pills' || count < 1 || !playthroughId || readerGenderOf(readerPronouns) !== 'female' || remaining(date)) return null
     return { label: 'Start pack', next: { ...relationships.read(), until: date + packDays } }

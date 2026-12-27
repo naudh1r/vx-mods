@@ -13,6 +13,7 @@ export function PillStatus({ itemCount }: Pick<ProfileTabProps, 'itemCount'>) {
   const [confirm, setConfirm] = useState(false)
   if (!now || !playthroughId || readerGenderOf(readerPronouns) !== 'female') return null
   const days = remaining(now.date, state.until)
+  if (state.known && !days) return null
   const spare = itemCount(`mod:${id}:pills`)
   function stop() {
     if (scene()?.active || scene()?.ending || scene()?.over || relationships.read() !== state) return

@@ -1,4 +1,5 @@
 import { genderOf, seededRand, type Character, type CharInfo } from '@vx/modkit/shared'
+import type { State } from './preferences'
 import { id } from './mod'
 
 export const cycleLength = 30
@@ -28,6 +29,32 @@ export function cycleAt(date: number, offset: number) {
   const day = indexOf(date, offset) + 1
   const [, phase, likelihood, percent] = bands.find(([start]) => day >= start)!
   return { day, phase, likelihood, percent, ovulation: indexOf(15, -day), period: cycleLength + 1 - day }
+}
+
+// Most periods come on the day. One missing for longer than these is worth a test, and proves nothing.
+const punctual = [0.7, 0.8, 0.88, 0.94, 0.98]
+
+/** How many days late the period due on `start` comes. */
+export function delayOf(run: string, term: number, start: number): number {
+  const roll = seededRand(`${id}:period:v1:${run}:${term}:${start}`)()
+  return punctual.filter(limit => roll >= limit).length
+}
+
+export type OwnCycle = Omit<ReturnType<typeof cycleAt>, 'percent'> & { late?: number }
+
+/** The reader's cycle as she can see it, which a pregnancy she has not found shows only as a late period. */
+export function ownCycle(date: number, run: string, state: Pick<State, 'offset' | 'term' | 'pregnancies'>): OwnCycle {
+  const offset = state.offset ?? playerOffset(run)
+  const pregnancy = state.pregnancies['@reader']
+  // With no period since, the days run on from the last one, and none are counted over a break.
+  const anchor = pregnancy ? pregnancy.since : date
+  const start = anchor - indexOf(anchor, offset)
+  const day = date - start - (pregnancy?.paused ?? 0) + 1
+  const delay = delayOf(run, state.term, start)
+  const base = cycleAt(Math.min(Math.max(day, 1), cycleLength) - 1, 0)
+  if (day > cycleLength) return { ...base, day, late: day - cycleLength - 1 }
+  if (day <= delay) return { ...base, day: cycleLength + day, late: day - 1 }
+  return day <= delay + 4 ? { ...base, phase: 'Menstruation', likelihood: 'Very low' } : base
 }
 
 export function npcCycle(npc: Character, info: CharInfo | undefined, date: number) {

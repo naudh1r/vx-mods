@@ -3,6 +3,7 @@ import { supply } from './encounters'
 import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
+import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
 import { PeriodStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
@@ -42,6 +43,8 @@ registerHooks(id, {
   gameEntered: () => { initializeCycle(); initializePills() },
   profileTab: playerTab,
   botContact: studentHealth,
+  panelLayer: NoticeOpener,
+  gameModals: { [noticePanel]: NoticePanel },
   landingStatus: PeriodStatus,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,

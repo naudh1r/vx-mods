@@ -15,7 +15,7 @@ My stuff. The store has 13 products. Items are personal and cannot be
 given as gifts. Turning the mod off hides the tab and owned items. Enabling
 it again restores access to the saved quantities.
 
-Phase 3 tracks contraception without pregnancy rolls or extra AI requests. The icons use the game's emoji rendering.
+The mod makes no AI requests of its own. The icons use the game's emoji rendering.
 
 ## Menstrual care
 
@@ -177,8 +177,8 @@ On days 1–4 the landing adds **ON PERIOD** to the line under the date, after a
 cold. It follows the date shown there and only ever covers the player's own
 cycle. Switch off **Show period on the landing** in the mod's options to hide it.
 
-These are game balance indicators only. This phase makes no pregnancy
-rolls and changes no moods, stats, affection, schedules or period events.
+These are game balance indicators only. They change no moods, stats, affection
+or schedules. See Pregnancy for periods that come late.
 
 ## Phase 3A · Pill packs
 
@@ -229,9 +229,8 @@ scene, so a later protected one cannot hide it. The contact tab shows condom
 use separately from preferences. The mod stores a fictional cycle-based
 exposure estimate privately for explicit vaginal intercourse without a condom
 between male and female characters. Active pills or confirmed condom use
-give zero exposure in this model. Unknown exposure stays unresolved. No
-pregnancy roll, test result, emergency dose, expulsion or other consequence
-is implemented. Evidence uses English terms and model classification.
+give zero exposure in this model. Unknown exposure stays unresolved. What it
+leads to is under Pregnancy. Evidence uses English terms and model classification.
 The checks catch common contradictions, not every wrong label. Vague wording
 such as "you sleep together" stays unresolved. Ambiguous speakers, indirect
 wording and translation can cause missed or misclassified events. No raw evidence is copied into the mod save.
@@ -242,3 +241,31 @@ Build the modified kit following the repository README. From vx-mods run
 `node .github/test-mods.mjs path/to/build private-affairs` in a test checkout.
 From this folder run the kit's `bin/vxmod.mjs pack` with Node, then use
 `check` on the resulting ZIP. Version 0.0.0 marks a local development package.
+
+## Phase 4A · Pregnancy
+
+An encounter recorded with a risk above zero waits three days, then rolls once
+at half its cycle band. One chance waits per partner and half-day. The roll belongs
+to the encounter, so loading a save does not change it. A period that comes
+within the wait, or a pregnancy already begun, ends the chance. Encounters from
+before this version never roll, and neither does an unconfirmed one. Only
+encounters between the player and an NPC count, for whichever of them is female.
+
+At four unprotected encounters a cycle, on random days, a simulation gives about
+a 39% chance over one semester (13% at one, 63% at eight).
+
+Female players use these from My stuff on the landing:
+
+- **Emergency contraception** takes 95% off every waiting chance within a day,
+  85% within two and 60% within three. It does nothing for a pregnancy.
+- **Pregnancy Test Kit** is always negative before day 10, a coin toss on days
+  10–13 and sure from day 14. It is never falsely positive.
+
+Three ordinary periods in ten come one to five days late. A pregnancy the player
+has not found shows only as a late period, on the landing and in the tracker. After a
+positive test the landing reads **PREGNANT** and the profile counts the weeks. Breaks
+between semesters add no weeks.
+
+An NPC can conceive too, and nothing shows it yet. No prompt, text, post or
+contact tab carries a pregnancy. Telling anyone, registering and
+consequences are not implemented.

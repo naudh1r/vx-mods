@@ -620,6 +620,20 @@ it('keeps NPC supplies independent and distinguishes other encounters from expos
   expect(run('none', bare, 'unclear', '', 5).percent).toBeNull()
 })
 
+it('puts only an unprotected encounter up for conception, for whoever could conceive', () => {
+  const chances = () => relationships.read().chances.map(c => c.carrier)
+  encounter().run('classic', classic)
+  expect(chances()).toEqual([])
+  encounter().run('none', bare)
+  expect(chances()).toEqual(['@reader'])
+  const other = encounter('he', false)
+  relationships.set({ ...relationships.read(), pills: { partner: false } })
+  other.run('none', bare)
+  expect(chances()).toEqual(['partner'])
+  other.run('none', bare)
+  expect(chances()).toHaveLength(1)
+})
+
 it('uses the applicable cycle only without active contraception', () => {
   const { run } = encounter()
   expect(run('none', bare).percent).toBe(cycleAt(2, relationships.read().offset!).percent)

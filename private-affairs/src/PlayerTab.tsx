@@ -1,5 +1,6 @@
 import { PillStatus } from './PillStatus'
 import { HabitSetting } from './HabitSetting'
+import { PregnancyStatus } from './Pregnancy'
 import { PlayerCycle } from './CycleTracker'
 import { useCharacter, useCharacterInfo, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
 import { id } from './mod'
@@ -24,6 +25,7 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
     <>
       <HabitSetting />
       <PillStatus itemCount={itemCount} />
+      <PregnancyStatus />
       <PlayerCycle />
       <div className="vu-bb-section">Open packs · {classic} classic · {premium} premium remaining</div>
       <div className="vu-bb-section">Velvet · Packages owned</div>
