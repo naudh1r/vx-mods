@@ -1,3 +1,5 @@
+import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
+import { moodIndexOf, MOOD_CYCLE_LENGTH } from '@game/src/renderer/prompts/moods'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { shopCatalog } from '@game/src/renderer/views/shopCatalog'
@@ -12,7 +14,7 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
 import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
@@ -26,7 +28,9 @@ vi.mock('@vx/modkit/renderer', async () => {
   const characterInfo = (key: string) => game().charInfo[key]
   const scene = () => ({ cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
-  return { registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  const useClock = () => ({ date: game().date })
+  return { gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -331,7 +335,107 @@ it.each(['he', 'she', 'they'] as const)('shows live Velvet package counts on the
     }
   }))
   expect(seen).toEqual(ids)
+  expect(html.includes('Cycle tracker')).toBe(playerPronouns === 'she')
+  expect(html).not.toContain('%')
   expect(html).toContain('Classic Condoms')
   expect(html).toContain('>7</span>')
   expect(html).toContain('>0</span>')
+})
+
+it('matches every native mood index over two cycles and all game balance bands', () => {
+  expect(MOOD_CYCLE_LENGTH).toBe(30)
+  for (let date = -1; date < 60; date++) {
+    for (let offset = 0; offset < MOOD_CYCLE_LENGTH; offset++) {
+      expect(cycleAt(date, offset).day).toBe(moodIndexOf(date, offset) + 1)
+    }
+  }
+  const days = Array.from({ length: 30 }, (_, date) => cycleAt(date, 0))
+  expect(days.map(day => day.percent)).toEqual([
+    2,2,2,2,5,5,5,5,5,15,15,15,25,25,30,10,2,2,2,2,2,2,2,1,1,1,1,1,1,1
+  ])
+  expect(days[12]).toMatchObject({ day: 13, phase: 'Follicular', likelihood: 'High', ovulation: 2, period: 18 })
+  expect(days[14]).toMatchObject({ phase: 'Ovulation', ovulation: 0, likelihood: 'Very high' })
+  expect(days[15].ovulation).toBe(29)
+  expect(days[29]).toMatchObject({ period: 1, phase: 'PMS' })
+  expect(npcCycle(character({ gender: 'male' }), charInfo(), 14)).toBeUndefined()
+  expect(npcCycle(character(), charInfo(), 14)).toEqual(days[14])
+  expect(npcCycle(character(), charInfo({ moodCycleOffset: 29 }), 1)).toEqual(days[0])
+})
+
+it('seeds old saves once, respects disabling and carries the offset across a 155-day shift', () => {
+  const record = playthroughRecord({ playerPronouns: 'she' })
+  const clean = JSON.parse(JSON.stringify(game().toGameSave()))
+  clean.playthroughId = 'cycle-run'
+  delete clean.ex?.[id]
+  game().loadSave(clean, record, {})
+  on = false
+  gameEntered()
+  expect(relationships.read().offset).toBeUndefined()
+  on = true
+  gameEntered()
+  const offset = playerOffset(game().playthroughId!)
+  expect(relationships.read().offset).toBe(offset)
+  const saved = { ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'cycle-run' }
+  game().loadSave(saved, record, {})
+  gameEntered()
+  expect(relationships.read().offset).toBe(offset)
+  const next = carryModSlices({}, { [id]: relationships.read() }, { term: 1, back: 155, characters: {} })
+  game().loadSave({ ...clean, ex: next }, record, {})
+  gameEntered()
+  expect(relationships.read().offset).toBe((offset + 155) % 30)
+})
+
+it('limits cycle discovery to a matching NPC statement and keeps it separate from preferences', () => {
+  const { npc, state } = setup()
+  const info = charInfo({ moodCycleOffset: 14 })
+  const charId = npc.charId
+  useGameStore.setState({ charInfo: { [charId]: info }, characters: { [charId]: npc } })
+  const dm = (text: string) => buildTextingPrompt(npc, info, undefined, text, state, 'READER')
+  const ask = 'What day of your cycle is it?'
+  expect(dm(ask).user).not.toContain(cycleField)
+  info.flags.hadSex = true
+  expect(dm('Hi').user).not.toContain(cycleField)
+  expect(dm(ask).user).toContain('day 15 of a 30-day cycle')
+  expect(dm(ask).schema.schema.required).toContain(cycleField)
+  const line = 'I am on day 15 of my cycle.'
+  function reply(message: string, quote = message) {
+    afterDmReply({ character: npc, charId, reply: { messages: [message], ...{ [cycleField]: quote } } })
+  }
+  reply('No.', line)
+  reply('I will not discuss my cycle.')
+  reply('My cycle is private.')
+  expect(relationships.read().sharedCycles[charId]).toBeUndefined()
+  reply(line)
+  expect(relationships.read().sharedCycles[charId]).toBe(true)
+  expect(knownPreference(npc)).toBeUndefined()
+  expect(dm(ask).user).not.toContain(cycleField)
+})
+
+it('checks the NPC speaker at scene settlement before sharing a cycle', () => {
+  const info = charInfo({ moodCycleOffset: 0 })
+  info.flags.hadSex = true
+  const { state } = setup(info)
+  const npc = character({ charId: 'scene-cycle' })
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const quote = 'I started my period today.'
+  const lines = [{ speaker: READER_SPEAKER, text: 'Can we talk about your cycle?' }, { speaker: key, text: quote }]
+  const charInfoById = { [npc.charId]: info }
+  useGameStore.setState({
+    playthroughId: 'scene', characters: { [npc.charId]: npc }, charInfo: charInfoById,
+    cast: [npc.charId], sceneLog: lines, pendingLines: []
+  })
+  const request = buildLedgerPrompt([npc], lines, { ...state, charInfo: charInfoById }, 'READER', {
+    date: 0, time: 0, season: 'spring', threads: [], characters: { [npc.charId]: npc },
+    graduates: [], planned: [], timetable: {}
+  })
+  expect(request.schema.schema.required).toContain(cycleField)
+  expect(request.schema.schema.required).not.toContain(field)
+  const ctx = { closingCast: [npc], ledger: { memories: [], [cycleField]: quote } }
+  slotSettled({ ...ctx, before: { ...game(), sceneLog: [{ speaker: READER_SPEAKER, text: quote }] } })
+  expect(relationships.read().sharedCycles[npc.charId]).toBeUndefined()
+  slotSettled({ ...ctx, before: game() })
+  expect(relationships.read().sharedCycles[npc.charId]).toBe(true)
+  const saved = { ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'scene' }
+  game().loadSave(saved, playthroughRecord(), { [npc.charId]: npc })
+  expect(relationships.read().sharedCycles[npc.charId]).toBe(true)
 })

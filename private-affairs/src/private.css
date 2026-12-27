@@ -27,3 +27,51 @@
   color: var(--vu-text-muted);
   font: 16px/1.5 var(--font-body);
 }
+
+.pa-cycle {
+  flex: none;
+  padding-block: 6px 12px;
+}
+
+.pa-days {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  margin-block: 10px 14px;
+}
+
+.pa-cycle .pa-days span {
+  flex: 1;
+  height: 7px;
+  border-radius: 6px;
+  background: var(--vu-border);
+}
+
+.pa-cycle .pa-days [data-past="true"] {
+  background: color-mix(in srgb, var(--vu-accent) 60%, var(--vu-surface));
+}
+
+.pa-cycle .pa-days [data-current="true"] {
+  height: 15px;
+  background: var(--vu-accent);
+}
+
+.pa-cycle dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.pa-cycle dt {
+  color: var(--vu-text-muted);
+  font: 700 12px var(--font-mono);
+  text-transform: uppercase;
+}
+
+.pa-cycle dd {
+  margin: 4px 0 0;
+  color: var(--vu-text);
+  font: 700 20px var(--font-body);
+}

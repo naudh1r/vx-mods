@@ -114,6 +114,40 @@ Group encounters can record dates for multiple participants. Older saves
 without a recorded date show **Date unknown**. The mod does not scan old
 messages, infer pregnancy or track active contraception.
 
+## Phase 3A.0 · Cycle tracker
+
+The player dashboard shows a fictional 30-day cycle when VU's
+`readerGenderOf` returns female. In this build VU maps she/her to female,
+he/him to male and they/them to unspecified. The last two keep the inventory
+and encounter panels without a cycle. This is a game convention.
+
+A seeded starting day depends on the playthrough ID. The mod stores the offset
+on game entry, when opening the tracker or at slot settlement. The game date
+advances the tracker once per day. Semester carry advances the offset by
+the game's calendar shift. No daily inventory or AI action is needed.
+
+Female NPCs follow the game's mood cycle using their own `moodCycleOffset`.
+An eligible contact's tab reads **Not shared** until a one-on-one scene or
+DM shares cycle timing. The existing reply or scene ledger can return a
+verbatim NPC quote when English cycle keywords appear. Only a matching
+first-person timing statement unlocks ongoing estimates in this playthrough.
+No old chats are scanned. Indirect phrasing may be missed and the model
+can misinterpret a statement. Discovery is independent of protection preference.
+
+| Cycle days | Phase | Risk if unprotected |
+| --- | --- | --- |
+| 1–4 | Menstruation | Very low |
+| 5–9 | Follicular | Low |
+| 10–12 | Follicular | Moderate |
+| 13–14 | Follicular | High |
+| 15 | Ovulation | Very high |
+| 16 | Post-ovulation | Moderate |
+| 17–23 | Post-ovulation | Very low |
+| 24–30 | PMS | Very low |
+
+These are game balance indicators only. This phase makes no pregnancy
+rolls and changes no moods, stats, affection, schedules or period events.
+
 ## Local checks
 
 Build the modified kit following the repository README. From vx-mods run

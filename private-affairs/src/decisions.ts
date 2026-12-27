@@ -1,6 +1,7 @@
+import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { character, characterInfo, formatNumericGameDate, scene, type ModHooks, type RequestSpots } from '@vx/modkit/renderer'
 import { charKeyOf, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
-import { disclose, currentPreference, labels, relationships, valid } from './preferences'
+import { initializeCycle, disclose, currentPreference, labels, relationships, valid } from './preferences'
 
 export function involved(info?: CharInfo): boolean {
   const flags = info?.flags
@@ -12,6 +13,40 @@ const topic = /\b(?:condoms?|birth[ -]?control|pills?|contracepti(?:on|ves?)|pro
 export const intimate = /\b(?:condoms?|birth[ -]?control|contracepti(?:on|ves?)|sex|intercourse|make love|making love|sleep together|hook(?:ing)? up|undress(?:ing)?|unprotected|use protection|what about protection)\b/i
 const temporary = /\b(?:just (?:for )?(?:tonight|today|this time|this once)|(?:tonight|today|this time) only|one[- ]time|for now|maybe|not sure)\b/i
 const field = 'privateAffairsPreferenceChange'
+
+function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | undefined, date: number, dm: boolean) {
+  const cycle = npcCycle(npc, info, date)
+  if (!cycle || !info?.flags.hadSex) return request
+  const shared = relationships.read().sharedCycles[npc.charId] === true
+  const context = dm
+    ? cycleContext(npc, cycle)
+    : ''
+  if (shared) return context ? { ...request, user: request.user + '\n' + context } : request
+  const schema = request.schema.schema
+  const { properties, required } = schema
+  if (!properties || typeof properties !== 'object' || cycleField in properties || !Array.isArray(required)) return request
+  const rule = `For ${cycleField}, return an empty string unless ${npc.firstName} explicitly shares her own current cycle timing with the reader in ${dm ? 'her new reply' : 'SCENE SO FAR'}. Then copy one complete NPC line verbatim. Exclude questions, refusals, symptoms alone, guesses and other people's statements.`
+  return {
+    ...request,
+    user: [request.user, context, rule].filter(Boolean).join('\n'),
+    schema: { ...request.schema, schema: {
+      ...schema, properties: { ...properties, [cycleField]: { type: 'string' } }, required: [...required, cycleField]
+    } }
+  }
+}
+
+function recordSharing(npc: Character, response: object, lines: readonly string[]) {
+  if (!(cycleField in response)) return
+  const quote = response[cycleField]
+  const timing = /\b(?:day\s*\d+|\d+\s+days?|today|tomorrow|yesterday|right now|this week|next week|started|on my period|ovulating)\b/i
+  if (typeof quote !== 'string' || !timing.test(quote) || !cycleTopic.test(quote) || temporary.test(quote)
+    || /[?]|\b(?:not|never|won['’]t|don['’]t|can['’]t|wouldn['’]t|none of your business)\b/i.test(quote)
+    || !/\b(?:my|I|me)\b/i.test(quote) || !lines.some(line => typeof line === 'string' && line.trim() === quote.trim())) return
+  const info = characterInfo(npc.charId)
+  const state = relationships.read()
+  if (!info?.flags.hadSex || !npcCycle(npc, info, 0) || state.sharedCycles[npc.charId] === true) return
+  relationships.set({ ...state, sharedCycles: { ...state.sharedCycles, [npc.charId]: true } })
+}
 
 function ask(request: StructuredRequest, npc: Character, source: string): StructuredRequest {
   const schema = request.schema.schema
@@ -38,12 +73,15 @@ function ask(request: StructuredRequest, npc: Character, source: string): Struct
   }
 }
 
-export function dmRequest(request: StructuredRequest, { character, info, newMessage }: RequestSpots['dm']) {
+export function dmRequest(request: StructuredRequest, { character, info, newMessage, state }: RequestSpots['dm']) {
   if (!involved(info)) return request
   // Only the visible thread in this request, including on a regenerated turn.
   const history = request.user.split("RECENT MESSAGES\n'''\n")[1]?.split("\n'''")[0] ?? ''
   const recent = history.split('\n').filter(line => line && !line.startsWith('[') && !line.startsWith('SYSTEM:'))
     .slice(-6).map(line => line.replace(/^[^:]+: /, '')).join('\n')
+  if (cycleTopic.test(newMessage) || cycleTopic.test(recent)) {
+    request = askCycle(request, character, info, state.date, true)
+  }
   return topic.test(newMessage) || topic.test(recent)
     ? ask(request, character, 'the new reply only') : request
 }
@@ -52,15 +90,17 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   if (charKeys.length !== 1) return request
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
-  if (!transcript || !topic.test(transcript)) return request
+  if (!transcript || (!topic.test(transcript) && !cycleTopic.test(transcript))) return request
   const view = scene()
   if (!view || view.created || view.replay || view.cast.length !== 1) return request
   const npc = character(view.cast[0])
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0] || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
-  return ask(request, npc, 'SCENE SO FAR')
+  if (cycleTopic.test(transcript)) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
+  return topic.test(transcript) ? ask(request, npc, 'SCENE SO FAR') : request
 }
 
 function applyDecision(npc: Character, response: object, lines: readonly string[]) {
+  recordSharing(npc, response, lines)
   if (!(field in response)) return
   const value = response[field]
   if (!value || typeof value !== 'object' || !('choice' in value) || !valid(value.choice)
@@ -78,6 +118,7 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character, charId, repl
 }
 
 export const slotSettled: ModHooks['slotSettled'] = ({ before, ledger, closingCast, lateNight }) => {
+  initializeCycle()
   if (lateNight || !ledger || !closingCast.length) return
   // Core applies the ledger before this hook. Only record dates for named participants.
   const participants = new Set((ledger.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars))

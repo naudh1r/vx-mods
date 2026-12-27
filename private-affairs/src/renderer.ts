@@ -1,3 +1,4 @@
+import { cycleContext, cycleTopic, npcCycle } from './cycle'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
@@ -6,7 +7,7 @@ import { registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
-import { currentPreference, draw, type Preference, writeBaseline } from './preferences'
+import { currentPreference, initializeCycle, draw, type Preference, writeBaseline } from './preferences'
 import './velvet.css'
 
 const preferences: Record<Preference, string> = {
@@ -16,15 +17,18 @@ const preferences: Record<Preference, string> = {
   flexible: 'is flexible about protection'
 }
 
-function protectionLines(character: Character, info?: CharInfo, query = ''): string[] {
+function protectionLines(character: Character, info?: CharInfo, query = '', date = 0): string[] {
   if (!involved(info) && !intimate.test(query)) return []
+  const cycle = info?.flags.hadSex && cycleTopic.test(query) && npcCycle(character, info, date)
   return [
+    ...(cycle ? [cycleContext(character, cycle)] : []),
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`
   ]
 }
 
 registerHooks(id, {
   contactTab: privateTab,
+  gameEntered: initializeCycle,
   profileTab: playerTab,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
@@ -32,7 +36,7 @@ registerHooks(id, {
   prompts: {
     scene: {
       lines: ({ cast, state, query }) => cast.length === 1
-        ? protectionLines(cast[0], state.charInfo[cast[0].charId], query)
+        ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date)
         : []
     },
     dm: { lines: ({ character, info }) => protectionLines(character, info) }

@@ -1,3 +1,4 @@
+import { PlayerCycle } from './CycleTracker'
 import { useCharacter, useCharacterInfo, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { relationships } from './preferences'
@@ -19,6 +20,7 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
   const { last } = relationships.use()
   return (
     <>
+      <PlayerCycle />
       <div className="vu-bb-section">Velvet · Packages owned</div>
       <div className="vu-bb-tallies">
         {velvet.items.map(item => (
