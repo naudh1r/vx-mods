@@ -2,9 +2,10 @@
 
 By naudh1r. Standalone development mod for Venus University 0.9.4.
 
-Requires a game build with `shopVendor`, `profileTab`, `inventoryAction` and `landingStatus`. Use the
+Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`
+and `botContact`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -112,6 +113,13 @@ Group encounters can record dates for multiple participants. Older saves
 without a recorded date show **Date unknown**. The mod does not scan old
 messages or infer pregnancy.
 
+## Student Health
+
+A bot contact in Bunnyboard's Chats. It introduces itself once, at the end of an evening, and
+answers from its buttons with fixed text: contraception, and for female players the current pill
+pack. It sends the pill reminder. The buttons are off during a scene. No AI request is made
+and none carries the chat.
+
 ## My protection
 
 **Bunnyboard → Profile → Private Affairs → My protection** sets the player's own
@@ -176,7 +184,7 @@ rolls and changes no moods, stats, affection, schedules or period events.
 On the landing, open BunnyShop → My stuff → Birth Control Pills → Start pack.
 VU players classified as female can start a pack while inactive. It consumes
 one pack and covers 28 game days including today. These are fictional game
-rules. An evening check attempts a Bunnybot reminder with three days left.
+rules. Student Health sends a reminder in the evening with three days left.
 At expiry the game opens a spare automatically if available. Stop pills →
 Discard pack on the player profile ends coverage without returning the pack.
 Disabled days still count. There are no catch-up deductions over missed

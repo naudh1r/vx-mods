@@ -4,6 +4,7 @@ import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
 import { PeriodStatus } from './LandingStatus'
+import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
@@ -40,6 +41,7 @@ registerHooks(id, {
   inventoryAction,
   gameEntered: () => { initializeCycle(); initializePills() },
   profileTab: playerTab,
+  botContact: studentHealth,
   landingStatus: PeriodStatus,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,

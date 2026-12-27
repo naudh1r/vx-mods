@@ -1,5 +1,5 @@
 import { genderOf, readerGenderOf, seededRand, type Character, type ReaderPronouns } from '@vx/modkit/shared'
-import { bunnybotSays, character, gameFacts, rosterIds, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
+import { botSays, character, gameFacts, rosterIds, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { baseline, relationships, type Preference } from './preferences'
 
@@ -29,7 +29,7 @@ export function advancePills({ before, consumeItem, lateNight }: SlotSettled) {
     }
   } else if (state.until === tomorrow + 3 && state.reminded !== state.until) {
     const message = 'Your birth control pack has three days left. Check your spare packs in My Stuff.'
-    if (bunnybotSays(id, [message])) relationships.set({ ...relationships.read(), reminded: state.until })
+    if (botSays(id, [message])) relationships.set({ ...relationships.read(), reminded: state.until })
   }
 }
 
