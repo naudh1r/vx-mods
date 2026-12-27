@@ -83,8 +83,8 @@ for English protection terms such as condoms, pills or birth control.
 Only a match adds a decision field to that existing request. Scene opening,
 continuation and closing dialogue do not request it.
 
-The model must report a lasting, voluntary change and quote one NPC line.
-The mod checks the choice and quote against the new reply or the NPC’s
+The model reports a preference the NPC has told of, in whatever words, or a lasting, voluntary change, for which it quotes one NPC line.
+The mod checks a change's quote against the new reply or the NPC’s
 scene lines before updating the playthrough. The character default stays
 intact. A one-time exception like “tonight only” should leave it unchanged.
 A preference is never evidence of actual contraceptive use.
@@ -101,7 +101,7 @@ uses the game's hadSex flag, even for strangers without a phone number.
 It stays available through a breakup. Editing the milestone off hides
 the tab again. Enabling the mod mid-game honors existing milestones.
 
-Protection preference starts as **Unknown**. A quoted disclosure in an
+Protection preference starts as **Unknown**. A disclosure in an
 eligible DM or one-on-one scene can reveal the current preference without
 changing it. A verified lasting decision also reveals it. Phase 2C
 overrides count as known. The tab never reveals an undisclosed editor
@@ -199,8 +199,8 @@ refills or semester breaks.
 Female NPCs manage their own supplies independently. Initial use is seeded
 by playthrough and NPC, with chances of 80% for pills, 30% for flexible,
 10% for condoms and 5% for unprotected. Preference edits do not toggle use.
-A matching voluntary first-person statement can reveal, start or stop use
-in eligible DMs and one-on-one scenes. Scene changes apply after the current
+The model says whether she has told of it, in whatever words; starting or stopping
+takes a first-person statement of hers. Both are read in eligible DMs and one-on-one scenes. Scene changes apply after the current
 encounter. The contact tab hides use until disclosed.
 
 ## Phase 3B · Scene items

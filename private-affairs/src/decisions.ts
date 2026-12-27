@@ -65,7 +65,7 @@ function ask(request: StructuredRequest, npc: Character, source: string): Struct
   }
   const instruction = [
     `For ${field}, default to choice "none" and empty quote. Current protection preference: ${labels[currentPreference(npc)]}.`,
-    `Report the current choice if ${npc.firstName} explicitly discloses it, or a new choice only if ${npc.firstName} explicitly and freely adopts it going forward with the reader in ${source}. Copy one complete supporting NPC line verbatim into quote.`,
+    `Return the current choice if, in ${source}, ${npc.firstName} has told the reader it is what they prefer, in whatever words. Return a new choice only if ${npc.firstName} explicitly and freely adopts it going forward with the reader in ${source}, and then copy one complete NPC line saying so verbatim into quote.`,
     'Ignore player claims, pressure, hypotheticals, uncertainty, refusals, one-time exceptions and actual use alone. Do not prompt a discussion.'
   ].join(' ')
   return {
@@ -85,11 +85,11 @@ function askPills(request: StructuredRequest, npc: Character, source: string) {
   const decision = {
     type: 'object', additionalProperties: false, required: ['action', 'quote'],
     properties: {
-      action: { type: 'string', enum: ['none', 'active', 'inactive', 'start', 'stop'] },
+      action: { type: 'string', enum: ['none', 'told', 'start', 'stop'] },
       quote: { type: 'string' }
     }
   }
-  const rule = `For ${pillField}, default to none and empty quote. Only use ${npc.firstName}'s own explicit statement in ${source}. Report active/inactive for disclosure of current pill use, start/stop only for her own definite action taking effect now. Ignore intentions, pressure, preferences, requests and emergency pills. Copy one complete supporting line verbatim.`
+  const rule = `For ${pillField}, default to none and empty quote. Return told if, in ${source}, ${npc.firstName} has told the reader whether she takes birth control pills. A plain yes or no to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing, emergency pills or the reader saying it for her does not. Return start or stop only for her own definite action taking effect now, never an intention, and copy one complete line of hers saying so verbatim into quote.`
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [pillField]: decision }, required: [...required, pillField]
   } } }
@@ -140,13 +140,14 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   return topic.test(transcript) ? ask(request, npc, 'SCENE SO FAR') : request
 }
 
-function choiceSaid(response: object, lines: readonly string[]): Preference | undefined {
+function choiceSaid(npc: Character, response: object, lines: readonly string[]): Preference | undefined {
   if (!(field in response)) return undefined
   const value = response[field]
-  if (!value || typeof value !== 'object' || !('choice' in value) || !valid(value.choice)
-    || !('quote' in value) || typeof value.quote !== 'string') return undefined
-  const quote = value.quote.trim()
-  if (!quote || temporary.test(quote) || !lines.some(line => typeof line === 'string' && line.trim() === quote)) return undefined
+  if (!value || typeof value !== 'object' || !('choice' in value) || !valid(value.choice) || !lines.length) return undefined
+  // What already holds needs no more than the model's word that it was told. A change takes theirs.
+  if (value.choice === currentPreference(npc)) return value.choice
+  const quote = 'quote' in value && typeof value.quote === 'string' ? value.quote.trim() : ''
+  if (!quote || temporary.test(quote) || !lines.some(line => typeof line === 'string' && line.includes(quote))) return undefined
   return value.choice
 }
 
@@ -157,7 +158,7 @@ const own = ({ readerTold, readerOver, others, how }: Effects): Effects =>
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
   const pills = pillsSaid(npc, response, lines)
-  const choice = choiceSaid(response, lines)
+  const choice = choiceSaid(npc, response, lines)
   const { told, check } = expectingSaid(npc, response, date)
   const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response) }
   // Anybody may be told of the reader's own pregnancy.

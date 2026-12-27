@@ -210,6 +210,7 @@ function discussion(eligible = true) {
     cast: [charId], sceneLog: lines, pendingLines: []
   })
   changePreference(charId, null)
+  relationships.set({ ...relationships.read(), disclosed: {} })
   const dm = (text: string, history: string[] = []) => buildTextingPrompt(npc, info, {
     charId, summary: 'We discussed pills.', unread: 0,
     messages: history.map((text, i) => ({ text, id: String(i), sender: 'contact', date: 0, time: 0 }))
@@ -253,6 +254,16 @@ it('requires a valid decision and the quoted NPC reply, then uses it in future p
   expect(dm('Hi').user).toContain('prefers birth control pills')
 })
 
+it('takes a preference told in any words, and a change only on theirs', () => {
+  const { npc, reply } = discussion()
+  reply(['Always. No exceptions, okay?'], 'condoms', '')
+  expect(knownPreference(npc)).toBe('condoms')
+  reply(['Fine by me.'], 'flexible', '')
+  expect(currentPreference(npc)).toBe('condoms')
+  reply(['Okay. Either way is fine with me now. Really.'], 'flexible', 'Either way is fine with me now.')
+  expect(currentPreference(npc)).toBe('flexible')
+})
+
 it('uses the existing one-on-one scene ledger and checks the speaker before saving', () => {
   const { ledger, npc } = discussion()
   expect(ledger().schema.schema.required).toContain(field)
@@ -293,7 +304,7 @@ it('keeps a default private until disclosed and persists knowledge without an ov
   expect(dm('Protection?').user).toContain(field)
   expect(knownPreference(npc)).toBeUndefined()
   const statement = 'I always require condoms.'
-  reply(['I am not saying.'], 'condoms', statement)
+  reply(['I am not saying.'], 'none', '')
   expect(knownPreference(npc)).toBeUndefined()
   reply([statement], 'condoms', statement)
   expect(knownPreference(npc)).toBe('condoms')
@@ -512,17 +523,13 @@ it('separates NPC pill use, disclosure and preference, ignoring hypothetical and
   say('start', 'Maybe I will start pills tomorrow.')
   say('stop', 'No.', 'I stopped taking pills.')
   expect(relationships.read().sharedPills[charId]).toBeUndefined()
-  // Her answer to a question need not repeat what was asked.
-  const answers = (on: boolean, text: string, action = on ? 'active' : 'inactive') => {
-    relationships.set({ ...relationships.read(), pills: { [charId]: on }, sharedPills: {} })
-    say(action, text)
-    return relationships.read().sharedPills[charId] === true
-  }
-  expect(answers(false, 'Mmh... nope. Not a single thing, Minato.')).toBe(true)
-  expect(answers(false, 'Nope. Does that scare you?')).toBe(true)
-  expect(answers(true, 'Yeah, every morning with my coffee.')).toBe(true)
-  expect([answers(false, 'Would it matter?'), answers(false, 'I’m on the pill.'), answers(true, 'I’m not on anything.'), answers(false, 'Yes.', 'active')]).toEqual([false, false, false, false])
-  relationships.set({ ...relationships.read(), pills: { [charId]: initial }, sharedPills: {} })
+  // The model's word is enough that she told of it, whatever she said.
+  say('none', 'Mmh...')
+  expect(relationships.read().sharedPills[charId]).toBeUndefined()
+  say('told', 'Mmh... nope. Not a single thing, Minato.', '')
+  expect(relationships.read().sharedPills[charId]).toBe(true)
+  expect(npcPills(npc)).toBe(initial)
+  relationships.set({ ...relationships.read(), sharedPills: {} })
   say(initial ? 'active' : 'inactive', initial ? 'I take the pill.' : 'I am not on the pill.')
   expect(relationships.read().sharedPills[charId]).toBe(true)
   say('stop', 'I stopped taking the pill.')
