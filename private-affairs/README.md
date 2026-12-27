@@ -5,7 +5,7 @@ By naudh1r. Standalone development mod for Venus University 0.9.4.
 Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`
 and `botContact`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -266,6 +266,29 @@ has not found shows only as a late period, on the landing and in the tracker. Af
 positive test the landing reads **PREGNANT** and the profile counts the weeks. Breaks
 between semesters add no weeks.
 
-An NPC can conceive too, and nothing shows it yet. No prompt, text, post or
+An NPC can conceive too, and only queasy mornings hint at it. No prompt, text, post or
 contact tab carries a pregnancy. Telling anyone, registering and
 consequences are not implemented.
+
+## Phase 4B, part 1 · Sickness and the clinic
+
+Anybody can wake up queasy, about one morning in thirty. From day 18 to the end of
+week 8 of a pregnancy it is one in three. Evenings are never affected, and a save
+always gives the same mornings.
+
+For the player the landing reads **QUEASY**, and an activity done alone that
+morning loses its extra point for focusing. Company, classes, shifts and grades pay
+as usual. A morning scene is told that a queasy character feels unwell, and never why.
+It has nothing to do with the game's colds.
+
+**Go to Student Health** stands under Relax in the morning after a queasy morning in
+the last week, with a late period or with a cold. It spends the slot, and Student Health texts the
+result that evening:
+
+- A pregnancy from day 10, which the player then knows of.
+- Too early to tell, for anybody whose last risk was under ten days ago, pregnant or not.
+- A cold. How long one shows is estimated, so a treated cold can still be named near its end.
+- Otherwise a period that is only late, or something eaten.
+
+The visit is not in the scene history the model reads. The clinic pictures are
+`src/clinic/`, by naudh1r.

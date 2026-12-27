@@ -1,10 +1,26 @@
-import { useGameFacts, useModOption, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { useClock, useGameFacts, useModOption, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
+import { reader } from './conception'
 import { ownCycle } from './cycle'
 import { id } from './mod'
 import { relationships } from './preferences'
+import { queasy } from './sickness'
 
-export function PeriodStatus({ Status, date }: ScreenSlotProps['landingStatus']) {
+type Props = ScreenSlotProps['landingStatus']
+
+/** The labels under the date: what the calendar says of her, then how the reader woke up. */
+export function BodyStatus(props: Props) {
+  return <><PeriodStatus {...props} /><QueasyStatus {...props} /></>
+}
+
+function QueasyStatus({ Status, date }: Props) {
+  const now = useClock()
+  const { playthroughId } = useGameFacts()
+  const state = relationships.use()
+  return now?.date === date && now.time === 0 && queasy(reader, date, state, playthroughId) ? <Status>Queasy</Status> : null
+}
+
+export function PeriodStatus({ Status, date }: Props) {
   const shown = useModOption(id, 'landing-period')
   const { playthroughId, readerPronouns } = useGameFacts()
   const state = relationships.use()

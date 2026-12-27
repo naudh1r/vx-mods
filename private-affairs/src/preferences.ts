@@ -106,6 +106,12 @@ export type State = {
   known?: true
   dose?: number
   notice?: Notice
+  /** The day of the reader's own last risk, whatever came of it. */
+  risk?: number
+  /** The half-day of a clinic visit whose result is still owed. */
+  visit?: number
+  /** The half-days the reader's latest cold shows through. */
+  cold?: [number, number]
   habit: Habit
   classic: number
   premium: number
@@ -148,6 +154,9 @@ export const relationships = saveField<State>(id, {
       known: data.known === true ? true : undefined,
       dose: Number.isSafeInteger(data.dose) ? data.dose : undefined,
       notice: data.notice === 'positive' || data.notice === 'negative' || data.notice === 'dose' ? data.notice : undefined,
+      risk: Number.isSafeInteger(data.risk) ? data.risk : undefined,
+      visit: Number.isSafeInteger(data.visit) ? data.visit : undefined,
+      cold: Array.isArray(data.cold) && data.cold.length === 2 && data.cold.every(Number.isSafeInteger) ? data.cold : undefined,
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
       premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
@@ -173,6 +182,9 @@ export const relationships = saveField<State>(id, {
       [key, { ...p, since: p.since - back, paused: p.paused + Math.max(0, back - semesterDays) }])),
     test: state.test && { ...state.test, date: state.test.date - back },
     dose: state.dose === undefined ? undefined : state.dose - 2 * back,
+    risk: state.risk === undefined ? undefined : state.risk - back,
+    visit: undefined,
+    cold: undefined,
     slot: undefined,
     until: state.until !== undefined && state.until > back ? state.until - back : undefined,
     reminded: undefined,

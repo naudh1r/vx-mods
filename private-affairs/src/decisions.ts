@@ -1,3 +1,4 @@
+import { settleVisit } from './clinic'
 import { settleChances } from './conception'
 import { introduce } from './StudentHealth'
 import { classify, settle } from './encounters'
@@ -151,6 +152,7 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   if (lateNight || before.replaying || before.createdScene) return
   if (before.time === 1) introduce(before.playerFirstName)
   settleChances(ctx)
+  settleVisit(ctx)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
   const participants = new Set((ledger.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars))

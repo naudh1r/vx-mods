@@ -1,0 +1,45 @@
+import { clock, gameFacts, type ModHooks } from '@vx/modkit/renderer'
+import { seededRand, type Character } from '@vx/modkit/shared'
+import { daysAlong, reader } from './conception'
+import { id } from './mod'
+import { relationships, type State } from './preferences'
+
+// Mornings only. Anybody wakes up queasy now and then; for these days of a pregnancy it is one in three.
+const spell = [18, 56] as const
+
+export function queasy(who: string, date: number, state: State, run: string | null = gameFacts().playthroughId): boolean {
+  if (!run) return false
+  const days = daysAlong(state, who, date)
+  const chance = days !== undefined && days >= spell[0] && days < spell[1] ? 1 / 3 : 1 / 30
+  return seededRand(`${id}:queasy:v1:${run}:${state.term}:${date}:${who}`)() < chance
+}
+
+/** What a scene is told: how somebody feels this morning, and never why. */
+export function queasyLines(cast: readonly Character[], date: number, time: number): string[] {
+  if (time !== 0) return []
+  const state = relationships.read()
+  const lines = cast.filter(npc => queasy(npc.charId, date, state)).map(npc =>
+    `${npc.firstName} has felt queasy since waking up. It shows a little: no appetite, bothered by strong smells, a bit pale. Nobody knows why, so do not suggest a cause.`)
+  if (queasy(reader, date, state)) {
+    lines.push(`The reader has felt queasy since waking up. Nobody knows why, so do not suggest a cause.`)
+  }
+  return lines
+}
+
+/** A queasy morning alone pays no bonus for focusing. Company, classes, shifts and grades pay as they do. */
+export const settleSceneStats: ModHooks['settleSceneStats'] = (resolved, { ledger, ctx }) => {
+  const now = clock()
+  if (!now || now.time !== 0 || ctx.sick || !ctx.solo || !queasy(reader, now.date, relationships.read())) return resolved
+  const deltas = { ...resolved.deltas }
+  let cut = false
+  for (const key of ['brain', 'body', 'heart'] as const) {
+    if (ledger?.[key] !== true || deltas[key] < 2) continue
+    deltas[key] -= 1
+    cut = true
+  }
+  if (!cut) return resolved
+  return { deltas, lines: [
+    ...resolved.lines.filter(line => !line.text.startsWith('You were able to really focus on your own.')),
+    { text: 'You felt too queasy to really focus...', polarity: 'negative' }
+  ] }
+}

@@ -1,10 +1,12 @@
 import { items, offerLine, clearOffer } from './Items'
+import { relaxRows } from './clinic'
+import { queasyLines, settleSceneStats } from './sickness'
 import { supply } from './encounters'
 import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
-import { PeriodStatus } from './LandingStatus'
+import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
@@ -43,9 +45,11 @@ registerHooks(id, {
   gameEntered: () => { initializeCycle(); initializePills() },
   profileTab: playerTab,
   botContact: studentHealth,
+  relaxRows,
+  settleSceneStats,
   panelLayer: NoticeOpener,
   gameModals: { [noticePanel]: NoticePanel },
-  landingStatus: PeriodStatus,
+  landingStatus: BodyStatus,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
   slotSettled,
@@ -62,6 +66,7 @@ registerHooks(id, {
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)
         }
+        lines.push(...queasyLines(cast, state.date, state.time))
         return lines
       }
     },

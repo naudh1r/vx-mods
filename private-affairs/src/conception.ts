@@ -19,7 +19,8 @@ export function expose(slot: number, carrier: string, by: string, percent: numbe
   const state = relationships.read()
   if (percent <= 0 || Object.hasOwn(state.pregnancies, carrier)) return
   if (state.chances.some(c => c.slot === slot && c.carrier === carrier && c.by === by)) return
-  relationships.set({ ...state, chances: [...state.chances, { slot, carrier, by, percent }] })
+  relationships.set({ ...state, chances: [...state.chances, { slot, carrier, by, percent }],
+    ...(carrier === reader ? { risk: Math.floor(slot / 2) } : {}) })
 }
 
 /** A period that came within the wait means nothing took. */
@@ -85,4 +86,3 @@ export const careAction: InventoryAction = {
     return { label: 'Take', next: { ...state, chances, dose: now, notice: 'dose' } }
   }
 }
-
