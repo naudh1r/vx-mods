@@ -186,3 +186,11 @@ it('counts a finish in a scene that never mentions a condom, after the reader’
   // Between women no line about it makes a chance.
   expect(play([row], { player: 'she' }).chances).toBe(0)
 })
+
+it('reads a condom left out as left out, in any form of the verb', () => {
+  const [act, fin] = ['You sink all the way into her in a single, heavy thrust.', 'You bury yourself to the hilt and empty yourself deep inside her.']
+  for (const line of ['You pull back, not bothering with a condom as you press against her opening.', 'You are not using a condom.', 'You never reached for a condom.']) {
+    expect(play([{ condom: 'none', act, line, bare: fin }]).outcomes.ann).toMatchObject({ condom: 'none', percent: 30 })
+    expect(play([{ condom: 'none', act, line }]).outcomes.ann).toMatchObject({ condom: 'none', percent: 30 })
+  }
+})

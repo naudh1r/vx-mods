@@ -109,7 +109,7 @@ function ownCondom(ctx: Pick<Judged, 'before'>, text: string) {
 }
 
 const absent = /\b(?:without (?:(?:a|any|the|your|his|her) )?(?:condoms?|rubbers?|protection)|no (?:condoms?|rubbers?|protection)|unprotected|condomless|nothing between|(?:not|never|isn't|aren't|wasn't|weren't) wearing (?:(?:a|any|the) )?(?:condom|rubber|protection))\b/i
-const declined = /\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,3}(?:need|use|wear|bother|put|roll|get)\b|\b(?:refus|declin)\w+\b/i
+const declined = /\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,3}(?:need(?:ing|s|ed)?|us(?:e|es|ed|ing)|wear(?:s|ing)?|bother(?:s|ed|ing)?|put(?:s|ting)?|roll(?:s|ed|ing)?|get(?:s|ting)?|reach(?:es|ed|ing)?|grab(?:s|bed|bing)?)\b|\b(?:refus|declin)\w+\b/i
 const insisted = /\b(?:not|never|\w+n't|refus\w+|won't)\b[^.!?]*\b(?:without|no (?:condoms?|protection)|unprotected)\b/i
 const elsewhen = /\b(?:next time|tomorrow|someday|one day|last (?:night|week|month|year|time)|yesterday|remember\w*|used to|imagin\w+|dream\w*|pretend\w*)\b/i
 const proposed = /\b(?:offer\w*|ask(?:s|ed)?|suggest\w*|discuss\w*|talk\w*|mention\w*|hold\w* (?:up|out)|show(?:s|ed|ing)?|might|maybe|could|would|should|will|if|reach\w*)\b/i
@@ -188,7 +188,7 @@ function protection(ctx: Judged, claim: Claim, claims: readonly Claim[], scene: 
   const { source, act, line } = claim
   if (source === 'none') {
     const usable = !!line && real(line) && !insisted.test(line) && !saysUsed(line) &&
-      !proposed.test(line) && !spentOne.test(line)
+      (!proposed.test(line) || declined.test(line)) && !spentOne.test(line)
     if (!usable && !saysNone(act)) return 'unclear'
     return scene.some(saysUsed) && claims.every(c => c.source === 'none' || c.source === 'unclear') ? 'unclear' : 'none'
   }
