@@ -76,6 +76,38 @@
   font: 700 20px var(--font-body);
 }
 
+.pa-habit {
+  flex: none;
+  padding-block: 6px 12px;
+}
+
+.pa-habit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.pa-habit-row .vu-btn {
+  border-radius: 999px;
+  padding-inline: 24px;
+}
+
+.pa-habit-row .vu-btn:disabled {
+  opacity: 0.6;
+}
+
+.pa-habit-row [aria-pressed='true'] {
+  background: var(--vu-accent);
+  color: var(--vu-accent-ink);
+}
+
+.pa-habit p {
+  margin: 10px 0 0;
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}
+
 .pa-pills {
   display: flex;
   align-items: center;

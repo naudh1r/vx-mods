@@ -112,6 +112,27 @@ Group encounters can record dates for multiple participants. Older saves
 without a recorded date show **Date unknown**. The mod does not scan old
 messages or infer pregnancy.
 
+## My protection
+
+**Bunnyboard → Profile → Private Affairs → My protection** sets the player's own
+default for this playthrough, kept across semesters. It is locked during a scene.
+
+| Setting | A scene that recorded sex and never mentions protection |
+| --- | --- |
+| Decide each time (default) | Stays unconfirmed |
+| Always use condoms | Spends one of the player's condoms per partner. With none left it stays unconfirmed |
+| Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is on them. Otherwise unconfirmed |
+
+Any line naming protection, the player's own included, rules the setting out for
+that scene, and so does evidence the scene disputes. A condom offered through Items
+rules out Prefer without. Vague wording such as "you sleep together" counts as
+vaginal intercourse only when the setting decides. It decides only between male
+and female characters. The contact tab marks such a result **Your default**.
+
+Intimate scenes and scenes with an involved partner get one private line naming the
+default. The player's action and the partner's wishes come first, and the partner may
+refuse. DMs never get it.
+
 ## Phase 3A.0 · Cycle tracker
 
 The player dashboard shows a fictional 30-day cycle when VU's

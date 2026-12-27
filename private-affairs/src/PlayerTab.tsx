@@ -1,4 +1,5 @@
 import { PillStatus } from './PillStatus'
+import { HabitSetting } from './HabitSetting'
 import { PlayerCycle } from './CycleTracker'
 import { useCharacter, useCharacterInfo, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
 import { id } from './mod'
@@ -21,6 +22,7 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
   const { last, classic, premium } = relationships.use()
   return (
     <>
+      <HabitSetting />
       <PillStatus itemCount={itemCount} />
       <PlayerCycle />
       <div className="vu-bb-section">Open packs · {classic} classic · {premium} premium remaining</div>

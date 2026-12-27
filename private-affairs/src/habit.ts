@@ -1,0 +1,20 @@
+import { genderOf, readerGenderOf, type Character, type ReaderPronouns } from '@vx/modkit/shared'
+import { id } from './mod'
+import { npcPills } from './pills'
+import { currentPreference, relationships } from './preferences'
+
+/** Whether a partner would go without a condom. One who relies on pills needs somebody on them. */
+export function acceptsWithout(npc: Character, readerOnPills: boolean, reader: ReaderPronouns): boolean {
+  const preference = currentPreference(npc)
+  if (preference === 'unprotected' || preference === 'flexible') return true
+  if (preference !== 'pills') return false
+  return genderOf(npc) === 'female' ? npcPills(npc) : readerGenderOf(reader) === 'female' && readerOnPills
+}
+
+export function habitLine(cast: readonly Character[], reader: ReaderPronouns, counts: Readonly<Record<string, number>> = {}): string {
+  const { habit, classic, premium } = relationships.read()
+  if (habit === 'ask' || (readerGenderOf(reader) === 'female' && cast.every(npc => genderOf(npc) === 'female'))) return ''
+  const stocked = classic + premium + (counts[`mod:${id}:classic`] ?? 0) + (counts[`mod:${id}:premium`] ?? 0) > 0
+  if (habit === 'condoms' && !stocked) return ''
+  return `The reader's own default if sex happens: ${habit === 'condoms' ? 'use one of their condoms' : 'no condom'}. The reader's action and the partner's wishes always come first, and the partner may refuse. This is not consent. Never steer toward sex because of it, and do not assume the partner knows.`
+}

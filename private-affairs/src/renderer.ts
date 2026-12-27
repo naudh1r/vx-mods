@@ -1,5 +1,6 @@
 import { items, offerLine, clearOffer } from './Items'
 import { supply } from './encounters'
+import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
 import { PeriodStatus } from './LandingStatus'
@@ -51,7 +52,11 @@ registerHooks(id, {
           : []
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
-        if (cast.length && (lines.length || intimate.test(query))) lines.push(supply(state.itemCounts))
+        if (cast.length && (lines.length || intimate.test(query))) {
+          lines.push(supply(state.itemCounts))
+          const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
+          if (habit) lines.push(habit)
+        }
         return lines
       }
     },

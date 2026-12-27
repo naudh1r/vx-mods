@@ -1,6 +1,7 @@
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { bunnybotSays } from '@vx/modkit/renderer'
 import { npcPills, pillField, remaining } from '../src/pills'
+import { habitLine } from '../src/habit'
 import { PeriodStatus } from '../src/LandingStatus'
 import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
 import { moodIndexOf, MOOD_CYCLE_LENGTH } from '@game/src/renderer/prompts/moods'
@@ -18,7 +19,7 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { sceneReplyLanded, gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
 import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
@@ -679,4 +680,84 @@ it('labels only the player’s own period, on the date the landing shows', () =>
     freshRun(pronouns)
     expect(Array.from({ length: 30 }, (_, date) => label(date)).join('')).toBe('')
   }
+})
+
+function quietScene(habit: 'ask' | 'condoms' | 'without', preference: 'condoms' | 'pills' | 'unprotected' | 'flexible',
+  { player = 'he', male = false, stock = 1, lines = [] as string[], onPills = false, playerText = '' }: {
+    player?: 'he' | 'she' | 'they'; male?: boolean; stock?: number; lines?: string[]; onPills?: boolean; playerText?: string
+  } = {}) {
+  const { npc, record } = encounter(player, male)
+  const act = 'You sleep together, slow and quiet.'
+  const partner = charKeyOf(npc.firstName, npc.lastName)
+  useGameStore.setState({
+    charInfo: { partner: { ...game().charInfo.partner, moodCycleOffset: 12 } },
+    inventory: stock ? [{ itemId: 'mod:private-affairs:classic', count: stock }] : []
+  })
+  changePreference('partner', preference)
+  relationships.set({ ...relationships.read(), habit, offset: 12, pills: { partner: onPills && !male }, until: onPills && male ? 20 : undefined })
+  const ledger = {
+    acts: [{ kind: 'sex' as const, chars: [partner], inPublic: false }],
+    privateAffairsEncounters: [{ partner, kind: 'unclear', condom: 'unclear', actLine: act, condomLine: '' }]
+  }
+  const sceneLog = [...(playerText ? [{ speaker: READER_SPEAKER, text: playerText }] : []), ...[...lines, act].map(text => ({ speaker: '', text }))]
+  const settle = () => slotSettled({ before: { ...game(), date: 2, sceneLog }, closingCast: [npc], ledger }, spendPackage)
+  settle()
+  return { settle, record, result: relationships.read().outcomes.partner }
+}
+
+it('lets the reader’s default decide only a scene that never mentions protection, and charges once', () => {
+  expect(quietScene('ask', 'flexible').result).toEqual({ kind: 'unclear', condom: 'unclear', percent: null })
+  const safe = quietScene('condoms', 'flexible')
+  expect(safe.result).toMatchObject({ condom: 'classic', percent: 0, assumed: true })
+  safe.settle()
+  expect(relationships.read().classic).toBe(2)
+  game().loadSave(JSON.parse(JSON.stringify(game().toGameSave())), safe.record, {})
+  expect(relationships.read()).toMatchObject({ habit: 'condoms', outcomes: { partner: { assumed: true } } })
+  expect(quietScene('condoms', 'flexible', { stock: 0 }).result.condom).toBe('unclear')
+  for (const spoken of [{ lines: ['She asks about a condom.'] }, { playerText: 'I look for protection.' }]) {
+    expect(quietScene('without', 'flexible', spoken).result.condom).toBe('unclear')
+    expect(quietScene('condoms', 'flexible', spoken).result.condom).toBe('unclear')
+    expect(game().inventory[0].count).toBe(1)
+  }
+})
+
+it.each([
+  ['flexible', {}, 30], ['unprotected', {}, 30], ['condoms', {}, null],
+  ['pills', {}, null], ['pills', { onPills: true }, 0],
+  ['flexible', { player: 'she', male: true }, 30], ['flexible', { player: 'she', male: true, onPills: true }, 0],
+  ['pills', { player: 'she', male: true, onPills: true }, 0], ['pills', { player: 'she', male: true }, null],
+  ['flexible', { player: 'she' }, 0], ['flexible', { player: 'they' }, null]
+] as const)('goes without only where a partner preferring %s would, given %o', (preference, options, percent) => {
+  expect(quietScene('without', preference, options).result.percent).toBe(percent)
+})
+
+it('keeps the default across a semester and reads an unknown one as deciding each time', () => {
+  quietScene('without', 'flexible')
+  const { data } = game().toGameSave().ex![id]
+  const carried = carryModSlices({}, { [id]: data }, { term: 0, back: 90, characters: {} })
+  const clean = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave({ ...clean, ex: carried }, playthroughRecord(), {})
+  expect(relationships.read().habit).toBe('without')
+  game().loadSave({ ...clean, ex: { [id]: { v: '0', data: { habit: 'constructor' } } } }, playthroughRecord(), {})
+  expect(relationships.read().habit).toBe('ask')
+})
+
+it('names the default to a scene only when it can apply', () => {
+  const woman = character()
+  const man = character({ gender: 'male' })
+  const line = (habit: 'ask' | 'condoms' | 'without', cast = [woman], reader: 'he' | 'she' = 'he', count = 1) => {
+    relationships.set({ ...relationships.read(), habit, classic: 0, premium: 0 })
+    return habitLine(cast, reader, { 'mod:private-affairs:classic': count })
+  }
+  expect([line('ask'), line('condoms', [woman], 'he', 0), line('without', [woman], 'she')]).toEqual(['', '', ''])
+  expect([line('condoms'), line('without'), line('without', [man], 'she')].every(Boolean)).toBe(true)
+})
+
+it('remembers a condom offered through Items, so preferring without cannot overrule it', () => {
+  const { settle } = quietScene('without', 'flexible')
+  useGameStore.setState({ sceneMods: { [id]: 'classic' } })
+  sceneReplyLanded({ at: 0, reply: {}, modReply: {} } as never)
+  relationships.set({ ...relationships.read(), slot: undefined })
+  settle()
+  expect(relationships.read().outcomes.partner.condom).toBe('unclear')
 })

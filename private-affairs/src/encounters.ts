@@ -1,5 +1,7 @@
 import { characterInfo, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, genderOf, readerGenderOf, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { acceptsWithout } from './habit'
+import { offeredCondom } from './Items'
 import { relationships, type Outcome } from './preferences'
 import { remaining, npcPills } from './pills'
 import { cycleAt, npcCycle } from './cycle'
@@ -124,6 +126,22 @@ function protection(ctx: SlotSettled, claim: Claim, claims: readonly Claim[], sc
   return spend(ctx, known ? source : 'reader') ?? 'unclear'
 }
 
+const mentioned = /\b(?:condoms?|rubbers?|protection|unprotected|protected|contracept\w*|birth[ -]?control|(?:the|my|your) pills?|raw|bareback|pull\w* out|nothing between)\b/i
+
+// Fills only the silence: the game recorded sex between a man and a woman and no line named protection.
+function byHabit(ctx: SlotSettled, npc: Character, found: Outcome): Outcome {
+  const { habit } = relationships.read()
+  const genders = [readerGenderOf(ctx.before.playerPronouns), genderOf(npc)]
+  if (habit === 'ask' || found.condom !== 'unclear' || found.kind === 'nonpenetrative'
+    || !genders.includes('male') || !genders.includes('female')) return found
+  let condom: Outcome['condom'] | undefined = 'none'
+  if (habit === 'condoms') condom = spend(ctx, 'reader')
+  else if (offeredCondom() || !acceptsWithout(npc, remaining(ctx.before.date) > 0, ctx.before.playerPronouns)) return found
+  if (!condom) return found
+  const kind = found.kind === 'unclear' ? 'vaginal' : found.kind
+  return { kind: found.kind, condom, percent: exposure(ctx, npc, kind, condom), assumed: true }
+}
+
 const risk = (o: Outcome) => o.percent ?? 0.5
 
 // Only surviving scene lines count. Never write raw quotes to a save.
@@ -161,15 +179,19 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
     if (!act) return []
     return [{ partner: row.partner, kind: row.kind, source: row.condom, act, line: find(row.condomLine), id: plain(row.actLine) }]
   })
+  const silent = !lines.some(l => mentioned.test(l.text))
   const used = new Set<string>()
   for (const npc of closingCast) {
     const key = charKeyOf(npc.firstName, npc.lastName)
     if (!participants.has(key) || !characterInfo(npc.charId)?.flags.hadSex) continue
     let result: Outcome | undefined
+    let disputed = false
     for (const claim of claims) {
       const { act, line, id: quote } = claim
       const denied = actDenied.test(act.replace(absent, ''))
-      if (claim.partner !== key || used.has(quote) || !real(act) || denied) continue
+      if (claim.partner !== key || used.has(quote)) continue
+      if (denied || !real(act) || otherAct.test(act)) disputed = true
+      if (denied || !real(act)) continue
       if (closingCast.length > 1 && !act.toLowerCase().includes(npc.firstName.toLowerCase())
         && !lines.some(l => l.speaker === key && plain(l.text) === act)) continue
       const kind = claim.kind === 'other' || claim.kind === 'nonpenetrative' ? claim.kind
@@ -182,7 +204,7 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
       if (!result || risk(next) > risk(result)) result = next
     }
     result ??= { kind: 'unclear', condom: 'unclear', percent: null }
-    outcomes[npc.charId] = result
+    outcomes[npc.charId] = silent && !disputed ? byHabit(ctx, npc, result) : result
   }
   relationships.set({ ...relationships.read(), outcomes, slot })
 }

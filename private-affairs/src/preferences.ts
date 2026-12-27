@@ -57,6 +57,19 @@ export type Outcome = {
   kind: 'vaginal' | 'other' | 'nonpenetrative' | 'unclear'
   condom: keyof typeof condomLabels
   percent: number | null
+  /** The scene never mentioned protection, so the reader's own setting decided. */
+  assumed?: true
+}
+
+export const habits = {
+  ask: 'Decide each time',
+  condoms: 'Always use condoms',
+  without: 'Prefer without'
+} as const
+export type Habit = keyof typeof habits
+
+function isHabit(value: unknown): value is Habit {
+  return typeof value === 'string' && Object.hasOwn(habits, value)
 }
 
 function outcome(v: unknown): v is Outcome {
@@ -68,6 +81,7 @@ function outcome(v: unknown): v is Outcome {
 }
 
 type State = {
+  habit: Habit
   classic: number
   premium: number
   outcomes: Record<string, Outcome>
@@ -94,10 +108,11 @@ function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string,
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> : {}
     return {
+      habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
       premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
       outcomes: entries(data.outcomes, outcome),
