@@ -1,0 +1,178 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
+import { afterReachOut, modReachOut, noPeriod, setHookRules, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { useGameStore } from '@game/src/renderer/stores/gameStore'
+import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { charKeyOf } from '@shared/types'
+import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
+import { field } from '../src/encounters'
+import { checkField, expecting, expectingLines, readyToTell, recordExpecting, shownCycle, toldField } from '../src/expecting'
+import { id } from '../src/mod'
+import { relationships } from '../src/preferences'
+import '../src/renderer'
+
+vi.mock('@vx/modkit/renderer', async () => {
+  const { registerHooks } = await import('@game/src/renderer/mods/hooks')
+  const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const game = () => useGameStore.getState()
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }),
+    characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
+    conversation: (key: string) => game().bunnyboard.conversations[key],
+    rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
+})
+
+const game = useGameStore.getState
+const ann = character({ charId: 'ann', firstName: 'Ann' })
+const key = charKeyOf(ann.firstName, ann.lastName)
+const lover = () => {
+  const info = charInfo({ nameKnown: true })
+  info.flags.hadSex = info.flags.isLover = true
+  return info
+}
+const since = 14
+const now = { time: 0, season: 'spring' as const }
+const pregnant = (mark = '0:28') => relationships.set({ ...relationships.read(),
+  pregnancies: { ann: { since, paused: 0, by: '@reader', day: 14, mark } } })
+const firstDay = (test: (date: number) => boolean) => Array.from({ length: 100 }, (_, i) => since + i).find(test)!
+
+beforeEach(() => {
+  setHookRules({ isOn: name => name === id, order: () => 0 })
+  game().reset()
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'expecting', ex: {} },
+    playthroughRecord({ playerPronouns: 'he' }), {})
+  useGameStore.setState({ chars: ['ann'], characters: { ann }, charInfo: { ann: lover() } })
+})
+
+it('goes from a late period to a check-up, to telling the reader, for any roll', () => {
+  let telling = 0
+  for (let i = 0; i < 200; i++) {
+    pregnant(`0:${i}`)
+    const worried = firstDay(date => expecting('ann', date)!.stage === 'worried')
+    const knows = firstDay(date => expecting('ann', date)!.stage === 'knows')
+    const tells = firstDay(date => readyToTell(ann, lover(), date))
+    // Conceived on cycle day 15, so her period is due sixteen days on.
+    expect(worried - since).toBeGreaterThanOrEqual(19)
+    expect(worried - since).toBeLessThanOrEqual(23)
+    expect([1, 2]).toContain(knows - worried)
+    if (tells) {
+      telling++
+      expect(tells - knows).toBeGreaterThanOrEqual(1)
+      expect(tells - knows).toBeLessThanOrEqual(3)
+    }
+  }
+  expect(telling / 200).toBeGreaterThan(0.88)
+})
+
+it('keeps the timeline across a new semester', () => {
+  pregnant()
+  const at = expecting('ann', 40)
+  const ex = carryModSlices({}, { [id]: relationships.read() }, { term: 0, back: 155, characters: {} })
+  const save = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave({ ...save, playthroughId: 'expecting', ex }, playthroughRecord({ playerPronouns: 'he' }), {})
+  useGameStore.setState({ characters: { ann }, charInfo: { ann: lover() } })
+  // The break past the semester's last day counts for nothing.
+  expect(expecting('ann', 40 - 123)).toEqual(at)
+})
+
+it('shows no more than a late period, and says nothing outright, until she has told him', () => {
+  pregnant()
+  expect(noPeriod('ann')).toBe(true)
+  expect(shownCycle(ann, lover(), since + 15)).toMatchObject({ day: 30 })
+  expect(shownCycle(ann, lover(), since + 18)).toMatchObject({ late: 2 })
+  expect(expectingLines(ann, lover(), since + 5, 'Hey.', 'dm')).toEqual([])
+  expect(expectingLines(ann, lover(), since + 5, 'Are you pregnant?', 'dm')[0]).toContain('not pregnant')
+  const knows = firstDay(date => expecting('ann', date)!.stage === 'knows')
+  expect(expectingLines(ann, lover(), knows, 'Hey.', 'group')[0]).toContain('Nobody else here knows')
+  recordExpecting(ann, { [toldField]: true }, { ...now, date: since + 5 })
+  expect(relationships.read().told).toEqual({})
+  recordExpecting(ann, { [toldField]: true }, { ...now, date: knows })
+  expect(expecting('ann', knows)!.stage).toBe('told')
+})
+
+it('finds out the day after she agrees to get checked', () => {
+  pregnant()
+  recordExpecting(ann, { [checkField]: true }, { ...now, date: since + 17 })
+  expect(expecting('ann', since + 17)!.stage).not.toBe('knows')
+  expect(expecting('ann', since + 18)!.stage).toBe('knows')
+})
+
+it('texts first only when she is ready, can text and has not just said it', () => {
+  pregnant('0:1')
+  const ready = firstDay(date => readyToTell(ann, lover(), date))
+  const ask = (date: number, canText = true, ledger: object | null = null) =>
+    modReachOut({ date, time: 0, ledger: ledger as never, canText: () => canText })?.charId
+  expect([ask(ready - 1), ask(ready), ask(ready, false), ask(ready, true, { [toldField]: true })]).toEqual([undefined, 'ann', undefined, undefined])
+})
+
+const scene = (row: object) => {
+  useGameStore.setState({ date: 40, time: 1, inventory: [{ itemId: `mod:${id}:classic`, count: 1 }] })
+  const row_ = { partner: key, kind: 'vaginal', broke: false, actLine: 'She pulls you inside her.', condomLine: '', ...row } as Record<string, unknown>
+  const texts = [String(row_.condomLine), String(row_.actLine)].filter(Boolean)
+  const ledger = { memories: [], acts: [{ kind: 'sex' as const, chars: [key], inPublic: false }], [field]: [row_] } as never
+  return { before: { ...game(), sceneLog: texts.map(text => ({ speaker: '', text })), pendingLines: [] }, ledger, closingCast: [ann] }
+}
+
+it('takes a DM back when the reply is rewritten without it, and holds one he cannot read yet', () => {
+  pregnant()
+  const date = firstDay(day => expecting('ann', day)!.stage === 'knows')
+  const say = (told: boolean) => recordExpecting(ann, { [toldField]: told }, { ...now, date }, true)
+  say(true)
+  expect(expecting('ann', date)!.stage).toBe('told')
+  say(false)
+  expect(expecting('ann', date)!.stage).toBe('knows')
+  const thread = { messages: [], unread: 0, heldReply: { until: { date, time: 1 }, firstPlayerId: 'a', messageIds: ['b'] } }
+  useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { ann: thread as never } } })
+  say(true)
+  expect(expecting('ann', date)!.stage).toBe('knows')
+  slotSettled({ before: { ...game(), date, time: 0 }, ledger: null, closingCast: [] }, spendPackage)
+  expect(expecting('ann', date)!.stage).toBe('told')
+})
+
+it('records a text off a loaded save, and settles as the report read back into the scene said', () => {
+  pregnant()
+  const date = firstDay(day => expecting('ann', day)!.stage === 'knows')
+  useGameStore.setState({ date, time: 0 })
+  afterReachOut({ charId: 'ann', character: ann, reply: { [toldField]: true } })
+  expect(expecting('ann', date)!.stage).toBe('told')
+
+  relationships.set({ ...relationships.read(), pregnancies: {}, told: {}, habit: 'condoms' })
+  const quiet = scene({ condom: 'unclear', kind: 'unclear' })
+  const report = slotStatusLines({ nextSlot: 82, ...quiet })
+  expect(report[0].text).toContain('2 left')
+  slotSettled({ ...quiet, before: { ...quiet.before, sceneLog: [...quiet.before.sceneLog, ...report] } }, spendPackage)
+  expect(relationships.read().classic).toBe(2)
+})
+
+it('reports what settling then does, spending nothing itself', () => {
+  relationships.set({ ...relationships.read(), pills: { ann: false } })
+  const worn = scene({ condom: 'classic', condomLine: 'You roll on one of your classic condoms.' })
+  const report = () => slotStatusLines({ nextSlot: 82, ...worn }).map(line => line.text)
+  expect(report()).toEqual(report())
+  expect(report()[0]).toContain('2 left')
+  expect(game().inventory[0].count).toBe(1)
+  slotSettled(worn, spendPackage)
+  expect(relationships.read()).toMatchObject({ classic: 2, chances: [] })
+})
+
+it('counts a condom that broke as none, and still spends it', () => {
+  relationships.set({ ...relationships.read(), pills: { ann: false } })
+  const broke = scene({ condom: 'classic', broke: true, condomLine: 'You roll on one of your classic condoms.' })
+  expect(slotStatusLines({ nextSlot: 82, ...broke })[0].text).toContain('broke')
+  slotSettled(broke, spendPackage)
+  expect(relationships.read().outcomes.ann).toMatchObject({ condom: 'classic', broke: true })
+  expect(relationships.read().classic).toBe(2)
+  expect(relationships.read().chances).toHaveLength(1)
+})
+
+it('says of her pills only what she has told him', () => {
+  relationships.set({ ...relationships.read(), pills: { ann: true } })
+  const bare = scene({ condom: 'none', condomLine: 'You use no condom.' })
+  const line = () => slotStatusLines({ nextSlot: 82, ...bare })[0]
+  expect(line().status?.polarity).toBe('negative')
+  relationships.set({ ...relationships.read(), sharedPills: { ann: true } })
+  expect(line().status?.polarity).toBe('positive')
+})

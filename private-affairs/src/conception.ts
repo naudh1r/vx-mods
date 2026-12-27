@@ -45,7 +45,11 @@ export function settleChances({ before }: SlotSettled) {
     const { carrier, by, slot, percent, cut = 0 } = chance
     if (Object.hasOwn(pregnancies, carrier) || bledAfter(chance, state, run)) continue
     const roll = seededRand(`${id}:conceive:v1:${run}:${state.term}:${slot}:${carrier}:${by}`)() * 100
-    if (roll < percent * scale * (1 - cut)) pregnancies[carrier] = { since: Math.floor(slot / 2), paused: 0, by }
+    if (roll < percent * scale * (1 - cut)) {
+      const since = Math.floor(slot / 2)
+      pregnancies[carrier] = { since, paused: 0, by, ...(carrier === reader ? {}
+        : { day: indexOf(since, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${state.term}:${slot}` }) }
+    }
   }
   relationships.set({ ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c)) })
 }

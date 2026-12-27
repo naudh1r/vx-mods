@@ -1,6 +1,7 @@
 import { clock, gameFacts, type ModHooks } from '@vx/modkit/renderer'
 import { seededRand, type Character } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
+import { expecting } from './expecting'
 import { id } from './mod'
 import { relationships, type State } from './preferences'
 
@@ -14,12 +15,19 @@ export function queasy(who: string, date: number, state: State, run: string | nu
   return seededRand(`${id}:queasy:v1:${run}:${state.term}:${date}:${who}`)() < chance
 }
 
+function reasonOf(charId: string, date: number, state: State): string {
+  const stage = expecting(charId, date, state)?.stage
+  return stage === 'told' ? 'It is the pregnancy.'
+    : stage === 'knows' ? 'She knows why, and brushes it off if asked.'
+    : 'Nobody knows why, so do not suggest a cause.'
+}
+
 /** What a scene is told: how somebody feels this morning, and never why. */
 export function queasyLines(cast: readonly Character[], date: number, time: number): string[] {
   if (time !== 0) return []
   const state = relationships.read()
   const lines = cast.filter(npc => queasy(npc.charId, date, state)).map(npc =>
-    `${npc.firstName} has felt queasy since waking up. It shows a little: no appetite, bothered by strong smells, a bit pale. Nobody knows why, so do not suggest a cause.`)
+    `${npc.firstName} has felt queasy since waking up. It shows a little: no appetite, bothered by strong smells, a bit pale. ${reasonOf(npc.charId, date, state)}`)
   if (queasy(reader, date, state)) {
     lines.push(`The reader has felt queasy since waking up. Nobody knows why, so do not suggest a cause.`)
   }

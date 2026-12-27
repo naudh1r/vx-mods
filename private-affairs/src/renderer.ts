@@ -1,10 +1,12 @@
 import { items, offerLine, clearOffer } from './Items'
 import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
-import { supply } from './encounters'
+import { breakLine, supply } from './encounters'
 import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
-import { cycleContext, cycleTopic, npcCycle } from './cycle'
+import { cycleContext, cycleTopic } from './cycle'
+import { afterReachOut, expecting, expectingLines, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
+import { statusLines } from './report'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
 import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
@@ -28,7 +30,8 @@ const preferences: Record<Preference, string> = {
 
 function protectionLines(character: Character, info: CharInfo | undefined, query: string, date: number, reader: ReaderPronouns): string[] {
   if (!involved(info) && !intimate.test(query)) return []
-  const cycle = info?.flags.hadSex && cycleTopic.test(query) && npcCycle(character, info, date)
+  const quiet = ['unaware', undefined].includes(expecting(character.charId, date)?.stage)
+  const cycle = info?.flags.hadSex && quiet && cycleTopic.test(query) && shownCycle(character, info, date)
   return [
     pillContext(character, date, reader),
     ...(cycle ? [cycleContext(character, cycle)] : []),
@@ -53,6 +56,10 @@ registerHooks(id, {
   landingStatus: BodyStatus,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
+  reachOut,
+  afterReachOut,
+  noPeriod,
+  slotStatusLines: statusLines,
   slotSettled,
   prompts: {
     scene: {
@@ -66,11 +73,15 @@ registerHooks(id, {
           lines.push(supply(state.itemCounts))
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)
+          const breaks = breakLine(cast, state.readerPronouns, state.date, state.time)
+          if (breaks && !state.createdScene) lines.push(breaks)
         }
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 ? 'group' : 'scene')))
         lines.push(...queasyLines(cast, state.date, state.time), ...clinicLines(query, state.bg))
         return lines
       }
     },
+    'slot-reach-outs': reachOutPrompt,
     dm: { lines: ({ character, info, state }) => protectionLines(character, info, '', state.date, state.readerPronouns) }
   },
   shopVendor: velvet,

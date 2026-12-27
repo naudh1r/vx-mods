@@ -1,5 +1,5 @@
-import { characterInfo, type SlotSettled } from '@vx/modkit/renderer'
-import { charKeyOf, genderOf, readerGenderOf, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { characterInfo, gameFacts, type SlotSettled } from '@vx/modkit/renderer'
+import { charKeyOf, genderOf, readerGenderOf, seededRand, type Character, type ReaderPronouns, type StructuredRequest } from '@vx/modkit/shared'
 import { acceptsWithout } from './habit'
 import { expose, reader, slotOf } from './conception'
 import { offeredCondom } from './Items'
@@ -19,6 +19,18 @@ export function supply(counts: Readonly<Record<string, number>> = {}) {
     '. Respect available quantities. Only if actually used, make the supplier and type clear in narration. An offer is not consent or use. Do not assume anyone has supplies.'
 }
 
+// About one scene in ten, settled by the save, so a retry of the scene repeats it.
+const breakChance = 0.1
+
+/** Told ahead to the few scenes a condom would fail in, so it happens on the page. */
+export function breakLine(cast: readonly Character[], player: ReaderPronouns, date: number, time: number): string {
+  const genders = new Set([readerGenderOf(player), ...cast.map(genderOf)])
+  const run = gameFacts().playthroughId
+  if (!run || !genders.has('male') || !genders.has('female')) return ''
+  if (seededRand(`${id}:break:v1:${run}:${relationships.read().term}:${slotOf(date, time)}`)() >= breakChance) return ''
+  return 'If a condom is worn for sex in this scene, it breaks partway through, once. Make it clear in narration that it broke and that both notice, then leave what they do about it to them. If no condom is worn, ignore this. Never hint at it beforehand.'
+}
+
 export function classify(request: StructuredRequest, keys: readonly string[]) {
   const schema = request.schema.schema
   const { properties, required } = schema
@@ -27,7 +39,7 @@ export function classify(request: StructuredRequest, keys: readonly string[]) {
     partner: { type: 'string', enum: keys },
     kind: { type: 'string', enum: ['vaginal', 'other', 'nonpenetrative', 'unclear'] },
     condom: { type: 'string', enum: ['classic', 'premium', 'reader', 'partner', 'unknown_source', 'none', 'unclear'] },
-    actLine: { type: 'string' }, condomLine: { type: 'string' }
+    broke: { type: 'boolean' }, actLine: { type: 'string' }, condomLine: { type: 'string' }
   }
   const rows = { type: 'array', items: {
     type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false
@@ -37,13 +49,17 @@ export function classify(request: StructuredRequest, keys: readonly string[]) {
     type: 'object', additionalProperties: false, required: ['item', 'quote'],
     properties: { item: { type: 'string', enum: ['oil', 'lubricant'] }, quote: { type: 'string' } }
   } }
-  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. Ignore plans, offers, refusals, memories and preferences.`
+  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. broke is true only if a worn condom broke or slipped off during sex, never one torn while opening it; still report its supplier under condom. Ignore plans, offers, refusals, memories and preferences.`
     + (extra ? ` For ${accessoryField}, return [] unless the reader's own massage oil or lubricant was actually applied. Report one per opened bottle, with a complete verbatim narration line confirming use and ownership. Ignore offers.` : '')
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [field]: rows, ...(extra ? { [accessoryField]: items } : {}) },
     required: [...required, field, ...(extra ? [accessoryField] : [])]
   } } }
 }
+
+type Spend = (source: string) => Brand | undefined
+/** A finished scene, with what taking one of the reader's condoms does. */
+type Judged = Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'> & { spend: Spend }
 
 function spend(ctx: SlotSettled, source: string): Brand | undefined {
   const state = relationships.read()
@@ -59,7 +75,7 @@ function spend(ctx: SlotSettled, source: string): Brand | undefined {
   return undefined
 }
 
-function exposure({ before }: SlotSettled, npc: Character, kind: Outcome['kind'], condom: Outcome['condom']): number | null {
+function exposure({ before }: Judged, npc: Character, kind: Outcome['kind'], condom: Outcome['condom']): number | null {
   const player = readerGenderOf(before.playerPronouns)
   const partner = genderOf(npc)
   if (condom !== 'none' && condom !== 'unclear') return 0
@@ -78,7 +94,7 @@ function exposure({ before }: SlotSettled, npc: Character, kind: Outcome['kind']
 const uncertain = /\?|\b(?:might|maybe|could|would|should|will|if|want|please|refused|declined|almost|pretend|remember|tomorrow|yesterday)\b/i
 const negative = /\b(?:no|never|not|without|didn['’]t|don['’]t|won['’]t|wasn['’]t|isn['’]t)\b/i
 
-function owned(ctx: SlotSettled, text: string) {
+function owned(ctx: Pick<Judged, 'before'>, text: string) {
   const name = ctx.before.playerFirstName.toLowerCase()
   return /\b(?:your|reader['’]s)\b/i.test(text) || !!name && text.toLowerCase().replaceAll('’', "'").includes(name + "'s")
 }
@@ -104,7 +120,7 @@ const saysUsed = (line: string) => real(line) && applied.test(line) && !absent.t
 type Claim = { source: unknown; act: string; line: string }
 
 // The model reads the scene. These checks only refuse an answer its own quote or the scene disputes.
-function protection(ctx: SlotSettled, claim: Claim, claims: readonly Claim[], scene: readonly string[]): Outcome['condom'] {
+function protection(ctx: Judged, claim: Claim, claims: readonly Claim[], scene: readonly string[]): Outcome['condom'] {
   const { source, act, line } = claim
   if (source === 'none') {
     const usable = !!line && real(line) && !insisted.test(line) && !saysUsed(line) &&
@@ -119,20 +135,20 @@ function protection(ctx: SlotSettled, claim: Claim, claims: readonly Claim[], sc
   if (source === 'partner' || source === 'unknown_source') return source
   if (/\b(?:my|her|his|their)\s+(?:own\s+)?(?:\w+\s+)?(?:condoms?|rubbers?)\b/i.test(proof) && !owned(ctx, proof)) return 'unknown_source'
   const known = source !== 'reader' && scene.some(l => l.toLowerCase().includes(source))
-  return spend(ctx, known ? source : 'reader') ?? 'unclear'
+  return ctx.spend(known ? source : 'reader') ?? 'unclear'
 }
 
 const mentioned = /\b(?:condoms?|rubbers?|protection|unprotected|protected|contracept\w*|birth[ -]?control|(?:the|my|your) pills?|raw|bareback|latex|foil pack\w*|nothing between)\b/i
 const withdrawal = /\bpull\w* out\b/i
 
 // Fills only the silence: the game recorded sex between a man and a woman and no line named protection.
-function byHabit(ctx: SlotSettled, npc: Character, found: Outcome): Outcome {
+function byHabit(ctx: Judged, npc: Character, found: Outcome): Outcome {
   const { habit } = relationships.read()
   const genders = [readerGenderOf(ctx.before.playerPronouns), genderOf(npc)]
   if (habit === 'ask' || found.condom !== 'unclear' || found.kind === 'nonpenetrative'
     || !genders.includes('male') || !genders.includes('female')) return found
   let condom: Outcome['condom'] | undefined = 'none'
-  if (habit === 'condoms') condom = spend(ctx, 'reader')
+  if (habit === 'condoms') condom = ctx.spend('reader')
   else if (offeredCondom() || !acceptsWithout(npc, remaining(ctx.before.date) > 0, ctx.before.playerPronouns)) return found
   if (!condom) return found
   const kind = found.kind === 'unclear' ? 'vaginal' : found.kind
@@ -146,8 +162,7 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
   const { before, ledger, closingCast } = ctx
   const slot = before.date + '/' + before.time
   if (!ledger || before.replaying || before.createdScene || relationships.read().slot === slot) return
-  const rows: unknown = field in ledger ? ledger[field] : []
-  const lines = [...before.sceneLog, ...before.pendingLines]
+  const lines = sceneLines(before)
   const items: unknown = accessoryField in ledger ? ledger[accessoryField] : []
   const spent = new Set<string>()
   for (const row of Array.isArray(items) ? items : []) {
@@ -159,7 +174,26 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
       if (ctx.consumeItem?.(item, relationships.read())) spent.add(item)
     }
   }
-  const outcomes = { ...relationships.read().outcomes }
+  const outcomes = judge({ before, ledger, closingCast, spend: source => spend(ctx, source) },
+    new Set(closingCast.filter(npc => characterInfo(npc.charId)?.flags.hadSex).map(npc => charKeyOf(npc.firstName, npc.lastName)).filter(key => participants.has(key))))
+  relationships.set({ ...relationships.read(), outcomes: { ...relationships.read().outcomes, ...outcomes }, slot })
+  for (const [charId, { percent }] of Object.entries(outcomes)) {
+    const own = readerGenderOf(before.playerPronouns) === 'female'
+    if (percent) expose(slotOf(before.date, before.time), own ? reader : charId, own ? charId : reader, percent)
+  }
+}
+
+/** The scene itself. The closing report is logged after it, and its lines carry a status. */
+export function sceneLines(before: SlotSettled['before']) {
+  return [...before.sceneLog, ...before.pendingLines].filter(line => !line.status)
+}
+
+/** What each partner's encounter came to, for settling it and for the report ahead of that. */
+function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, Outcome> {
+  const { before, ledger, closingCast } = ctx
+  const rows: unknown = ledger && field in ledger ? ledger[field] : []
+  const lines = sceneLines(before)
+  const outcomes: Record<string, Outcome> = {}
   const plain = (text: string) => text.trim().replaceAll('’', "'")
   const keys = new Set(closingCast.map(npc => charKeyOf(npc.firstName, npc.lastName)))
   const scene = lines.filter(l => l.speaker === '' || keys.has(l.speaker)).map(l => plain(l.text))
@@ -174,16 +208,15 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
     }
     const act = find(row?.actLine)
     if (!act) return []
-    return [{ partner: row.partner, kind: row.kind, source: row.condom, act, line: find(row.condomLine), id: plain(row.actLine) }]
+    return [{ partner: row.partner, kind: row.kind, source: row.condom, broke: row.broke === true, act, line: find(row.condomLine), id: plain(row.actLine) }]
   })
-  const settled = new Map<string, number | null>()
   // Pulling out is no word on condoms, though it makes a worn one unlikely.
   const wears = relationships.read().habit === 'condoms'
   const silent = !lines.some(l => mentioned.test(l.text) || (wears && withdrawal.test(l.text)))
   const used = new Set<string>()
   for (const npc of closingCast) {
     const key = charKeyOf(npc.firstName, npc.lastName)
-    if (!participants.has(key) || !characterInfo(npc.charId)?.flags.hadSex) continue
+    if (!participants.has(key)) continue
     let result: Outcome | undefined
     let disputed = false
     for (const claim of claims) {
@@ -196,21 +229,45 @@ export function settle(ctx: SlotSettled, participants: Set<string>) {
         && !lines.some(l => l.speaker === key && plain(l.text) === act)) continue
       const kind = claim.kind === 'other' || claim.kind === 'nonpenetrative' ? claim.kind
         : claim.kind === 'vaginal' && (!(otherAct.test(act) || vague.test(act)) || /\b(?:vagina\w*|inside)\b/i.test(act)) ? 'vaginal' : 'unclear'
-      const condom = claim.source !== 'none' && used.has(line) ? 'unclear' : protection(ctx, claim, claims, scene)
+      const found = claim.source !== 'none' && used.has(line) ? 'unclear' : protection(ctx, claim, claims, scene)
+      const condom = claim.broke && (found === 'none' || found === 'unclear') ? 'unknown_source' : found
       used.add(quote)
       if (line) used.add(line)
-      const next: Outcome = { kind, condom, percent: exposure(ctx, npc, kind, condom) }
+      const next: Outcome = { kind, condom, percent: exposure(ctx, npc, kind, claim.broke ? 'none' : condom), ...(claim.broke ? { broke: true } : {}) }
       // A protected or unclear encounter cannot hide a riskier one from the same scene.
       if (!result || risk(next) > risk(result)) result = next
     }
     result ??= { kind: 'unclear', condom: 'unclear', percent: null }
     outcomes[npc.charId] = silent && !disputed ? byHabit(ctx, npc, result) : result
-    settled.set(npc.charId, outcomes[npc.charId].percent)
   }
-  relationships.set({ ...relationships.read(), outcomes, slot })
-  for (const npc of closingCast) {
-    const own = readerGenderOf(before.playerPronouns) === 'female'
-    const percent = settled.get(npc.charId)
-    if (percent) expose(slotOf(before.date, before.time), own ? reader : npc.charId, own ? npc.charId : reader, percent)
-  }
+  return outcomes
+}
+
+/** Who the ledger has the reader sleeping with, by charKey. */
+export function partnersIn(ledger: SlotSettled['ledger']): Set<string> {
+  return new Set((ledger?.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars))
+}
+
+export type Reported = { npc: Character; outcome: Outcome; left?: number }
+
+/** What settling this scene is about to come to, spending nothing. */
+export function foresee(ctx: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>): Reported[] {
+  const { before, ledger, closingCast } = ctx
+  const participants = partnersIn(ledger)
+  if (!participants.size || before.replaying || before.createdScene) return []
+  const packs = (brand: Brand) => before.inventory.find(entry => entry.itemId === `mod:${id}:${brand}`)?.count ?? 0
+  const { classic, premium } = relationships.read()
+  const stock = { classic: 3 * packs('classic') + classic, premium: 3 * packs('premium') + premium }
+  const order = premium && !classic ? [...brands].reverse() : brands
+  const outcomes = judge({ before, ledger, closingCast, spend(source) {
+    const brand = order.find(one => (source === 'reader' || source === one) && stock[one] > 0)
+    if (brand) stock[brand]--
+    return brand
+  } }, participants)
+  return closingCast.flatMap(npc => {
+    const outcome = outcomes[npc.charId]
+    if (!outcome) return []
+    const { condom } = outcome
+    return [{ npc, outcome, ...(condom === 'classic' || condom === 'premium' ? { left: stock[condom] } : {}) }]
+  })
 }

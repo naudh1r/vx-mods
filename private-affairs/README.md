@@ -2,10 +2,10 @@
 
 By naudh1r. Standalone development mod for Venus University 0.9.4.
 
-Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`
-and `botContact`. Use the
+Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`,
+`botContact`, `slotStatusLines` with its scene, `noPeriod` and `reachOut`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -269,9 +269,8 @@ has not found shows only as a late period, on the landing and in the tracker. Af
 positive test the landing reads **PREGNANT** and the profile counts the weeks. Breaks
 between semesters add no weeks.
 
-An NPC can conceive too, and only queasy mornings hint at it. No prompt, text, post or
-contact tab carries a pregnancy. Telling anyone, registering and
-consequences are not implemented.
+An NPC can conceive too; see part 2 of Phase 4B. Telling a partner of the player's own
+pregnancy, registering and consequences are not implemented.
 
 ## Phase 4B, part 1 · Sickness and the clinic
 
@@ -299,3 +298,36 @@ The clinic is a background too, `student_health`, in Change BG and the lorebook'
 night and rainy pictures. The writer has its name in every scene, as it has every background's, and is
 told what the place is once a scene mentions it or stands there. A background the player uploaded under the same name
 is used instead. The pictures are `src/clinic/`, by naudh1r.
+
+## Closing report
+
+After a scene with sex the report says, for each partner, what it means for pregnancy: no condom, and
+whether whoever could get pregnant is on the pill. It says only what the player knows, so an NPC's
+pills read as unknown until they are shared. A condom of the player's own is counted off with what is
+left. Unconfirmed use, and pairs who cannot conceive, get no line. The report works out the scene
+exactly as settling it will, and spends nothing itself.
+
+## Condoms that break
+
+One scene in ten is told ahead that a condom worn in it breaks, so it happens on the page. The scene
+ledger then says whether one did. A broken condom is spent, and counts as none for conception; active
+pills still cover it. A break the scene never shows does not count, and one the model writes by itself does.
+The save decides which scenes, so a retry repeats it.
+
+## Phase 4B, part 2 · NPC pregnancies
+
+An NPC's pregnancy follows from the encounter and the save alone:
+
+1. Her period stays away. The game's cramps and stay-in days for it are left out, and a shared tracker shows it late.
+2. Three to seven days late she worries, and one or two days later Student Health confirms it off screen.
+   If she agrees in a scene or a DM to get checked, that happens the next day, from day 10 on.
+3. She decides whether to tell the player: 95% for a lover within one to three days, 85% for somebody
+   devoted or trusting within two to seven, 50% for a friend within three to seven, and otherwise not.
+   The draw is fixed and how she feels is not, so a change of heart can change the answer.
+4. She tells him alone in a scene, in a DM, or by texting first as a slot opens, at most every two days.
+   The reply or ledger already being asked for says whether she did.
+
+The model is told only what she knows herself, and in a group that nobody else does. Where nothing
+has happened and pregnancy comes up, it is told not to invent one. Until she tells, the contact tab
+shows nothing. Then it reads **Pregnant** with the week, in place of the tracker, and she stays undecided about what to do.
+Every pregnancy pauses over breaks between semesters.

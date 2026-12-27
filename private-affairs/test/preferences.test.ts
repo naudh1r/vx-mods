@@ -36,7 +36,8 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
-  return { useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
+  return { clock, useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true

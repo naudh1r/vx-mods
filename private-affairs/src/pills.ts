@@ -72,26 +72,33 @@ export function pillContext(npc: Character, date: number, reader: ReaderPronouns
 export const pillTopic = /\b(?:pills?|birth[ -]?control|contracepti(?:on|ves?)|on protection)\b/i
 export const pillField = 'privateAffairsPills'
 
-export function recordPills(npc: Character, response: object, lines: readonly string[]) {
-  if (genderOf(npc) !== 'female' || !(pillField in response)) return
+/** What her own words in a reply make of her pills, or undefined where they say nothing of them. */
+export function pillsSaid(npc: Character, response: object, lines: readonly string[]): boolean | undefined {
+  if (genderOf(npc) !== 'female' || !(pillField in response)) return undefined
   const row = response[pillField]
-  if (!row || typeof row !== 'object' || !('action' in row) || !('quote' in row)) return
+  if (!row || typeof row !== 'object' || !('action' in row) || !('quote' in row)) return undefined
   const { action, quote } = row
   if (typeof quote !== 'string' || !quote.trim() || !pillTopic.test(quote) ||
       !lines.some(line => typeof line === 'string' && line.trim() === quote.trim()) ||
-      !/\bI\b/i.test(quote) || /\?|\b(maybe|might|could|would|if|tomorrow|later|prefer|plan|emergency)\b/i.test(quote)) return
+      !/\bI\b/i.test(quote) || /\?|\b(maybe|might|could|would|if|tomorrow|later|prefer|plan|emergency)\b/i.test(quote)) return undefined
   const active = npcPills(npc)
   let next = active
   if (action === 'start' || action === 'stop') {
-    if (/\b(not|never|will|won't|don't|haven't|can't|didn't|want|going to)\b|I['’]ll/i.test(quote.replaceAll('’', "'"))) return
-    if (action === 'start' && !/\b(start(?:ed|ing)?|began|resum(?:e|ed|ing)|back on)\b/i.test(quote)) return
-    if (action === 'stop' && !/\b(stop(?:ped|ping)?|quit|off|discontinued)\b/i.test(quote)) return
+    if (/\b(not|never|will|won't|don't|haven't|can't|didn't|want|going to)\b|I['’]ll/i.test(quote.replaceAll('’', "'"))) return undefined
+    if (action === 'start' && !/\b(start(?:ed|ing)?|began|resum(?:e|ed|ing)|back on)\b/i.test(quote)) return undefined
+    if (action === 'stop' && !/\b(stop(?:ped|ping)?|quit|off|discontinued)\b/i.test(quote)) return undefined
     next = action === 'start'
   } else {
-    if (action !== (active ? 'active' : 'inactive')) return
-    if (!/\b(?:take|taking|on|off|use|using)\b/i.test(quote)) return
-    if (active === /\b(?:not|never|don['’]t|off|no longer)\b/i.test(quote)) return
+    if (action !== (active ? 'active' : 'inactive')) return undefined
+    if (!/\b(?:take|taking|on|off|use|using)\b/i.test(quote)) return undefined
+    if (active === /\b(?:not|never|don['’]t|off|no longer)\b/i.test(quote)) return undefined
   }
+  return next
+}
+
+export function recordPills(npc: Character, response: object, lines: readonly string[]) {
+  const next = pillsSaid(npc, response, lines)
+  if (next === undefined) return
   const state = relationships.read()
   relationships.set({
     ...state, pills: { ...state.pills, [npc.charId]: next },

@@ -1,0 +1,102 @@
+import { characterInfo, gameFacts, type ModHooks, type SlotReport } from '@vx/modkit/renderer'
+import { charKeyOf, genderOf, readerGenderOf, seededRand, type SceneLine } from '@vx/modkit/shared'
+import { daysAlong, reader, slotOf } from './conception'
+import { foresee, sceneLines, type Reported } from './encounters'
+import { expecting, toldField } from './expecting'
+import { id } from './mod'
+import { npcPills, pillsSaid, remaining } from './pills'
+import { relationships } from './preferences'
+
+type Tone = 'gain' | 'loss'
+
+const pools = {
+  hers: {
+    off: [
+      'You didn’t use a condom, and {name} isn’t on the pill. She could get pregnant...',
+      'No condom, and {name} isn’t on the pill. She could get pregnant...',
+      'You got carried away and skipped the condom. {name} isn’t on the pill, so she could get pregnant...'
+    ],
+    unknown: [
+      'You didn’t use a condom, and you don’t know if {name} is on the pill...',
+      'No condom this time, and {name} hasn’t said if she’s on the pill...',
+      'You skipped the condom with {name}. It might be a good idea to ask if she’s on the pill...'
+    ],
+    on: [
+      'You didn’t use a condom, but {name} is on the pill. You should be fine.',
+      'No condom, but {name} is on the pill. Nothing to worry about.'
+    ]
+  },
+  yours: {
+    off: [
+      'You didn’t use a condom with {name}, and you’re not on the pill. You could get pregnant...',
+      'No condom with {name}, and no pill. You could get pregnant...',
+      'You got carried away with {name} and skipped the condom. Emergency contraception works best within a day...'
+    ],
+    lapsed: [
+      'You didn’t use a condom with {name}, and your last pack of pills ran out. You could get pregnant...'
+    ],
+    on: [
+      'You didn’t use a condom with {name}, but you’re on the pill. You should be fine.',
+      'No condom with {name}, but you’re on the pill. Nothing to worry about.'
+    ]
+  },
+  broke: {
+    off: ['The condom broke, and {name} isn’t on the pill. She could get pregnant...'],
+    unknown: ['The condom broke, and you don’t know if {name} is on the pill...'],
+    on: ['The condom broke, but {name} is on the pill. You should be fine.'],
+    yoursOff: ['The condom broke with {name}, and you’re not on the pill. Emergency contraception works best within a day...'],
+    yoursOn: ['The condom broke with {name}, but you’re on the pill. You should be fine.']
+  }
+} as const
+
+/** Only what the reader knows: pills she has not mentioned stay unmentioned. */
+function wording({ npc, outcome }: Reported, { before, ledger, closingCast }: SlotReport): readonly [readonly string[], Tone] | undefined {
+  const state = relationships.read()
+  const { condom, broke, kind, assumed } = outcome
+  const player = readerGenderOf(before.playerPronouns)
+  const partner = genderOf(npc)
+  if (kind !== 'vaginal' && !(assumed && kind === 'unclear')) return undefined
+  if ((condom !== 'none' && !broke) || !new Set([player, partner]).has('male') || !new Set([player, partner]).has('female')) return undefined
+  if (player === 'female') {
+    if (state.known && daysAlong(state, reader, before.date) !== undefined) return undefined
+    const covered = remaining(before.date) > 0
+    if (broke) return covered ? [pools.broke.yoursOn, 'gain'] : [pools.broke.yoursOff, 'loss']
+    return covered ? [pools.yours.on, 'gain'] : [state.until === undefined ? pools.yours.off : pools.yours.lapsed, 'loss']
+  }
+  if (Object.hasOwn(state.told, npc.charId)) return undefined
+  // What she said of them in this very scene is known by now, and filed once it settles.
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const said = closingCast.length === 1 && ledger
+    && pillsSaid(npc, ledger, sceneLines(before).filter(line => line.speaker === key).map(line => line.text)) !== undefined
+  const pills = state.sharedPills[npc.charId] !== true && !said ? 'unknown' : npcPills(npc) ? 'on' : 'off'
+  return [(broke ? pools.broke : pools.hers)[pills], pills === 'on' ? 'gain' : 'loss']
+}
+
+const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
+
+/** The closing report's lines on protection, and on what she told the reader. */
+export const statusLines: ModHooks['slotStatusLines'] = ctx => {
+  const { before, ledger, closingCast } = ctx
+  const run = gameFacts().playthroughId
+  const slot = slotOf(before.date, before.time)
+  const lines: SceneLine[] = []
+  for (const one of foresee(ctx)) {
+    const { npc, outcome, left } = one
+    const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'
+    const found = wording(one, ctx)
+    if (found) {
+      const [pool, tone] = found
+      const at = Math.floor(seededRand(`${id}:report:v1:${run}:${relationships.read().term}:${slot}:${npc.charId}`)() * pool.length)
+      lines.push(status(pool[at].replace('{name}', name), tone === 'gain' ? 'positive' : 'negative'))
+    } else if (left !== undefined && !outcome.broke) {
+      lines.push(status(`You used a ${outcome.condom} condom with ${name}. ${left ? `You have ${left} left.` : 'That was your last one.'}`))
+    } else if (outcome.condom === 'partner' && !outcome.broke) {
+      lines.push(status(`You used one of ${name}’s condoms.`))
+    }
+  }
+  const npc = closingCast.length === 1 ? closingCast[0] : undefined
+  if (npc && ledger && toldField in ledger && ledger[toldField] === true && expecting(npc.charId, before.date)?.stage === 'knows') {
+    lines.push(status(`${npc.firstName} told you she’s pregnant.`, 'negative'))
+  }
+  return lines
+}

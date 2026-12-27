@@ -1,10 +1,11 @@
 import { settleVisit } from './clinic'
-import { settleChances } from './conception'
+import { settleChances, slotOf } from './conception'
 import { introduce } from './StudentHealth'
-import { classify, settle } from './encounters'
+import { classify, partnersIn, sceneLines, settle } from './encounters'
 import { advancePills, initializePills, pillField, pillTopic, recordPills } from './pills'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
-import { character, characterInfo, formatNumericGameDate, scene, type ModHooks, type RequestSpots } from '@vx/modkit/renderer'
+import { askExpecting, expecting, expectingLines, recordExpecting, settleHushed, shownCycle } from './expecting'
+import { character, characterInfo, clock, formatNumericGameDate, scene, type ModHooks, type RequestSpots } from '@vx/modkit/renderer'
 import { genderOf, charKeyOf, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { initializeCycle, disclose, currentPreference, labels, relationships, valid } from './preferences'
 
@@ -20,10 +21,12 @@ const temporary = /\b(?:just (?:for )?(?:tonight|today|this time|this once)|(?:t
 const field = 'privateAffairsPreferenceChange'
 
 function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | undefined, date: number, dm: boolean) {
-  const cycle = npcCycle(npc, info, date)
-  if (!cycle || !info?.flags.hadSex) return request
+  const cycle = shownCycle(npc, info, date)
+  const stage = expecting(npc.charId, date)?.stage
+  if (!cycle || !info?.flags.hadSex || stage === 'knows' || stage === 'told') return request
   const shared = relationships.read().sharedCycles[npc.charId] === true
-  const context = dm
+  // Her worry has a line of its own, which says how late she is.
+  const context = dm && stage !== 'worried'
     ? cycleContext(npc, cycle)
     : ''
   if (shared) return context ? { ...request, user: request.user + '\n' + context } : request
@@ -103,6 +106,10 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
     request = askCycle(request, character, info, state.date, true)
   }
   if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills(request, character, 'the new reply')
+  const lately = `${said.slice(-12).join('\n')}\n${newMessage}`
+  const lines = expectingLines(character, info, state.date, lately, 'dm')
+  if (lines.length) request = { ...request, user: [request.user, ...lines].join('\n') }
+  request = askExpecting(request, character, info, state.date, lately, { slot: slotOf(state.date, state.time) })
   return topic.test(newMessage) || topic.test(recent)
     ? ask(request, character, 'the new reply only') : request
 }
@@ -114,10 +121,11 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   if (charKeys.length !== 1) return request
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
-  if (!transcript || (!topic.test(transcript) && !cycleTopic.test(transcript))) return request
-  if (view.cast.length !== 1) return request
+  if (!transcript || view.cast.length !== 1) return request
   const npc = character(view.cast[0])
-  if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0] || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
+  if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
+  request = askExpecting(request, npc, state.charInfo[npc.charId], state.date, transcript)
+  if ((!topic.test(transcript) && !cycleTopic.test(transcript)) || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
   if (cycleTopic.test(transcript)) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
   if (pillTopic.test(transcript)) request = askPills(request, npc, 'SCENE SO FAR')
   return topic.test(transcript) ? ask(request, npc, 'SCENE SO FAR') : request
@@ -139,6 +147,8 @@ function applyDecision(npc: Character, response: object, lines: readonly string[
 export const afterDmReply: ModHooks['afterDmReply'] = ({ character, charId, reply }) => {
   if (character.charId === charId && involved(characterInfo(charId)) && Array.isArray(reply.messages)) {
     applyDecision(character, reply, reply.messages)
+    const now = clock()
+    if (now) recordExpecting(character, reply, now, true)
   }
 }
 
@@ -146,13 +156,14 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   const { before, ledger, closingCast, lateNight } = ctx
   initializeCycle()
   initializePills()
+  settleHushed(slotOf(before.date, before.time))
   if (lateNight || before.replaying || before.createdScene) return
   if (before.time === 1) introduce(before.playerFirstName)
   settleChances(ctx)
   settleVisit(ctx)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
-  const participants = new Set((ledger.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars))
+  const participants = partnersIn(ledger)
   if (participants.size || 'privateAffairsItems' in ledger) settle(ctx, participants)
   if (participants.size) {
     const state = relationships.read()
@@ -168,7 +179,8 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   if (closingCast.length !== 1) return
   const npc = closingCast[0]
   const key = charKeyOf(npc.firstName, npc.lastName)
-  const transcript = [...before.sceneLog, ...before.pendingLines]
+  recordExpecting(npc, ledger, { date: before.date, time: before.time, season: before.calendar.season })
+  const transcript = sceneLines(before)
   if (!involved(before.charInfo[npc.charId]) && !involved(characterInfo(npc.charId))
     && !transcript.some(line => intimate.test(line.text))) return
   const lines = transcript.filter(line => line.speaker === key)
