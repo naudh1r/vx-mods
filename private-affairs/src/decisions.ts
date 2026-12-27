@@ -30,23 +30,18 @@ function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | u
   const schema = request.schema.schema
   const { properties, required } = schema
   if (!properties || typeof properties !== 'object' || cycleField in properties || !Array.isArray(required)) return request
-  const rule = `For ${cycleField}, return an empty string unless ${npc.firstName} explicitly shares her own current cycle timing with the reader in ${dm ? 'her new reply' : 'SCENE SO FAR'}. Then copy one complete NPC line verbatim. Exclude questions, refusals, symptoms alone, guesses and other people's statements.`
+  const rule = `For ${cycleField}, return true if, in ${dm ? 'RECENT MESSAGES or her new reply' : 'SCENE SO FAR'}, ${npc.firstName} has told the reader where she is in her own cycle, or agreed to share it with them. A plain yes to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing or the reader saying it for her does not. Otherwise return false.`
   return {
     ...request,
     user: [request.user, context, rule].filter(Boolean).join('\n'),
     schema: { ...request.schema, schema: {
-      ...schema, properties: { ...properties, [cycleField]: { type: 'string' } }, required: [...required, cycleField]
+      ...schema, properties: { ...properties, [cycleField]: { type: 'boolean' } }, required: [...required, cycleField]
     } }
   }
 }
 
 function recordSharing(npc: Character, response: object, lines: readonly string[]) {
-  if (!(cycleField in response)) return
-  const quote = response[cycleField]
-  const timing = /\b(?:day\s*\d+|\d+\s+days?|today|tomorrow|yesterday|right now|this week|next week|started|on my period|ovulating)\b/i
-  if (typeof quote !== 'string' || !timing.test(quote) || !cycleTopic.test(quote) || temporary.test(quote)
-    || /[?]|\b(?:not|never|won['’]t|don['’]t|can['’]t|wouldn['’]t|none of your business)\b/i.test(quote)
-    || !/\b(?:my|I|me)\b/i.test(quote) || !lines.some(line => typeof line === 'string' && line.trim() === quote.trim())) return
+  if (!(cycleField in response) || response[cycleField] !== true || !lines.length) return
   const info = characterInfo(npc.charId)
   const state = relationships.read()
   if (!info?.flags.hadSex || !npcCycle(npc, info, 0) || state.sharedCycles[npc.charId] === true) return
@@ -100,9 +95,11 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   if (!involved(info)) return request
   // Only the visible thread in this request, including on a regenerated turn.
   const history = request.user.split("RECENT MESSAGES\n'''\n")[1]?.split("\n'''")[0] ?? ''
-  const recent = history.split('\n').filter(line => line && !line.startsWith('[') && !line.startsWith('SYSTEM:'))
-    .slice(-6).map(line => line.replace(/^[^:]+: /, '')).join('\n')
-  if (cycleTopic.test(newMessage) || cycleTopic.test(recent)) {
+  const said = history.split('\n').filter(line => line && !line.startsWith('[') && !line.startsWith('SYSTEM:'))
+    .map(line => line.replace(/^[^:]+: /, ''))
+  const recent = said.slice(-6).join('\n')
+  // Further back than the rest, as one reply can run to several bubbles.
+  if (cycleTopic.test(newMessage) || cycleTopic.test(said.slice(-12).join('\n'))) {
     request = askCycle(request, character, info, state.date, true)
   }
   if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills(request, character, 'the new reply')

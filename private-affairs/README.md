@@ -156,11 +156,12 @@ the game's calendar shift. No daily inventory or AI action is needed.
 
 Female NPCs follow the game's mood cycle using their own `moodCycleOffset`.
 An eligible contact's tab reads **Not shared** until a one-on-one scene or
-DM shares cycle timing. The existing reply or scene ledger can return a
-verbatim NPC quote when English cycle keywords appear. Only a matching
-first-person timing statement unlocks ongoing estimates in this playthrough.
-No old chats are scanned. Indirect phrasing may be missed and the model
-can misinterpret a statement. Discovery is independent of protection preference.
+DM shares cycle timing. When English cycle keywords appear in the new message,
+the last twelve lines of the chat or the scene, the existing reply or scene ledger
+also returns whether she has shared it. The model decides that, so a plain yes
+counts, and a true answer unlocks ongoing estimates in this playthrough. Nothing
+is asked in other calls or once she has shared. Older chats are not scanned, and the
+model can misjudge a statement. Discovery is independent of protection preference.
 
 | Cycle days | Phase | Risk if unprotected |
 | --- | --- | --- |

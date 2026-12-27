@@ -62,9 +62,9 @@ export function npcCycle(npc: Character, info: CharInfo | undefined, date: numbe
   return cycleAt(date, info.moodCycleOffset ?? 0)
 }
 
-export const cycleTopic = /\b(?:periods?|menstrua\w*|ovulat\w*|cycle|pms|fertile window)\b/i
-export const cycleField = 'privateAffairsCycleQuote'
+export const cycleTopic = /\b(?:periods?|menstrua\w*|ovulat\w*|cycles?|pms|fertil\w*|trackers?|time of the month)\b/i
+export const cycleField = 'privateAffairsCycleShared'
 
 export function cycleContext(npc: Character, cycle: ReturnType<typeof cycleAt>): string {
-  return `Private context for ${npc.firstName}: day ${cycle.day} of a 30-day cycle, ${cycle.phase}. Do not volunteer timing or assume consent to share it.`
+  return `Private context for ${npc.firstName}: day ${cycle.day} of a 30-day cycle, ${cycle.phase}. Do not volunteer timing. If the reader asks, she either tells them truthfully or clearly declines, whichever fits her and how close they are.`
 }

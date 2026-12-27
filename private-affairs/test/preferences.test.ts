@@ -392,7 +392,7 @@ it('seeds old saves once, respects disabling and carries the offset across a 155
   expect(relationships.read().offset).toBe((offset + 155) % 30)
 })
 
-it('limits cycle discovery to a matching NPC statement and keeps it separate from preferences', () => {
+it('asks whether a cycle was shared only once it comes up, and keeps it separate from preferences', () => {
   const { npc, state } = setup()
   const info = charInfo({ moodCycleOffset: 14 })
   const charId = npc.charId
@@ -404,15 +404,12 @@ it('limits cycle discovery to a matching NPC statement and keeps it separate fro
   expect(dm('Hi').user).not.toContain(cycleField)
   expect(dm(ask).user).toContain('day 15 of a 30-day cycle')
   expect(dm(ask).schema.schema.required).toContain(cycleField)
-  const line = 'I am on day 15 of my cycle.'
-  function reply(message: string, quote = message) {
-    afterDmReply({ character: npc, charId, reply: { messages: [message], ...{ [cycleField]: quote } } })
-  }
-  reply('No.', line)
-  reply('I will not discuss my cycle.')
-  reply('My cycle is private.')
+  const reply = (shared: unknown) =>
+    afterDmReply({ character: npc, charId, reply: { messages: ['yes, minato'], ...{ [cycleField]: shared } } })
+  reply(false)
+  reply('true')
   expect(relationships.read().sharedCycles[charId]).toBeUndefined()
-  reply(line)
+  reply(true)
   expect(relationships.read().sharedCycles[charId]).toBe(true)
   expect(knownPreference(npc)).toBeUndefined()
   expect(dm(ask).user).not.toContain(cycleField)
@@ -437,7 +434,7 @@ it('checks the NPC speaker at scene settlement before sharing a cycle', () => {
   })
   expect(request.schema.schema.required).toContain(cycleField)
   expect(request.schema.schema.required).not.toContain(field)
-  const ctx = { closingCast: [npc], ledger: { memories: [], [cycleField]: quote } }
+  const ctx = { closingCast: [npc], ledger: { memories: [], [cycleField]: true } }
   slotSettled({ ...ctx, before: { ...game(), sceneLog: [{ speaker: READER_SPEAKER, text: quote }] } })
   expect(relationships.read().sharedCycles[npc.charId]).toBeUndefined()
   slotSettled({ ...ctx, before: game() })
