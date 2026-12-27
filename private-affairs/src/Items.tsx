@@ -20,8 +20,12 @@ const offer = sceneField<Offer>(id, {
 })
 export function clearOffer() {
   const { item, condom } = offer.read()
-  // A condom that went out with a turn stays on the scene, so "Prefer without" cannot overrule it.
-  if (item) offer.set({ item: null, ...(condom || isCondom(item) ? { condom: true } : {}) })
+  if (item) offer.set({ item: null, ...(condom ? { condom } : {}) })
+}
+/** As a turn goes out: a condom offered with it stays on the scene, so "Prefer without" cannot overrule it. */
+export function sendOffer() {
+  const { item, condom } = offer.read()
+  if (isCondom(item) && !condom) offer.set({ item, condom: true })
 }
 export function offeredCondom() {
   return offer.read().condom === true

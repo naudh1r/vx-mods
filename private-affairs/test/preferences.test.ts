@@ -19,7 +19,7 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { sceneReplyLanded, gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { sceneCallTags, sceneCut, sceneReplyLanded, gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
 import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
@@ -37,7 +37,8 @@ vi.mock('@vx/modkit/renderer', async () => {
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
-  return { clock, useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  const conversation = (key: string) => game().bunnyboard.conversations[key]
+  return { clock, conversation, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -740,7 +741,7 @@ it('lets the reader’s default decide only a scene that never mentions protecti
 
 it.each([
   ['flexible', {}, 30], ['unprotected', {}, 30], ['condoms', {}, null],
-  ['pills', {}, null], ['pills', { onPills: true }, 0],
+  ['pills', {}, null], ['pills', { onPills: true }, null],
   ['flexible', { player: 'she', male: true }, 30], ['flexible', { player: 'she', male: true, onPills: true }, 0],
   ['pills', { player: 'she', male: true, onPills: true }, 0], ['pills', { player: 'she', male: true }, null],
   ['flexible', { player: 'she' }, 0], ['flexible', { player: 'they' }, null]
@@ -770,11 +771,16 @@ it('names the default to a scene only when it can apply', () => {
   expect([line('condoms'), line('without'), line('without', [man], 'she')].every(Boolean)).toBe(true)
 })
 
-it('remembers a condom offered through Items, so preferring without cannot overrule it', () => {
-  const { settle } = quietScene('without', 'flexible')
-  useGameStore.setState({ sceneMods: { [id]: 'classic' } })
-  sceneReplyLanded({ at: 0, reply: {}, modReply: {} } as never)
-  relationships.set({ ...relationships.read(), slot: undefined })
-  settle()
-  expect(relationships.read().outcomes.partner.condom).toBe('unclear')
+it('remembers a condom that went out with a turn, and not one put back before', () => {
+  for (const sent of [true, false]) {
+    const { settle } = quietScene('without', 'flexible')
+    useGameStore.setState({ sceneMods: { [id]: 'classic' } })
+    if (sent) {
+      sceneCallTags({} as never)
+      sceneReplyLanded({ at: 0, reply: {}, modReply: {} } as never)
+    } else sceneCut({ length: 0 })
+    relationships.set({ ...relationships.read(), slot: undefined })
+    settle()
+    expect(relationships.read().outcomes.partner.condom).toBe(sent ? 'unclear' : 'none')
+  }
 })

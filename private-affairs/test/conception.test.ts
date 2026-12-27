@@ -6,7 +6,7 @@ import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
-import { expose, reader } from '../src/conception'
+import { daysAlong, expose, reader } from '../src/conception'
 import { delayOf, ownCycle } from '../src/cycle'
 import { PeriodStatus } from '../src/LandingStatus'
 import { id } from '../src/mod'
@@ -20,6 +20,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const gameFacts = () => ({ playthroughId: useGameStore.getState().playthroughId, readerPronouns: useGameStore.getState().playerPronouns })
   const characterInfo = (key: string) => useGameStore.getState().charInfo[key]
   return { registerHooks, saveField, recordField, sceneField, gameFacts, useGameFacts: gameFacts, characterInfo,
+    clock: () => ({ date: useGameStore.getState().date, time: useGameStore.getState().time, season: useGameStore.getState().calendar.season }),
     character: () => undefined, rosterIds: () => [], botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
 })
 
@@ -49,13 +50,13 @@ beforeEach(() => {
 
 /** How many of 4000 separate encounters took, each on its own person so none blocks another. */
 function taken(percent: number, cut?: number) {
-  relationships.set({ ...relationships.read(), pregnancies: {}, chances: Array.from({ length: 4000 }, (_, i) => ({ slot: 0, carrier: `n${i}`, by: reader, percent, cut })) })
-  settle(6)
+  relationships.set({ ...relationships.read(), pregnancies: {}, chances: Array.from({ length: 4000 }, (_, i) => ({ slot: 10, carrier: `n${i}`, by: reader, percent, cut })) })
+  settle(16)
   return Object.keys(relationships.read().pregnancies).length / 40
 }
 
 it('takes at half the band, and at what a dose leaves of it', () => {
-  // The NPC cycle offset is 0 here, so the wait holds no period for them either.
+  // The NPC cycle offset is 0 here, so the wait holds no period for them, however late the last one ran.
   expect(taken(30)).toBeGreaterThan(13)
   expect(taken(30)).toBeLessThan(17)
   expect(taken(30, 0.95)).toBeLessThan(2)
@@ -153,4 +154,51 @@ it('carries a pregnancy over the break without counting it, and a waiting chance
   expect(ownCycle(0, run, relationships.read()).day).toBe(ownCycle(123, run, { offset: 10, term: 1, pregnancies: { [reader]: { since: 113, paused: 0, by: 'x' } } }).day)
   settle(0)
   expect(relationships.read().chances).toEqual([])
+})
+
+it('keeps a chance that crosses a semester on the same roll, and counts none of the break', () => {
+  for (const [back, season] of [[210, 'fall'], [155, 'spring']] as const) {
+    let took = 0
+    for (let slot = 240; slot < 246; slot++) for (let i = 0; i < 20; i++) {
+      const chance = { slot, carrier: reader, by: `x${i}`, percent: 90 }
+      const start = { ...relationships.read(), term: 3, offset: 10, pregnancies: {}, chances: [chance] }
+      relationships.set(start)
+      settle(slot + 6)
+      const stays = relationships.read().pregnancies[reader]
+      const ex = carryModSlices({}, { [id]: start }, { term: 3, back, characters: {} })
+      const save = JSON.parse(JSON.stringify(game().toGameSave()))
+      game().loadSave({ ...save, playthroughId: run, ex }, playthroughRecord({ playerPronouns: 'she' }), {})
+      useGameStore.setState({ calendar: { ...game().calendar, season } })
+      // The last slot of a term is 245, so what is left of the wait runs on from the first of the next.
+      settle(Math.max(0, slot + 6 - 246))
+      const crossed = relationships.read().pregnancies[reader]
+      expect(!!crossed).toBe(!!stays)
+      if (!stays) continue
+      took++
+      expect(daysAlong(relationships.read(), reader, 0)).toBe(123 - stays.since)
+    }
+    expect(took).toBeGreaterThan(20)
+  }
+})
+
+it('lets no pregnancy begin before a period that was already due', () => {
+  for (let offset = 0; offset < 30; offset++) for (let date = 0; date < 60; date++) {
+    relationships.set({ ...relationships.read(), term: 0, offset, pregnancies: {}, chances: [] })
+    const bleeds = Array.from({ length: 3 }, (_, i) => ownCycle(date + 1 + i, run, relationships.read())).some(day => day.late === undefined && day.phase === 'Menstruation')
+      && ownCycle(date, run, relationships.read()).phase !== 'Menstruation'
+    if (!bleeds && ownCycle(date, run, relationships.read()).late === undefined) continue
+    relationships.set({ ...relationships.read(), chances: Array.from({ length: 8 }, (_, i) => ({ slot: date * 2, carrier: reader, by: `x${i}`, percent: 100 })) })
+    settle(date * 2 + 6)
+    expect(relationships.read().pregnancies).toEqual({})
+  }
+})
+
+it('mends a pregnancy an earlier version counted a break into, and forgets a known one that is gone', () => {
+  relationships.set({ ...relationships.read(), pregnancies: { [reader]: { since: -90, paused: 0, by: 'x' } } })
+  useGameStore.setState({ calendar: { ...game().calendar, season: 'fall' } })
+  settle(0)
+  expect(daysAlong(relationships.read(), reader, 0)).toBe(3)
+  relationships.set({ ...relationships.read(), pregnancies: {}, known: true })
+  reload()
+  expect(relationships.read().known).toBeUndefined()
 })

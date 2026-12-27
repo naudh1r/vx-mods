@@ -49,7 +49,7 @@ export function classify(request: StructuredRequest, keys: readonly string[]) {
     type: 'object', additionalProperties: false, required: ['item', 'quote'],
     properties: { item: { type: 'string', enum: ['oil', 'lubricant'] }, quote: { type: 'string' } }
   } }
-  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. broke is true only if a worn condom broke or slipped off during sex, never one torn while opening it; still report its supplier under condom. Ignore plans, offers, refusals, memories and preferences.`
+  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter: one round of sex is one row, however many lines describe it. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. broke is true only if a worn condom broke or slipped off during sex, never one torn while opening it; still report its supplier under condom. Ignore plans, offers, refusals, memories and preferences.`
     + (extra ? ` For ${accessoryField}, return [] unless the reader's own massage oil or lubricant was actually applied. Report one per opened bottle, with a complete verbatim narration line confirming use and ownership. Ignore offers.` : '')
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [field]: rows, ...(extra ? { [accessoryField]: items } : {}) },
@@ -61,9 +61,12 @@ type Spend = (source: string) => Brand | undefined
 /** A finished scene, with what taking one of the reader's condoms does. */
 type Judged = Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'> & { spend: Spend }
 
+/** Which brand is reached for first: the one already open. */
+const orderOf = (loose: Record<Brand, number>) => loose.premium && !loose.classic ? [...brands].reverse() : brands
+
 function spend(ctx: SlotSettled, source: string): Brand | undefined {
   const state = relationships.read()
-  const order = state.premium && !state.classic ? [...brands].reverse() : brands
+  const order = orderOf(state)
   for (const brand of order) {
     if (source !== 'reader' && source !== brand) continue
     if (state[brand]) {
@@ -109,6 +112,14 @@ const spentOne = /\b(?:empty|used|torn)\s+(?:\w+\s+)?(?:condoms?|rubbers?|wrappe
 const applied = /\b(?:put|puts|putting|roll\w*|slip\w*|slid\w*|pull\w*|wear\w*|wore|use|uses|used|using|with)\b[^.!?]*\b(?:condoms?|rubbers?)\b/i
 const actDenied = /\b(?:no|not|never|\w+n't|instead of|without|almost|nearly)\s+(?:\w+\s+){0,3}(?:sex|intercourse|inside)\b/i
 const otherAct = /\b(?:oral|anal|blowjob|handjob)\b/i
+// Inside somebody, and said to be somewhere no pregnancy comes of. The words alone prove nothing.
+const elsewhere = /\b(?:in|into|inside|past|down)\s+(?:her|his|your|their)\s+(?:\w+\s+){0,2}(?:mouth|throat|ass|asshole|arse)\b/i
+const vaginal = /\b(?:vagina\w*|pussy|cunt)\b/i
+// What is left of such a line once that part is out of it, a kiss or a grip among the rest.
+const within = /\b(?:in|into|inside|onto|fill\w*|rid(?:es?|ing))\s+(?:her|him|you)\b/i
+// Only the condom itself holding or breaking counts, never a gaze, a kiss or a wrapper.
+const intact = /\b(?:condom|rubber|latex)(?:\s+(?:is|was|has|had|still|stays|stayed|remains|remained))*\s+(?:(?:intact|unbroken|in one piece)\b|(?:held|holds)\b(?!\s+(?:up|out|between|in|on|her|his|your|the|a)\b)|(?:didn't|did not|never|hasn't|hadn't|not)\s+(?:break|broken?|tear|torn|split|slip(?:ped)?)\b)/i
+const ruptured = /\b(?:condom|rubber|latex|it)\b[^.!?]*\b(?:broken?|breaks|breaking|tore|tears|tearing|torn|splits?|snap(?:s|ped)|bursts?|ripped|(?:slip(?:s|ped)|slid|slides|came|comes|come) off|g[ia]ves? (?:way|out))\b/i
 // Sex the game counts, worded too vaguely to say what kind.
 const vague = /\b(?:sleep\w*|slept|hook\w* up|spend the night|go to bed)\b/i
 
@@ -155,7 +166,12 @@ function byHabit(ctx: Judged, npc: Character, found: Outcome): Outcome {
   return { kind: found.kind, condom, percent: exposure(ctx, npc, kind, condom), assumed: true }
 }
 
-const risk = (o: Outcome) => o.percent ?? 0.5
+/** How much a result matters to the reader, who may not know who is on the pill: bare, then unclear, then protected. */
+function weight({ kind, condom, broke }: Outcome): number {
+  if (kind === 'other' || kind === 'nonpenetrative') return 0
+  if (condom === 'unclear') return 2
+  return condom !== 'none' && !broke ? 1 : kind === 'vaginal' ? 3 : 2
+}
 
 // Only surviving scene lines count. Never write raw quotes to a save.
 export function settle(ctx: SlotSettled, participants: Set<string>) {
@@ -213,31 +229,47 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
   // Pulling out is no word on condoms, though it makes a worn one unlikely.
   const wears = relationships.read().habit === 'condoms'
   const silent = !lines.some(l => mentioned.test(l.text) || (wears && withdrawal.test(l.text)))
-  const used = new Set<string>()
+  // A break the scene takes back was none. In company it does not say whose condom held.
+  const held = closingCast.filter(npc => participants.has(charKeyOf(npc.firstName, npc.lastName))).length === 1
+    && scene.some(l => intact.test(l)) && !scene.some(l => ruptured.test(l.replace(intact, '')))
   for (const npc of closingCast) {
     const key = charKeyOf(npc.firstName, npc.lastName)
     if (!participants.has(key)) continue
+    // Two partners may share a line. One partner's repeated line is one act, or one condom.
+    const used = new Set<string>()
+    const settled = new Map<string, Outcome['condom']>()
+    const kinds = (Array.isArray(rows) ? rows : []).filter(row => row?.partner === key).map(row => row.kind)
     let result: Outcome | undefined
     let disputed = false
     for (const claim of claims) {
       const { act, line, id: quote } = claim
       const denied = actDenied.test(act.replace(absent, ''))
       if (claim.partner !== key || used.has(quote)) continue
-      if (denied || !real(act) || otherAct.test(act)) disputed = true
+      const astray = !vaginal.test(act) && (/\banal\b/i.test(act) || (elsewhere.test(act) && !within.test(act.replace(elsewhere, ''))))
+      const other = claim.kind === 'other' || claim.kind === 'nonpenetrative'
+      if (denied || !real(act) || (!other && (otherAct.test(act) || astray))) disputed = true
       if (denied || !real(act)) continue
-      if (closingCast.length > 1 && !act.toLowerCase().includes(npc.firstName.toLowerCase())
+      // In company the model says whose act it was, unless the line names only somebody else.
+      const names = (one: Character) => ` ${act.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${one.firstName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `)
+      if (!names(npc) && closingCast.some(one => one !== npc && names(one))
         && !lines.some(l => l.speaker === key && plain(l.text) === act)) continue
-      const kind = claim.kind === 'other' || claim.kind === 'nonpenetrative' ? claim.kind
-        : claim.kind === 'vaginal' && (!(otherAct.test(act) || vague.test(act)) || /\b(?:vagina\w*|inside)\b/i.test(act)) ? 'vaginal' : 'unclear'
-      const found = claim.source !== 'none' && used.has(line) ? 'unclear' : protection(ctx, claim, claims, scene)
-      const condom = claim.broke && (found === 'none' || found === 'unclear') ? 'unknown_source' : found
+      const kind = other ? claim.kind
+        : claim.kind === 'vaginal' && !astray && (!(otherAct.test(act) || vague.test(act)) || /\b(?:vagina\w*|inside)\b/i.test(act)) ? 'vaginal' : 'unclear'
+      const again = claim.source !== 'none' && line ? settled.get(line) : undefined
+      const found = again ?? protection(ctx, claim, claims, scene)
+      const broke = claim.broke && !held
+      const condom = broke && (found === 'none' || found === 'unclear') ? 'unknown_source' : found
       used.add(quote)
-      if (line) used.add(line)
-      const next: Outcome = { kind, condom, percent: exposure(ctx, npc, kind, claim.broke ? 'none' : condom), ...(claim.broke ? { broke: true } : {}) }
+      if (line && claim.source !== 'none') settled.set(line, found)
+      const next: Outcome = { kind, condom, percent: exposure(ctx, npc, kind, broke ? 'none' : condom), ...(broke ? { broke: true } : {}) }
       // A protected or unclear encounter cannot hide a riskier one from the same scene.
-      if (!result || risk(next) > risk(result)) result = next
+      if (!result || weight(next) > weight(result)) result = next
     }
     result ??= { kind: 'unclear', condom: 'unclear', percent: null }
+    // With every act of theirs called something else, a quote that is not found makes none of it vaginal.
+    if (result.kind === 'unclear' && !kinds.includes('vaginal') && kinds.some(kind => kind === 'other' || kind === 'nonpenetrative')) {
+      result = { ...result, kind: kinds.includes('other') ? 'other' : 'nonpenetrative', percent: 0 }
+    }
     outcomes[npc.charId] = silent && !disputed ? byHabit(ctx, npc, result) : result
   }
   return outcomes
@@ -255,19 +287,25 @@ export function foresee(ctx: Pick<SlotSettled, 'before' | 'ledger' | 'closingCas
   const { before, ledger, closingCast } = ctx
   const participants = partnersIn(ledger)
   if (!participants.size || before.replaying || before.createdScene) return []
-  const packs = (brand: Brand) => before.inventory.find(entry => entry.itemId === `mod:${id}:${brand}`)?.count ?? 0
+  const packsOf = (brand: Brand) => before.inventory.find(entry => entry.itemId === `mod:${id}:${brand}`)?.count ?? 0
+  const packs = { classic: packsOf('classic'), premium: packsOf('premium') }
   const { classic, premium } = relationships.read()
-  const stock = { classic: 3 * packs('classic') + classic, premium: 3 * packs('premium') + premium }
-  const order = premium && !classic ? [...brands].reverse() : brands
+  const loose = { classic, premium }
   const outcomes = judge({ before, ledger, closingCast, spend(source) {
-    const brand = order.find(one => (source === 'reader' || source === one) && stock[one] > 0)
-    if (brand) stock[brand]--
+    // As settling spends: an open pack first, then a new one.
+    const brand = orderOf(loose).find(one => (source === 'reader' || source === one) && loose[one] + packs[one] > 0)
+    if (!brand) return undefined
+    if (loose[brand]) loose[brand]--
+    else {
+      packs[brand]--
+      loose[brand] = 2
+    }
     return brand
   } }, participants)
   return closingCast.flatMap(npc => {
     const outcome = outcomes[npc.charId]
     if (!outcome) return []
     const { condom } = outcome
-    return [{ npc, outcome, ...(condom === 'classic' || condom === 'premium' ? { left: stock[condom] } : {}) }]
+    return [{ npc, outcome, ...(condom === 'classic' || condom === 'premium' ? { left: loose[condom] + 3 * packs[condom] } : {}) }]
   })
 }

@@ -1,8 +1,8 @@
-import { characterInfo, gameFacts, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
+import { characterInfo, clock, gameFacts, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
 import { readerGenderOf, seededRand } from '@vx/modkit/shared'
-import { delayOf, indexOf, playerOffset } from './cycle'
+import { delayOf, indexOf, npcDelayOf, playerOffset } from './cycle'
 import { id } from './mod'
-import { relationships, type Chance, type State } from './preferences'
+import { relationships, semesterDays, type Chance, type State } from './preferences'
 
 /** The reader among those who can conceive; no character's id can match it. */
 export const reader = '@reader'
@@ -23,33 +23,69 @@ export function expose(slot: number, carrier: string, by: string, percent: numbe
     ...(carrier === reader ? { risk: Math.floor(slot / 2) } : {}) })
 }
 
-/** A period that came within the wait means nothing took. */
-function bledAfter({ carrier, slot }: Chance, state: State, run: string): boolean {
+type Season = SlotSettled['before']['calendar']['season']
+
+/**
+ * A chance as its own semester had it. Slots only go below zero over a break, whose days `skipped`
+ * leaves out, so the same roll falls on the same day of term whichever side of it that is.
+ */
+function origin({ slot }: Chance, state: State, season: Season) {
+  if (slot >= 0) return { slot, term: state.term, offset: state.offset, back: 0, skipped: 0 }
+  const back = season === 'fall' ? 210 : 155
+  const offset = state.offset === undefined ? undefined : indexOf(-back, state.offset)
+  return { slot: slot + 2 * back, term: state.term - 1, offset, back, skipped: back - semesterDays }
+}
+
+/** A period that came since, one already due that day among them, means nothing took. */
+function bledSince({ carrier }: Chance, { slot, term, offset }: ReturnType<typeof origin>, run: string): boolean {
   const date = Math.floor(slot / 2)
   const own = carrier === reader
-  const offset = own ? state.offset ?? playerOffset(run) : characterInfo(carrier)?.moodCycleOffset ?? 0
+  const cycle = own ? offset ?? playerOffset(run) : characterInfo(carrier)?.moodCycleOffset ?? 0
+  const delay = (start: number) => own ? delayOf(run, term, start) : npcDelayOf(run, carrier, term, start)
+  const due = date - indexOf(date, cycle)
+  if (due + delay(due) > date) return true
   const last = date + waitSlots / 2
-  const start = last - indexOf(last, offset)
-  return start > date && start + (own ? delayOf(run, state.term, start) : 0) <= last
+  const start = last - indexOf(last, cycle)
+  return start > date && start + delay(start) <= last
+}
+
+/** Mends what earlier versions left: a break counted as days along, and rolls hung on a date that moves. */
+export function mendPregnancies(season: Season) {
+  const state = relationships.read()
+  let changed = false
+  const pregnancies = Object.fromEntries(Object.entries(state.pregnancies).map(([carrier, own]) => {
+    const next = { ...own }
+    // Every break adds to `paused`, so a day before this term without any was never paused.
+    if (own.since < 0 && own.paused === 0) next.paused = (season === 'fall' ? 210 : 155) - semesterDays
+    if (carrier !== reader) {
+      next.mark ??= String(own.since)
+      next.day ??= indexOf(own.since, characterInfo(carrier)?.moodCycleOffset ?? 0)
+    }
+    changed ||= next.paused !== own.paused || next.mark !== own.mark || next.day !== own.day
+    return [carrier, next]
+  }))
+  if (changed) relationships.set({ ...state, pregnancies })
 }
 
 /** Rolls each chance whose wait is over, once. The roll belongs to the encounter, so a reload repeats it. */
 export function settleChances({ before }: SlotSettled) {
+  const { season } = before.calendar
+  mendPregnancies(season)
   const run = gameFacts().playthroughId
   const state = relationships.read()
   const now = slotOf(before.date, before.time)
-  const due = state.chances.filter(c => now >= c.slot + waitSlots)
+  const due = state.chances.filter(c => now - c.slot - 2 * origin(c, state, season).skipped >= waitSlots)
   if (!run || !due.length) return
   const pregnancies = { ...state.pregnancies }
   for (const chance of due) {
-    const { carrier, by, slot, percent, cut = 0 } = chance
-    if (Object.hasOwn(pregnancies, carrier) || bledAfter(chance, state, run)) continue
-    const roll = seededRand(`${id}:conceive:v1:${run}:${state.term}:${slot}:${carrier}:${by}`)() * 100
-    if (roll < percent * scale * (1 - cut)) {
-      const since = Math.floor(slot / 2)
-      pregnancies[carrier] = { since, paused: 0, by, ...(carrier === reader ? {}
-        : { day: indexOf(since, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${state.term}:${slot}` }) }
-    }
+    const { carrier, by, percent, cut = 0 } = chance
+    const from = origin(chance, state, season)
+    if (Object.hasOwn(pregnancies, carrier) || bledSince(chance, from, run)) continue
+    const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
+    if (roll >= percent * scale * (1 - cut)) continue
+    const date = Math.floor(from.slot / 2)
+    pregnancies[carrier] = { since: date - from.back, paused: from.skipped, by, ...(carrier === reader ? {}
+      : { day: indexOf(date, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${from.term}:${from.slot}` }) }
   }
   relationships.set({ ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c)) })
 }
@@ -83,8 +119,10 @@ export const careAction: InventoryAction = {
     if (item !== 'emergency' || state.known) return null
     const now = slotOf(date, time)
     if (state.dose === now) return null
+    const season = clock()?.season ?? 'spring'
     const chances = state.chances.map(chance => {
-      const works = chance.carrier === reader && doses.find(([slots]) => now - chance.slot <= slots)
+      const since = now - chance.slot - 2 * origin(chance, state, season).skipped
+      const works = chance.carrier === reader && doses.find(([slots]) => since <= slots)
       return works ? { ...chance, cut: Math.max(chance.cut ?? 0, works[1]) } : chance
     })
     return { label: 'Take', next: { ...state, chances, dose: now, notice: 'dose' } }

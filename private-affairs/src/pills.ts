@@ -95,13 +95,3 @@ export function pillsSaid(npc: Character, response: object, lines: readonly stri
   }
   return next
 }
-
-export function recordPills(npc: Character, response: object, lines: readonly string[]) {
-  const next = pillsSaid(npc, response, lines)
-  if (next === undefined) return
-  const state = relationships.read()
-  relationships.set({
-    ...state, pills: { ...state.pills, [npc.charId]: next },
-    sharedPills: { ...state.sharedPills, [npc.charId]: true }
-  })
-}

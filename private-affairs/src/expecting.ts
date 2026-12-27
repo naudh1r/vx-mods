@@ -1,11 +1,10 @@
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { daysAlong, slotOf } from './conception'
-import { cycleAt, cycleLength, cycleTopic, indexOf, npcCycle, type OwnCycle } from './cycle'
+import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
 import { id } from './mod'
-import { relationships, type State } from './preferences'
+import { relationships, type Effects, type State } from './preferences'
 
-type Season = Parameters<typeof formatNumericGameDate>[1]
 
 export const toldField = 'privateAffairsToldPregnant'
 export const checkField = 'privateAffairsGetsChecked'
@@ -56,24 +55,41 @@ function openness(npc: Character, info: CharInfo, date: number): readonly [numbe
   return feels === 'friendly' ? [0.5, 3, 7] : undefined
 }
 
+/** Whether any message that says it is still in her thread. */
+export function stillSaid(charId: string, ids: readonly string[]): boolean {
+  return !ids.length || !!conversation(charId)?.messages.some(message => ids.includes(message.id))
+}
+
+/** Whether she has told him in a reply he cannot read yet. */
+function awaitsReading(charId: string, state: State): boolean {
+  const held = Object.hasOwn(state.held, charId) ? state.held[charId] : undefined
+  return held?.effects.told === true && stillSaid(charId, held.ids)
+}
+
 /** Whether she knows, means to tell the reader and has taken her time over it. */
 export function readyToTell(npc: Character, info: CharInfo | undefined, date: number, state: State = relationships.read()): boolean {
   const at = expecting(npc.charId, date, state)
   const open = info && openness(npc, info, date)
-  if (at?.stage !== 'knows' || !open || Object.hasOwn(state.hushed, npc.charId)) return false
+  if (at?.stage !== 'knows' || !open || awaitsReading(npc.charId, state)) return false
   const own = state.pregnancies[npc.charId]
   const mark = own.mark ?? String(own.since)
   return roll('tell', npc.charId, mark) < open[0]
     && at.along >= at.since + span(open[1], open[2], roll('wait', npc.charId, mark))
 }
 
-/** Her cycle as it shows from outside: a pregnancy she has not told of is only a period that stays away. */
+/**
+ * Her cycle as it shows from outside. Anybody runs a few days late now and then, so a pregnancy she has not told of is at first only one more late period.
+ */
 export function shownCycle(npc: Character, info: CharInfo | undefined, date: number, state: State = relationships.read()): OwnCycle | undefined {
   const cycle = npcCycle(npc, info, date)
-  const at = cycle && expecting(npc.charId, date, state)
-  if (!at) return cycle
-  if (at.late < 0) return cycleAt(cycleLength + at.late, 0)
-  return { ...cycleAt(cycleLength - 1, 0), day: cycleLength + at.late + 1, late: at.late }
+  const run = gameFacts().playthroughId
+  if (!cycle || !run) return cycle
+  const delay = (start: number) => npcDelayOf(run, npc.charId, state.term, start)
+  const at = expecting(npc.charId, date, state)
+  if (!at) return cycleSeen(cycle.day, delay(date - cycle.day + 1))
+  const { since } = state.pregnancies[npc.charId]
+  const day = cycleLength + at.late + 1
+  return cycleSeen(day, since < 0 ? 0 : delay(since - (day - at.along - 1)))
 }
 
 /** What a scene or a text of hers is told: only what she knows herself, and who else does. */
@@ -81,10 +97,13 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   if (!info?.flags.hadSex || !npcCycle(npc, info, date)) return []
   const name = npc.firstName
   const at = expecting(npc.charId, date)
+  // Nobody in a group is told what she keeps to herself, unless somebody brings it up.
+  if (where === 'group' && at?.stage !== 'told' && !topic.test(text)) return []
   if (!at || at.stage === 'unaware') {
-    if (!topic.test(text) && !(at && at.late > 0 && cycleTopic.test(text))) return []
-    return [at && at.late > 0
-      ? `${name}'s period is ${days(at.late)} late. She puts it down to stress and has not had it checked. Do not decide whether she is pregnant.`
+    const late = shownCycle(npc, info, date)?.late ?? 0
+    if (!topic.test(text) && !(late > 0 && cycleTopic.test(text))) return []
+    return [late > 0
+      ? `${name}'s period is ${days(late)} late. She puts it down to stress and has not had it checked. Do not decide whether she is pregnant.`
       : `As far as ${name} knows, she is not pregnant. Never make her pregnant, late or unsure of it.`]
   }
   if (at.stage === 'worried') {
@@ -111,16 +130,16 @@ const rules = {
   [toldField]: (name: string, source: string) =>
     `For ${toldField}, return true only if, in ${source}, ${name} has told the reader that she is pregnant. Hints, worry, a late period and the reader's own guess do not count. Otherwise return false.`,
   [checkField]: (name: string, source: string) =>
-    `For ${checkField}, return true only if, in ${source}, ${name} agrees to get checked or take a test. Otherwise return false.`
+    `For ${checkField}, return true only if, in ${source}, ${name} agrees to get checked for a pregnancy or to take a pregnancy test. Any other test, exam or appointment does not count. Otherwise return false.`
 }
 
 /** Asks whether she told the reader, or agreed to get checked, on a reply where that could happen. */
 export function askExpecting(request: StructuredRequest, npc: Character, info: CharInfo | undefined, date: number, text: string, dm?: { slot: number }): StructuredRequest {
   const at = info?.flags.hadSex ? expecting(npc.charId, date) : undefined
   const name = !at ? undefined
-    : at.stage === 'knows' ? (!dm || topic.test(text) || readyToTell(npc, info, date) ? toldField : undefined)
-    : at.stage === 'told' ? (dm && relationships.read().fresh[npc.charId] === dm.slot ? toldField : undefined)
-    : at.late > 0 && checkTopic.test(text) ? checkField : undefined
+    : at.stage === 'knows' ? toldField
+    : at.stage === 'told' ? (dm && relationships.read().fresh[npc.charId]?.slot === dm.slot ? toldField : undefined)
+    : checkTopic.test(text) ? checkField : undefined
   const { properties, required } = request.schema.schema
   if (!name || !properties || typeof properties !== 'object' || name in properties || !Array.isArray(required)) return request
   return {
@@ -132,44 +151,34 @@ export function askExpecting(request: StructuredRequest, npc: Character, info: C
   }
 }
 
-/** Keeps what the reply said of her: that the reader knows now, or that she is getting checked. */
-export function recordExpecting(npc: Character, response: object, now: { date: number; time: number; season: Season }, dm = false) {
-  const state = relationships.read()
-  const { charId } = npc
-  const at = expecting(charId, now.date, state)
-  const stage = at?.stage
-  const said = toldField in response ? response[toldField] : undefined
-  const slot = slotOf(now.date, now.time)
-  const date = formatNumericGameDate(now.date, now.season)
-  if (stage === 'knows' && said === true) {
-    const held = dm ? conversation(charId)?.heldReply : undefined
-    relationships.set(held?.messageIds.length
-      ? { ...state, hushed: { ...state.hushed, [charId]: { shows: slotOf(held.until.date, held.until.time), date } } }
-      : { ...state, told: { ...state.told, [charId]: date }, ...(dm ? { fresh: { ...state.fresh, [charId]: slot } } : {}) })
-  } else if (dm && stage === 'told' && said === false && state.fresh[charId] === slot) {
-    // The reply that told him was written again without it.
-    const { [charId]: _told, ...told } = state.told
-    const { [charId]: _fresh, ...fresh } = state.fresh
-    relationships.set({ ...state, told, fresh })
-  } else if ((stage === 'unaware' || stage === 'worried') && checkField in response && response[checkField] === true
-    && !Object.hasOwn(state.checkups, npc.charId)) {
-    relationships.set({ ...state, checkups: { ...state.checkups, [npc.charId]: at!.along } })
-  }
+/** What a reply says of her pregnancy. `told: false` is a reply that does not tell him. */
+export function expectingSaid(npc: Character, response: object, date: number): { told?: boolean; check?: number } {
+  const at = expecting(npc.charId, date)
+  if (!at) return {}
+  const told = toldField in response && typeof response[toldField] === 'boolean' ? response[toldField] : undefined
+  if (at.stage === 'knows' || at.stage === 'told') return told === undefined ? {} : { told }
+  return checkField in response && response[checkField] === true ? { check: at.along } : {}
 }
 
-/** Lets what a held reply said count once the reply is there to read. */
-export function settleHushed(slot: number) {
+/** Files that she told him, on what date, or that she is getting checked. */
+export function applyExpecting(charId: string, { told, check }: Pick<Effects, 'told' | 'check'>, date: string) {
   const state = relationships.read()
-  const due = Object.entries(state.hushed).filter(([, { shows }]) => shows <= slot + 1)
-  if (!due.length) return
-  relationships.set({ ...state,
-    told: { ...state.told, ...Object.fromEntries(due.map(([key, { date }]) => [key, date])) },
-    hushed: Object.fromEntries(Object.entries(state.hushed).filter(([key]) => !due.some(([one]) => one === key))) })
+  if (!Object.hasOwn(state.pregnancies, charId)) return
+  if (told && !Object.hasOwn(state.told, charId)) {
+    relationships.set({ ...state, told: { ...state.told, [charId]: date } })
+  } else if (check !== undefined && !Object.hasOwn(state.checkups, charId)) {
+    relationships.set({ ...state, checkups: { ...state.checkups, [charId]: check } })
+  }
 }
 
 // A text of hers that left it unsaid is let stand for two days.
 const quietSlots = 4
 let texting: string | undefined
+/** Whoever is picked next starts afresh. */
+export const forgetTexting = () => { texting = undefined }
+
+// Every girl texting first answers the same fields, so hers carries her own name.
+const ownField = (charId: string) => `${toldField}_${charId.replace(/\W/g, '')}`
 
 /** Whoever is ready to tell the reader and has not found the moment texts first. */
 export const reachOut: ModHooks['reachOut'] = ({ date, time, ledger, canText }) => {
@@ -189,18 +198,34 @@ export const reachOut: ModHooks['reachOut'] = ({ date, time, ledger, canText }) 
 
 export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, character: npc, reply }) => {
   const now = clock()
-  texting = undefined
-  // The opening may come off a save, so its own words say whether she was asked to tell him.
-  if (!now || !(toldField in reply) || expecting(charId, now.date)?.stage !== 'knows') return
-  recordExpecting(npc, reply, now)
+  const info = characterInfo(charId)
+  if (!now || expecting(charId, now.date)?.stage !== 'knows') return
+  // The opening may come off a save, so its own words say whether she was asked to tell him. One
+  // from before the field had her name in it counts for whoever was ready to.
+  const said = ownField(charId) in reply ? reply[ownField(charId)]
+    : toldField in reply && readyToTell(npc, info, now.date) ? reply[toldField] : undefined
+  if (typeof said !== 'boolean') return
+  if (said) applyExpecting(charId, { told: true }, formatNumericGameDate(now.date, now.season))
   const state = relationships.read()
   relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
 }
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
-  lines: ({ character: npc }) => npc.charId === texting ? [`  ${rules[toldField](npc.firstName, 'her texts')}`] : [],
-  fields: () => texting ? { [toldField]: { type: 'boolean' } } : {},
-  required: () => texting ? [toldField] : []
+  lines({ character: npc, info, date }) {
+    if (npc.charId === texting) return [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`]
+    // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
+    const stage = expecting(npc.charId, date)?.stage
+    if (stage === 'knows') return [`  ${npc.firstName} has something private on her mind that she is not ready to put in a text. If the reader asked about it, she says they should talk later.`]
+    return stage ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : []
+  },
+  fields: () => texting ? { [ownField(texting)]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {},
+  required: () => texting ? [ownField(texting)] : []
 }
 
-export const noPeriod: ModHooks['noPeriod'] = ({ charId }) => Object.hasOwn(relationships.read().pregnancies, charId)
+/** Her period days pass without one while she is pregnant, or while it keeps her waiting. */
+export const noPeriod: ModHooks['noPeriod'] = ({ charId }) => {
+  if (Object.hasOwn(relationships.read().pregnancies, charId)) return true
+  const now = clock()
+  const npc = character(charId)
+  return !!now && !!npc && shownCycle(npc, characterInfo(charId), now.date)?.late !== undefined
+}

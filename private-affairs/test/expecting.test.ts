@@ -6,7 +6,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { charKeyOf } from '@shared/types'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { field } from '../src/encounters'
-import { checkField, expecting, expectingLines, readyToTell, recordExpecting, shownCycle, toldField } from '../src/expecting'
+import { applyExpecting, askExpecting, checkField, expecting, expectingLines, expectingSaid, readyToTell, shownCycle, toldField } from '../src/expecting'
 import { id } from '../src/mod'
 import { relationships } from '../src/preferences'
 import '../src/renderer'
@@ -34,7 +34,7 @@ const lover = () => {
   return info
 }
 const since = 14
-const now = { time: 0, season: 'spring' as const }
+const request = { user: '', schema: { schema: { properties: {}, required: [] } } } as never
 const pregnant = (mark = '0:28') => relationships.set({ ...relationships.read(),
   pregnancies: { ann: { since, paused: 0, by: '@reader', day: 14, mark } } })
 const firstDay = (test: (date: number) => boolean) => Array.from({ length: 100 }, (_, i) => since + i).find(test)!
@@ -81,23 +81,30 @@ it('keeps the timeline across a new semester', () => {
 it('shows no more than a late period, and says nothing outright, until she has told him', () => {
   pregnant()
   expect(noPeriod('ann')).toBe(true)
+  // Sleeping with him changes nothing about her days.
+  for (let date = 0; date < 90; date++) expect(shownCycle(ann, charInfo(), date)).toEqual(shownCycle(ann, lover(), date))
   expect(shownCycle(ann, lover(), since + 15)).toMatchObject({ day: 30 })
   expect(shownCycle(ann, lover(), since + 18)).toMatchObject({ late: 2 })
   expect(expectingLines(ann, lover(), since + 5, 'Hey.', 'dm')).toEqual([])
   expect(expectingLines(ann, lover(), since + 5, 'Are you pregnant?', 'dm')[0]).toContain('not pregnant')
   const knows = firstDay(date => expecting('ann', date)!.stage === 'knows')
-  expect(expectingLines(ann, lover(), knows, 'Hey.', 'group')[0]).toContain('Nobody else here knows')
-  recordExpecting(ann, { [toldField]: true }, { ...now, date: since + 5 })
-  expect(relationships.read().told).toEqual({})
-  recordExpecting(ann, { [toldField]: true }, { ...now, date: knows })
-  expect(expecting('ann', knows)!.stage).toBe('told')
+  expect(expectingLines(ann, lover(), knows, 'Hey.', 'group')).toEqual([])
+  // Whatever she is asked, the reply says whether she told him.
+  expect(askExpecting(request, ann, lover(), knows, 'What is wrong?', { slot: 0 }).schema.schema.required).toContain(toldField)
+  expect(expectingSaid(ann, { [toldField]: true }, since + 5)).toEqual({})
+  expect(expectingSaid(ann, { [toldField]: true }, knows)).toEqual({ told: true })
 })
 
-it('finds out the day after she agrees to get checked', () => {
+it('finds out the day after she agrees to get checked, late or not', () => {
   pregnant()
-  recordExpecting(ann, { [checkField]: true }, { ...now, date: since + 17 })
-  expect(expecting('ann', since + 17)!.stage).not.toBe('knows')
-  expect(expecting('ann', since + 18)!.stage).toBe('knows')
+  expect(askExpecting(request, ann, lover(), since + 9, 'You should get checked.', { slot: 0 }).schema.schema.required).toContain(checkField)
+  for (const day of [9, 17]) {
+    pregnant()
+    relationships.set({ ...relationships.read(), checkups: {} })
+    applyExpecting('ann', expectingSaid(ann, { [checkField]: true }, since + day) as object, '1/1')
+    expect(expecting('ann', since + day)!.stage).not.toBe('knows')
+    expect(expecting('ann', since + day + 1)!.stage).toBe('knows')
+  }
 })
 
 it('texts first only when she is ready, can text and has not just said it', () => {
@@ -116,25 +123,9 @@ const scene = (row: object) => {
   return { before: { ...game(), sceneLog: texts.map(text => ({ speaker: '', text })), pendingLines: [] }, ledger, closingCast: [ann] }
 }
 
-it('takes a DM back when the reply is rewritten without it, and holds one he cannot read yet', () => {
-  pregnant()
-  const date = firstDay(day => expecting('ann', day)!.stage === 'knows')
-  const say = (told: boolean) => recordExpecting(ann, { [toldField]: told }, { ...now, date }, true)
-  say(true)
-  expect(expecting('ann', date)!.stage).toBe('told')
-  say(false)
-  expect(expecting('ann', date)!.stage).toBe('knows')
-  const thread = { messages: [], unread: 0, heldReply: { until: { date, time: 1 }, firstPlayerId: 'a', messageIds: ['b'] } }
-  useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { ann: thread as never } } })
-  say(true)
-  expect(expecting('ann', date)!.stage).toBe('knows')
-  slotSettled({ before: { ...game(), date, time: 0 }, ledger: null, closingCast: [] }, spendPackage)
-  expect(expecting('ann', date)!.stage).toBe('told')
-})
-
 it('records a text off a loaded save, and settles as the report read back into the scene said', () => {
   pregnant()
-  const date = firstDay(day => expecting('ann', day)!.stage === 'knows')
+  const date = firstDay(day => readyToTell(ann, lover(), day))
   useGameStore.setState({ date, time: 0 })
   afterReachOut({ charId: 'ann', character: ann, reply: { [toldField]: true } })
   expect(expecting('ann', date)!.stage).toBe('told')

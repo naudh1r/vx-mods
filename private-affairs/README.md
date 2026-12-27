@@ -130,13 +130,13 @@ default for this playthrough, kept across semesters. It is locked during a scene
 | --- | --- |
 | Decide each time (default) | Stays unconfirmed |
 | Always use condoms | Spends one of the player's condoms per partner. With none left it stays unconfirmed |
-| Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is on them. Otherwise unconfirmed |
+| Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is known to be on them. Otherwise unconfirmed |
 
 Any line naming protection, the player's own included, rules the setting out for
 that scene, and so does evidence the scene disputes. Pulling out rules out only Always
 use condoms. A condom offered through Items
 rules out Prefer without. Vague wording such as "you sleep together" counts as
-vaginal intercourse only when the setting decides. It decides only between male
+vaginal intercourse only when the setting decides, and never where the model calls every act of theirs something else. It decides only between male
 and female characters. The contact tab marks such a result **Your default**.
 
 Intimate scenes and scenes with an involved partner get one private line naming the
@@ -304,14 +304,15 @@ is used instead. The pictures are `src/clinic/`, by naudh1r.
 After a scene with sex the report says, for each partner, what it means for pregnancy: no condom, and
 whether whoever could get pregnant is on the pill. It says only what the player knows, so an NPC's
 pills read as unknown until they are shared. A condom of the player's own is counted off with what is
-left. Unconfirmed use, and pairs who cannot conceive, get no line. The report works out the scene
-exactly as settling it will, and spends nothing itself.
+left, whoever the partner is. Unconfirmed use gets no line, and pairs who cannot conceive get none about pregnancy. The report works out the scene
+exactly as settling it will, and spends nothing itself. Neither the report nor the contact tab changes with
+pills she has not mentioned.
 
 ## Condoms that break
 
 One scene in ten is told ahead that a condom worn in it breaks, so it happens on the page. The scene
 ledger then says whether one did. A broken condom is spent, and counts as none for conception; active
-pills still cover it. A break the scene never shows does not count, and one the model writes by itself does.
+pills still cover it. A break the scene never shows does not count, one the scene says held does not either, and one the model writes by itself does.
 The save decides which scenes, so a retry repeats it.
 
 ## Phase 4B, part 2 · NPC pregnancies
@@ -319,6 +320,7 @@ The save decides which scenes, so a retry repeats it.
 An NPC's pregnancy follows from the encounter and the save alone:
 
 1. Her period stays away. The game's cramps and stay-in days for it are left out, and a shared tracker shows it late.
+   Three ordinary periods in ten come one to five days late for every NPC who has them, so late alone proves nothing.
 2. Three to seven days late she worries, and one or two days later Student Health confirms it off screen.
    If she agrees in a scene or a DM to get checked, that happens the next day, from day 10 on.
 3. She decides whether to tell the player: 95% for a lover within one to three days, 85% for somebody
@@ -327,7 +329,11 @@ An NPC's pregnancy follows from the encounter and the save alone:
 4. She tells him alone in a scene, in a DM, or by texting first as a slot opens, at most every two days.
    The reply or ledger already being asked for says whether she did.
 
-The model is told only what she knows herself, and in a group that nobody else does. Where nothing
+What a DM tells the player counts once it can be read. A held reply that is dropped or replaced before that
+never counts, and one written again without the news takes it back.
+
+The model is told only what she knows herself. In a group it is told nothing the player does not know,
+unless somebody brings pregnancy up. Where nothing
 has happened and pregnancy comes up, it is told not to invent one. Until she tells, the contact tab
 shows nothing. Then it reads **Pregnant** with the week, in place of the tracker, and she stays undecided about what to do.
-Every pregnancy pauses over breaks between semesters.
+Every pregnancy, and every chance still waiting, pauses over breaks between semesters.

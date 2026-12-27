@@ -40,7 +40,18 @@ export function delayOf(run: string, term: number, start: number): number {
   return punctual.filter(limit => roll >= limit).length
 }
 
+/** The same for an NPC, each on dates of her own. */
+export const npcDelayOf = (run: string, charId: string, term: number, start: number) => delayOf(`${run}:${charId}`, term, start)
+
 export type OwnCycle = Omit<ReturnType<typeof cycleAt>, 'percent'> & { late?: number }
+
+/** A cycle on its `day`, the period that opened it having come `delay` days late. */
+export function cycleSeen(day: number, delay: number): OwnCycle {
+  const base = cycleAt(Math.min(Math.max(day, 1), cycleLength) - 1, 0)
+  if (day > cycleLength) return { ...base, day, late: day - cycleLength - 1 }
+  if (day <= delay) return { ...base, day: cycleLength + day, late: day - 1 }
+  return day <= delay + 4 ? { ...base, phase: 'Menstruation', likelihood: 'Very low' } : base
+}
 
 /** The reader's cycle as she can see it, which a pregnancy she has not found shows only as a late period. */
 export function ownCycle(date: number, run: string, state: Pick<State, 'offset' | 'term' | 'pregnancies'>): OwnCycle {
@@ -50,11 +61,7 @@ export function ownCycle(date: number, run: string, state: Pick<State, 'offset' 
   const anchor = pregnancy ? pregnancy.since : date
   const start = anchor - indexOf(anchor, offset)
   const day = date - start - (pregnancy?.paused ?? 0) + 1
-  const delay = delayOf(run, state.term, start)
-  const base = cycleAt(Math.min(Math.max(day, 1), cycleLength) - 1, 0)
-  if (day > cycleLength) return { ...base, day, late: day - cycleLength - 1 }
-  if (day <= delay) return { ...base, day: cycleLength + day, late: day - 1 }
-  return day <= delay + 4 ? { ...base, phase: 'Menstruation', likelihood: 'Very low' } : base
+  return cycleSeen(day, delayOf(run, state.term, start))
 }
 
 export function npcCycle(npc: Character, info: CharInfo | undefined, date: number) {

@@ -108,10 +108,10 @@ export type State = {
   pregnancies: Record<string, Pregnancy>
   /** Who has told the reader she is pregnant, and on what date. */
   told: Record<string, string>
-  /** Told in a reply he cannot read yet: the half-day it shows from. */
-  hushed: Record<string, { shows: number; date: string }>
-  /** The half-day of a DM that told him, which a rewritten reply may take back. */
-  fresh: Record<string, number>
+  /** What a reply he cannot read yet says, and the half-day it shows from. */
+  held: Record<string, Held>
+  /** The DM that told him: its half-day and the message it answers, for a rewrite to take back. */
+  fresh: Record<string, { slot: number; to: string }>
   /** How many days along she was when she agreed to get checked. */
   checkups: Record<string, number>
   /** The half-day of her latest text meant to tell him. */
@@ -142,6 +142,29 @@ export type State = {
   last: Record<string, string>
 }
 
+/** What a reply let him know, to be filed once he can read it. */
+export type Effects = { cycle?: true; pills?: boolean; choice?: Preference; told?: true; check?: number }
+/** `ids` are the messages that say it: with all of them gone it was never said. */
+export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
+
+function heldReply(v: unknown): v is Held {
+  if (!v || typeof v !== 'object') return false
+  const { ids, shows, date, effects } = v as Held
+  if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
+    || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
+  const { cycle, pills, choice, told, check } = effects
+  return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean')
+    && (choice === undefined || valid(choice)) && (told === undefined || told === true)
+    && (check === undefined || Number.isSafeInteger(check))
+}
+
+/** Saves from before every effect waited kept only that she told him. */
+function oldHushed(raw: unknown): Record<string, Held> {
+  const rows = entries(raw, (v): v is { shows: number; date: string } => !!v && typeof v === 'object'
+    && Number.isSafeInteger((v as Held).shows) && typeof (v as Held).date === 'string')
+  return Object.fromEntries(Object.entries(rows).map(([key, { shows, date }]) => [key, { ids: [], shows, date, effects: { told: true } }]))
+}
+
 function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string, T> {
   const out: Record<string, T> = {}
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -153,24 +176,27 @@ function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string,
 }
 
 // The game's own last day of a semester, counted from day 0.
-const semesterDays = 123
+export const semesterDays = 123
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, hushed: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
-    const data = value && typeof value === 'object' ? value as Partial<State> : {}
+    const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
+    const pregnancies = entries(data.pregnancies, pregnancy)
+    // What is known of a pregnancy means nothing without it.
+    const ofPregnant = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => Object.hasOwn(pregnancies, key)))
     return {
       term: Number.isSafeInteger(data.term) ? data.term! : 0,
       chances: Array.isArray(data.chances) ? data.chances.filter(chance) : [],
-      pregnancies: entries(data.pregnancies, pregnancy),
-      told: entries(data.told, (v): v is string => typeof v === 'string'),
-      hushed: entries(data.hushed, (v): v is State['hushed'][string] => !!v && typeof v === 'object' && Number.isSafeInteger((v as { shows: unknown }).shows) && typeof (v as { date: unknown }).date === 'string'),
-      fresh: entries(data.fresh, (v): v is number => Number.isSafeInteger(v)),
-      checkups: entries(data.checkups, (v): v is number => Number.isSafeInteger(v)),
-      texted: entries(data.texted, (v): v is number => Number.isSafeInteger(v)),
+      pregnancies,
+      told: ofPregnant(entries(data.told, (v): v is string => typeof v === 'string')),
+      held: { ...oldHushed(data.hushed), ...entries(data.held, heldReply) },
+      fresh: ofPregnant(entries(data.fresh, (v): v is State['fresh'][string] => !!v && typeof v === 'object' && Number.isSafeInteger((v as { slot: unknown }).slot) && typeof (v as { to: unknown }).to === 'string')),
+      checkups: ofPregnant(entries(data.checkups, (v): v is number => Number.isSafeInteger(v))),
+      texted: ofPregnant(entries(data.texted, (v): v is number => Number.isSafeInteger(v))),
       test: data.test && Number.isSafeInteger(data.test.date) && typeof data.test.positive === 'boolean'
         ? { date: data.test.date, positive: data.test.positive } : undefined,
-      known: data.known === true ? true : undefined,
+      known: data.known === true && Object.hasOwn(pregnancies, '@reader') ? true : undefined,
       dose: Number.isSafeInteger(data.dose) ? data.dose : undefined,
       notice: data.notice === 'positive' || data.notice === 'negative' || data.notice === 'dose' ? data.notice : undefined,
       risk: Number.isSafeInteger(data.risk) ? data.risk : undefined,
@@ -199,14 +225,12 @@ export const relationships = saveField<State>(id, {
     // A pregnancy waits out the break: only the semester's own days count.
     pregnancies: Object.fromEntries(Object.entries(state.pregnancies).map(([key, p]) =>
       [key, { ...p, since: p.since - back, paused: p.paused + Math.max(0, back - semesterDays) }])),
-    // Whatever still waited has been read by now.
-    told: { ...state.told, ...Object.fromEntries(Object.entries(state.hushed).map(([key, { date }]) => [key, date])) },
-    hushed: {},
+    held: {},
     fresh: {},
     texted: {},
     test: state.test && { ...state.test, date: state.test.date - back },
     dose: state.dose === undefined ? undefined : state.dose - 2 * back,
-    risk: state.risk === undefined ? undefined : state.risk - back,
+    risk: state.risk === undefined ? undefined : state.risk - Math.min(back, semesterDays),
     visit: undefined,
     cold: undefined,
     slot: undefined,

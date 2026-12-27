@@ -1,0 +1,133 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
+import { setHookRules, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { useGameStore } from '@game/src/renderer/stores/gameStore'
+import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { charKeyOf } from '@shared/types'
+import { field, foresee } from '../src/encounters'
+import { id } from '../src/mod'
+import { changePreference, relationships, type State } from '../src/preferences'
+import '../src/renderer'
+
+vi.mock('@vx/modkit/renderer', async () => {
+  const { registerHooks } = await import('@game/src/renderer/mods/hooks')
+  const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const game = () => useGameStore.getState()
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }),
+    characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
+    conversation: (key: string) => game().bunnyboard.conversations[key],
+    rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
+})
+const game = useGameStore.getState
+type Row = { who?: string; kind?: string; condom?: string; broke?: boolean; act: string; line?: string }
+
+function play(rows: Row[], o: { cast?: string[]; male?: boolean; player?: 'he' | 'she'; state?: Partial<State>; packs?: Record<string, number>
+  lines?: string[]; log?: string[]; pref?: 'pills' | 'flexible'; mods?: object; settle?: boolean } = {}) {
+  game().reset()
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'encounters', ex: {} },
+    playthroughRecord({ playerPronouns: o.player ?? 'he' }), {})
+  const cast = (o.cast ?? ['Ann']).map(n => character({ charId: n.toLowerCase(), firstName: n, ...(o.male ? { gender: 'male' as const } : {}) }))
+  const info = () => { const i = charInfo({ nameKnown: true }); i.flags.hadSex = true; return { ...i, moodCycleOffset: 12 } }
+  useGameStore.setState({ date: 2, time: 1, chars: cast.map(c => c.charId), characters: Object.fromEntries(cast.map(c => [c.charId, c])),
+    charInfo: Object.fromEntries(cast.map(c => [c.charId, info()])), sceneMods: (o.mods ?? {}) as never,
+    inventory: Object.entries(o.packs ?? { classic: 1 }).filter(([, n]) => n).map(([b, count]) => ({ itemId: `mod:${id}:${b}`, count })) })
+  for (const c of cast) changePreference(c.charId, o.pref ?? 'flexible')
+  relationships.set({ ...relationships.read(), offset: 12, pills: Object.fromEntries(cast.map(c => [c.charId, false])), ...o.state })
+  const key = (n: string) => { const c = cast.find(c => c.firstName === n)!; return charKeyOf(c.firstName, c.lastName) }
+  const log = o.log ?? [...new Set([...(o.lines ?? []), ...rows.flatMap(r => [r.line, r.act])])].filter((t): t is string => !!t)
+  const ledger = { memories: [], acts: [{ kind: 'sex' as const, chars: cast.map(c => key(c.firstName)), inPublic: false }],
+    [field]: rows.map(r => ({ partner: key(r.who ?? 'Ann'), kind: r.kind ?? 'vaginal', condom: r.condom ?? 'unclear', broke: r.broke ?? false, actLine: r.act, condomLine: r.line ?? '' })) } as never
+  const ctx = { before: { ...game(), sceneLog: log.map(text => ({ speaker: '', text })), pendingLines: [] }, ledger, closingCast: cast }
+  const seen = foresee(ctx)
+  const report = slotStatusLines({ nextSlot: 6, ...ctx }).map(l => l.text)
+  if (o.settle !== false) slotSettled(ctx, spendPackage)
+  const s = relationships.read()
+  const packs = (b: string) => game().inventory.find(i => i.itemId === `mod:${id}:${b}`)?.count ?? 0
+  return { outcomes: s.outcomes, seen, report, chances: s.chances.length, left: { classic: 3 * packs('classic') + s.classic, premium: 3 * packs('premium') + s.premium } }
+}
+beforeEach(() => setHookRules({ isOn: name => name === id, order: () => 0 }))
+const without = { habit: 'without' as const }
+
+it('takes no pregnancy from sex the model calls something else, and leaves vaginal sex alone', () => {
+  const other = (act: string, more = {}) => play([{ kind: 'other', act }], { state: without, ...more })
+  for (const result of [
+    other('Ann uses her mouth on you.', { log: ['Ann takes you in her mouth until you finish.'] }),
+    play([{ kind: 'nonpenetrative', act: 'Ann strokes you.' }], { state: without, log: ['Her hand works you until you finish.'] }),
+    play(['Ann', 'Bea'].map(who => ({ who, kind: 'other', act: 'She takes you in her mouth.' })), { state: without, cast: ['Ann', 'Bea'] }),
+    play([{ kind: 'other', act: 'She takes you in her mouth.' }, { kind: 'unclear', act: 'You hold her afterwards.' }], { state: without }),
+    play([{ kind: 'unclear', act: 'She takes you in her mouth.' }], { state: without }),
+    play([{ condom: 'none', act: 'You finish inside her mouth, no condom.' }]),
+    play([{ condom: 'none', act: 'You push into her ass without a condom.' }]),
+    play([{ condom: 'none', act: 'It is anal tonight, and you push inside her without a condom.' }])
+  ]) {
+    expect(result.outcomes.ann.percent || 0).toBe(0)
+    expect(result.chances).toBe(0)
+  }
+  for (const act of [
+    'After the blowjob you slide inside her, no condom.', 'You grip her ass and push inside her, no condom.',
+    'She moans into your mouth as you push inside her, no condom.', 'Her breath catches in her throat as you slide into her, no condom.',
+    'She digs her nails into your ass, pulling you deeper inside her, no condom.', 'You kiss down her throat as you thrust into her pussy, no condom.'
+  ]) {
+    expect(play([{ condom: 'none', act }]).outcomes.ann).toMatchObject({ kind: 'vaginal', percent: 30 })
+  }
+  // Foreplay called something else says nothing about the sex after it.
+  expect(play([{ kind: 'other', act: 'She takes you in her mouth.' }, { act: 'She sinks down onto you.' }], { state: without }).outcomes.ann)
+    .toMatchObject({ kind: 'vaginal', condom: 'none', percent: 30 })
+})
+
+it('believes a break unless the scene says the condom held', () => {
+  const worn = { condom: 'classic', broke: true, act: 'You sink inside her.', line: 'You roll on one of your classic condoms.' }
+  expect(play([worn], { lines: ['You feel it give.'] }).outcomes.ann.broke).toBe(true)
+  for (const lines of [
+    ['The condom never broke before, but it tore tonight.'], ['The latex gives way.', 'She didn’t break the kiss.'],
+    ['The condom slid off inside her, and she held your gaze.'], ['The condom snapped, you realise, as she held it up to the light.']
+  ]) expect(play([worn], { lines }).outcomes.ann.broke).toBe(true)
+  expect(play([worn], { lines: ['Her heart breaks a little.', 'You check: the condom is intact.'] }).outcomes.ann).toMatchObject({ condom: 'classic', percent: 0 })
+})
+
+it('settles every partner of a shared line, and spends one condom for one line', () => {
+  const both = { cast: ['Ann', 'Bea'] }
+  const bare = play(['Ann', 'Bea'].map(who => ({ who, condom: 'none', act: 'Ann and Bea each pull you inside them, no condom.' })), both)
+  expect([bare.outcomes.ann.percent, bare.outcomes.bea.percent, bare.report.length]).toEqual([30, 30, 2])
+  const worn = play(['Ann', 'Bea'].map(who => ({ who, condom: 'classic', act: `You sink inside ${who}.`, line: 'You roll on a classic condom for each of them.' })), both)
+  expect([worn.outcomes.ann.condom, worn.outcomes.bea.condom, worn.left.classic]).toEqual(['classic', 'classic', 1])
+  const line = 'You roll on one of your classic condoms.'
+  const rows = play(['You sink inside her.', 'You move inside her until you finish.'].map(act => ({ condom: 'classic', act, line })))
+  expect(rows).toMatchObject({ outcomes: { ann: { condom: 'classic', percent: 0 } }, left: { classic: 2 } })
+  // "She" is whoever the model says, but a line about somebody else alone is not hers.
+  expect(play([{ who: 'Bea', condom: 'none', act: 'She pulls you inside her, no condom.' }], both).outcomes.bea.percent).toBe(30)
+  expect(play([{ who: 'Bea', condom: 'none', act: 'Ann pulls you inside her, no condom.' }], both).outcomes.bea.percent).toBeNull()
+})
+
+it('shows the same whether or not she takes pills she has not mentioned', () => {
+  const shown = (pills: boolean, run: (state: Partial<State>) => ReturnType<typeof play>) => {
+    const { outcomes: { ann: { kind, condom } }, report } = run({ pills: { ann: pills } })
+    return { kind, condom, report }
+  }
+  const mixed = (state: Partial<State>) => play([{ condom: 'none', act: 'You sink inside her with no condom.' }, { act: 'Later you move inside her again.' }], { state })
+  const prefers = (state: Partial<State>) => play([{ act: 'You sink inside her.' }], { state: { ...without, ...state }, pref: 'pills' })
+  expect(shown(true, mixed)).toEqual(shown(false, mixed))
+  expect(shown(true, prefers)).toEqual(shown(false, prefers))
+  expect(prefers({ pills: { ann: true }, sharedPills: { ann: true } }).outcomes.ann).toMatchObject({ condom: 'none', percent: 0, assumed: true })
+})
+
+it('foresees the brands settling spends, whatever is open or sealed', () => {
+  const uses = ['classic', 'premium', 'reader']
+  for (let n = 0; n < 81; n++) {
+    const [a, b, c, d] = [n % 3, Math.floor(n / 3) % 3, Math.floor(n / 9) % 3, Math.floor(n / 27)]
+    for (const [x, y] of uses.flatMap(one => uses.map(two => [one, two]))) {
+      const cast = ['Ann', 'Bea', 'Cat']
+      const rows = [x, y, 'reader'].map((condom, i) => ({ who: cast[i], condom, act: `You sink inside ${cast[i]}.`, line: `For ${cast[i]} you roll on a condom, classic or premium.` }))
+      const { seen, outcomes, left } = play(rows, { cast, packs: { classic: a, premium: b }, state: { classic: c as 0, premium: d as 0 } })
+      expect(seen.map(one => one.outcome)).toEqual(cast.map(name => outcomes[name.toLowerCase()]))
+      for (const brand of ['classic', 'premium'] as const) {
+        const last = seen.findLast(one => one.outcome.condom === brand)
+        if (last) expect(last.left).toBe(left[brand])
+      }
+    }
+  }
+})

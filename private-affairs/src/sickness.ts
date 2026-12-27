@@ -15,11 +15,11 @@ export function queasy(who: string, date: number, state: State, run: string | nu
   return seededRand(`${id}:queasy:v1:${run}:${state.term}:${date}:${who}`)() < chance
 }
 
-function reasonOf(charId: string, date: number, state: State): string {
+// Alone with her, what she knows or fears has a line of its own.
+function reasonOf(charId: string, date: number, state: State, alone: boolean): string {
   const stage = expecting(charId, date, state)?.stage
-  return stage === 'told' ? 'It is the pregnancy.'
-    : stage === 'knows' ? 'She knows why, and brushes it off if asked.'
-    : 'Nobody knows why, so do not suggest a cause.'
+  return !stage || stage === 'unaware' ? 'Nobody knows why, so do not suggest a cause.'
+    : !alone ? 'She does not say why.' : stage === 'told' ? 'It is the pregnancy.' : ''
 }
 
 /** What a scene is told: how somebody feels this morning, and never why. */
@@ -27,9 +27,11 @@ export function queasyLines(cast: readonly Character[], date: number, time: numb
   if (time !== 0) return []
   const state = relationships.read()
   const lines = cast.filter(npc => queasy(npc.charId, date, state)).map(npc =>
-    `${npc.firstName} has felt queasy since waking up. It shows a little: no appetite, bothered by strong smells, a bit pale. ${reasonOf(npc.charId, date, state)}`)
+    `${npc.firstName} has felt queasy since waking up. It shows a little: no appetite, bothered by strong smells, a bit pale. ${reasonOf(npc.charId, date, state, cast.length === 1)}`.trim())
   if (queasy(reader, date, state)) {
-    lines.push(`The reader has felt queasy since waking up. Nobody knows why, so do not suggest a cause.`)
+    lines.push(state.known
+      ? 'The reader has felt queasy since waking up, and knows it is their own pregnancy. Nobody else does unless the reader has told them.'
+      : 'The reader has felt queasy since waking up. Nobody knows why, so do not suggest a cause.')
   }
   return lines
 }

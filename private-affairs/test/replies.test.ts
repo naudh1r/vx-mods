@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { character, charInfo, playthroughRecord, restoreApi, stubApi } from '@game/test/fixtures'
+import { afterDmReply, afterReachOut, modReachOut, promptLines, promptRequired, registerHooks, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
+import { useGameStore } from '@game/src/renderer/stores/gameStore'
+import { useModsStore } from '@game/src/renderer/stores/modsStore'
+import { dropHeldRepliesForCast, regenerateTextReply, releaseHeldReplies, resetTextingLoop, sendMessage } from '@game/src/renderer/stores/textingLoop'
+import { persistRegeneratedConversation } from '@game/src/renderer/stores/loop/saves'
+import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { expecting, readyToTell, toldField } from '../src/expecting'
+import { id } from '../src/mod'
+import { relationships } from '../src/preferences'
+import '../src/renderer'
+
+const saves = vi.hoisted(() => ({ ran: 0 }))
+vi.mock('@vx/modkit/renderer', async () => {
+  const { registerHooks } = await import('@game/src/renderer/mods/hooks')
+  const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const game = () => useGameStore.getState()
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }),
+    characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
+    conversation: (key: string) => game().bunnyboard.conversations[key],
+    currentRun: () => ({}), modIsOn: (key: string) => useModsStore.getState().switches.on[key] === true, invoke: async () => ({ ok: false }), saveChanges: async () => { saves.ran++; return { ok: true, data: null } },
+    rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
+})
+
+const game = useGameStore.getState
+const ann = character({ charId: 'ann', firstName: 'Ann' })
+const bea = character({ charId: 'bea', firstName: 'Bea' })
+const lover = () => {
+  const info = charInfo({ nameKnown: true })
+  info.flags.hadSex = info.flags.isLover = info.flags.gaveContactInfo = true
+  return info
+}
+const since = 14
+const row = (mark: string) => ({ since, paused: 0, by: '@reader', day: 14, mark })
+const pregnant = (who: Record<string, string> = { ann: '0:28' }) => relationships.set({ ...relationships.read(),
+  pregnancies: Object.fromEntries(Object.entries(who).map(([key, mark]) => [key, row(mark)])) })
+const firstDay = (test: (date: number) => boolean) => Array.from({ length: 100 }, (_, i) => since + i).find(test)!
+const knowsDay = (key = 'ann') => firstDay(day => expecting(key, day)!.stage === 'knows')
+const settle = (date: number, time: 0 | 1) => slotSettled({ before: { ...game(), date, time }, ledger: null, closingCast: [] } as never, spendPackage)
+
+let away = false
+registerHooks('sleeper', { asleepNow: () => away })
+// What the model answers next.
+let reply: Record<string, unknown> = {}
+const saved: Record<string, any>[] = []
+const requests: any[] = []
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  away = false
+  saved.length = requests.length = 0
+  resetTextingLoop()
+  setHookRules({ isOn: name => [id, 'sleeper'].includes(name), order: () => 0 })
+  game().reset()
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'expecting', ex: {} },
+    playthroughRecord({ playerPronouns: 'he' }), {})
+  useGameStore.setState({ chars: ['ann', 'bea'], characters: { ann, bea }, charInfo: { ann: lover(), bea: lover() },
+    bunnyboard: { ...game().bunnyboard, conversations: { ann: { charId: 'ann', unread: 0, summary: null, messages: [] } } } as never })
+  stubApi({
+    llm: { completeTexting: async (r: any) => { requests.push(r); return { ok: true, data: reply } }, onTextingDelta: () => () => {},
+      classifyHangout: async () => ({ ok: true, data: { playerAsked: false, characterOffered: false, description: '' } }) },
+    jobs: { onProgress: () => () => {}, cancelGroup: async () => {} },
+    saves: { autosave: async (_: string, draft: any) => { saved.push(JSON.parse(JSON.stringify(draft))); return { ok: true, data: draft } } }
+  } as never)
+})
+afterEach(() => { resetTextingLoop(); restoreApi(); vi.useRealTimers() })
+
+const text = async (words: string, answer: Record<string, unknown>) => {
+  reply = { summary: 'x', blocked: false, ...answer }
+  const sent = sendMessage('ann', words)
+  await vi.advanceTimersByTimeAsync(120_000)
+  await sent
+}
+const at = (date: number, time: 0 | 1) => useGameStore.setState({ date, time, chatShownThrough: { date, time } } as never)
+const texts = () => game().bunnyboard.conversations.ann.messages.map(m => m.text)
+
+it('files nothing from a held reply before it can be read', async () => {
+  const date = 30; at(date, 0); away = true
+  await text('When is your period? Are you on the pill? What about condoms?', { messages: ['Only with condoms.'],
+    privateAffairsPreferenceChange: { choice: 'condoms', quote: 'Only with condoms.' }, privateAffairsCycleShared: true })
+  expect(game().bunnyboard.conversations.ann.heldReply?.messageIds).toHaveLength(1)
+  const state = relationships.read()
+  expect([state.sharedCycles, state.disclosed, state.overrides]).toEqual([{}, {}, {}])
+  settle(date, 0)
+  expect(relationships.read().sharedCycles).toEqual({ ann: true })
+})
+it('never counts a held reply dropped because they met', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0); away = true
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  expect(expecting('ann', date)!.stage).toBe('knows')
+  dropHeldRepliesForCast(['ann'])
+  expect(texts()).toEqual(['Are you pregnant?'])
+  settle(date, 0)
+  expect(expecting('ann', date)!.stage).toBe('knows')
+})
+it('never counts a held reply that a second text replaced', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0); away = true
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  await text('Never mind, how was the test?', { messages: ['It was fine.'], [toldField]: false })
+  expect(texts()).not.toContain('Yes. I am pregnant.')
+  settle(date, 0)
+  expect(expecting('ann', date)!.stage).toBe('knows')
+})
+it('counts a held reply once it lands', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0); away = true
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  settle(date, 0)
+  expect(expecting('ann', date)!.stage).toBe('told')
+})
+it('counts a late held reply that opens at once', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0); away = true
+  let answer!: (v: unknown) => void
+  ;(window as any).api.llm.completeTexting = () => new Promise(done => { answer = done })
+  const sent = sendMessage('ann', 'Are you pregnant?')
+  await vi.advanceTimersByTimeAsync(10)
+  settle(date, 0); at(date, 1); releaseHeldReplies()
+  answer({ ok: true, data: { messages: ['Yes. I am pregnant.'], summary: 'x', blocked: false, [toldField]: true } })
+  await vi.advanceTimersByTimeAsync(120_000); await sent
+  expect(game().bunnyboard.conversations.ann.heldReply).toBeUndefined()
+  expect(texts()).toContain('Yes. I am pregnant.')
+  expect(expecting('ann', date)!.stage).toBe('told')
+})
+it('keeps what an earlier DM told him', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0)
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  expect(expecting('ann', date)!.stage).toBe('told')
+  await text('Dinner tonight?', { messages: ['Sure.'], [toldField]: false })
+  expect(requests.at(-1).schema.schema.required).toContain(toldField)
+  expect(texts()).toContain('Yes. I am pregnant.')
+  expect(expecting('ann', date)!.stage).toBe('told')
+})
+it('takes nothing back for a text she sends unasked', async () => {
+  pregnant(); const date = knowsDay(); at(date, 0)
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  const thread = game().bunnyboard.conversations.ann
+  const unasked = { ...thread.messages.at(-1)!, id: 'unasked', text: 'Dinner?', exReplyTo: 'incoming-texts:incoming' }
+  useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { ann: { ...thread, messages: [...thread.messages, unasked] } } } })
+  afterDmReply({ charId: 'ann', character: ann, reply: { messages: ['Dinner?'], ...{ [toldField]: false } } })
+  expect(expecting('ann', date)!.stage).toBe('told')
+})
+it('takes back what a rewritten reply no longer says, and saves that', async () => {
+  useModsStore.setState({ switches: { on: { 'text-regeneration': true }, options: {} } } as never)
+  pregnant(); const date = knowsDay(); at(date, 0)
+  await text('Are you pregnant?', { messages: ['Yes. I am pregnant.'], [toldField]: true })
+  const threads = game().bunnyboard.conversations.ann.messages
+  expect(threads.at(-1)!.exReplyTo).toBe(threads[0].id)
+  reply = { summary: 'x', blocked: false, messages: ['No, why?'], [toldField]: false }
+  const before = saves.ran
+  await regenerateTextReply('ann', persistRegeneratedConversation)
+  expect(texts().at(-1)).toBe('No, why?')
+  expect(expecting('ann', date)!.stage).toBe('knows')
+  expect(saves.ran).toBeGreaterThan(before)
+})
+const both = () => {
+  pregnant({ ann: '0:1', bea: '0:1' })
+  const date = firstDay(day => readyToTell(ann, lover(), day)); at(date, 0)
+  return date
+}
+const ask = (date: number) => modReachOut({ date, time: 0, ledger: null, canText: () => true })
+it('marks only the girl who was asked to tell him', () => {
+  const date = both()
+  ask(date)
+  const [own] = promptRequired('slot-reach-outs')
+  expect(promptLines('slot-reach-outs', { character: ann, info: lover(), date }).join()).toContain(own)
+  const other = promptLines('slot-reach-outs', { character: bea, info: lover(), date }).join()
+  expect(other).not.toMatch(/pregnan/)
+  afterReachOut({ charId: 'bea', character: bea, reply: { [own]: true } })
+  expect(relationships.read()).toMatchObject({ told: {}, texted: {} })
+  afterReachOut({ charId: 'ann', character: ann, reply: { [own]: true } })
+  expect(Object.keys(relationships.read().told)).toEqual(['ann'])
+})

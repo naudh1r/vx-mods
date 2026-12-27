@@ -1,11 +1,12 @@
-import { items, offerLine, clearOffer } from './Items'
+import { items, offerLine, clearOffer, sendOffer } from './Items'
 import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
+import { mendPregnancies } from './conception'
 import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic } from './cycle'
-import { afterReachOut, expecting, expectingLines, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
+import { afterReachOut, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
 import { statusLines } from './report'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
 import { BodyStatus } from './LandingStatus'
@@ -14,7 +15,7 @@ import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
 import type { Character, CharInfo, ReaderPronouns } from '@vx/modkit/shared'
-import { registerHooks } from '@vx/modkit/renderer'
+import { clock, registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
@@ -44,8 +45,15 @@ registerHooks(id, {
   scenePlay: items,
   sceneReplyLanded: clearOffer,
   sceneCut: clearOffer,
+  sceneCall: sendOffer,
   inventoryAction,
-  gameEntered: () => { initializeCycle(); initializePills() },
+  gameEntered() {
+    initializeCycle()
+    initializePills()
+    forgetTexting()
+    const now = clock()
+    if (now) mendPregnancies(now.season)
+  },
   profileTab: playerTab,
   botContact: studentHealth,
   relaxRows,
@@ -77,7 +85,8 @@ registerHooks(id, {
           if (breaks && !state.createdScene) lines.push(breaks)
         }
         if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 ? 'group' : 'scene')))
-        lines.push(...queasyLines(cast, state.date, state.time), ...clinicLines(query, state.bg))
+        if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
+        lines.push(...clinicLines(query, state.bg))
         return lines
       }
     },

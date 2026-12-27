@@ -8,7 +8,8 @@ export function acceptsWithout(npc: Character, readerOnPills: boolean, reader: R
   const preference = currentPreference(npc)
   if (preference === 'unprotected' || preference === 'flexible') return true
   if (preference !== 'pills') return false
-  return genderOf(npc) === 'female' ? npcPills(npc) : readerGenderOf(reader) === 'female' && readerOnPills
+  // Pills she has not told him of cannot settle what he sees.
+  return genderOf(npc) === 'female' ? npcPills(npc) && relationships.read().sharedPills[npc.charId] === true : readerGenderOf(reader) === 'female' && readerOnPills
 }
 
 export function habitLine(cast: readonly Character[], reader: ReaderPronouns, counts: Readonly<Record<string, number>> = {}): string {
