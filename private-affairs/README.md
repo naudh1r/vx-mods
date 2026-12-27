@@ -10,12 +10,19 @@ extensions.
 
 Install the packed ZIP in Mods and enable Private Affairs. In BunnyShop,
 choose Velvet, press Buy and confirm. Each purchase adds one package to
-My stuff. The store has nine products. Items are personal and cannot be
+My stuff. The store has 13 products. Items are personal and cannot be
 given as gifts. Turning the mod off hides the tab and owned items. Enabling
 it again restores access to the saved quantities.
 
 There are no item actions, contraception effects, pregnancy rolls or additional AI
 requests in this prototype. The icons use the game's emoji rendering.
+
+## Menstrual care
+
+Velvet sells menstrual pads (12 for $6), tampons (16 for $8), pantyliners
+(20 for $4) and a reusable menstrual cup ($24). Each purchase counts as one
+package in My Stuff and on the player profile. All players can buy them.
+These supplies have no automatic use, cycle effects or contraceptive effects.
 
 ## Player profile
 
