@@ -1,5 +1,5 @@
 import { items, offerLine, clearOffer } from './Items'
-import { relaxRows } from './clinic'
+import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { supply } from './encounters'
 import { habitLine } from './habit'
@@ -46,6 +46,7 @@ registerHooks(id, {
   profileTab: playerTab,
   botContact: studentHealth,
   relaxRows,
+  backgrounds: [clinic],
   settleSceneStats,
   panelLayer: NoticeOpener,
   gameModals: { [noticePanel]: NoticePanel },
@@ -66,7 +67,7 @@ registerHooks(id, {
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)
         }
-        lines.push(...queasyLines(cast, state.date, state.time))
+        lines.push(...queasyLines(cast, state.date, state.time), ...clinicLines(query, state.bg))
         return lines
       }
     },

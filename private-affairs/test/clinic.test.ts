@@ -3,7 +3,7 @@ import { character, playthroughRecord } from '@game/test/fixtures'
 import { relaxRows, setHookRules, settleSceneStats, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
-import { results } from '../src/clinic'
+import { clinicLines, results } from '../src/clinic'
 import { reader } from '../src/conception'
 import { id } from '../src/mod'
 import { relationships } from '../src/preferences'
@@ -131,4 +131,11 @@ it('finds a cold for any reader, and never a pregnancy in a man', () => {
   expect(said.at(-1)!.join(' ')).toContain('cold')
   pregnant(0)
   expect(results(30, relationships.read()).found).toBe(false)
+})
+
+it('describes the clinic only where a scene brings it up or stands in it', () => {
+  expect(clinicLines('They study in the library.', 'kendall_library')).toEqual([])
+  expect(clinicLines('Ann says she should see a nurse.', null)).toHaveLength(1)
+  expect(clinicLines('', 'student_health')).toHaveLength(1)
+  expect(clinicLines('', 'student_health')[0]).not.toMatch(/velvet|pregnan/i)
 })

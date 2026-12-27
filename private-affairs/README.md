@@ -5,7 +5,7 @@ By naudh1r. Standalone development mod for Venus University 0.9.4.
 Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`
 and `botContact`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -290,5 +290,9 @@ result that evening:
 - A cold. How long one shows is estimated, so a treated cold can still be named near its end.
 - Otherwise a period that is only late, or something eaten.
 
-The visit is not in the scene history the model reads. The clinic pictures are
-`src/clinic/`, by naudh1r.
+The visit is not in the scene history the model reads.
+
+The clinic is a background too, `student_health`, in Change BG and the lorebook's Add BG, with day,
+night and rainy pictures. The writer has its name in every scene, as it has every background's, and is
+told what the place is once a scene mentions it or stands there. A background the player uploaded under the same name
+is used instead. The pictures are `src/clinic/`, by naudh1r.

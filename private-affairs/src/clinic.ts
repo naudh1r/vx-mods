@@ -1,13 +1,26 @@
-import { botSays, clock, gameFacts, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
+import { botSays, clock, gameFacts, type ModBackground, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import day from './clinic/day.webp'
 import dayRain from './clinic/day-rain.webp'
 import night from './clinic/night.webp'
+import nightRain from './clinic/night-rain.webp'
 import { daysAlong, reader, slotOf } from './conception'
 import { ownCycle } from './cycle'
 import { id } from './mod'
 import { relationships, type State } from './preferences'
 import { queasy } from './sickness'
+
+const pictures = { day, dayRain, night, nightRain }
+
+export const clinic: ModBackground = { name: 'student_health', kind: 'interior', pictures }
+
+const mentioned = /\b(?:student health|health cent(?:er|re)|clinic|infirmary|nurse|check-?ups?)\b/i
+
+/** What a scene is told of the place once it comes up, or while it stands there. */
+export function clinicLines(query: string, bg: string | null): string[] {
+  if (bg !== clinic.name && !mentioned.test(query)) return []
+  return [`Student Health is VU's small on-campus health center: a calm waiting room with green chairs, a front desk and an exam room behind it. Students go for colds, check-ups, contraception advice and tests. Visits are confidential, and staff never share them with professors or other students. Its background is "${clinic.name}".`]
+}
 
 // A blood test, so it finds one days before a home test is sure to.
 const findable = 10
@@ -36,7 +49,7 @@ export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   return [{
     label: 'Go to Student Health',
     line,
-    picture: { day, dayRain, night },
+    picture: pictures,
     onPick() {
       const now = clock()
       if (now) relationships.set({ ...relationships.read(), visit: slotOf(now.date, now.time) })
