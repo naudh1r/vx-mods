@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { character, formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
+import { checkEvery, sinceCheckup } from './decide'
 import { relationships, type Notice } from './preferences'
 
 export const noticePanel = 'private-affairs-notice'
@@ -50,11 +51,19 @@ export function PregnancyStatus() {
     state.dose !== undefined && `Emergency contraception taken ${day(Math.floor(state.dose / 2))}`
   ].filter(Boolean)
   const along = state.known ? daysAlong(state, reader, now.date) : undefined
+  const registered = state.decisions[reader]?.what === 'register'
+  const since = sinceCheckup(state, now.date)
+  if (along !== undefined) {
+    const told = Object.keys(state.confided).flatMap(key => character(key)?.firstName ?? [])
+    facts.unshift(state.appointment ? 'Appointment booked, any morning'
+      : since === undefined ? 'Not registered' : since >= checkEvery ? 'Check-up due' : `Next check-up ${day(now.date + checkEvery - since)}`)
+    if (told.length) facts.unshift(`Told ${told.join(', ')}`)
+  }
   if (along === undefined && !facts.length) return null
   return (
     <section className="pa-pills">
       <div>
-        <div className="vu-bb-section">{along === undefined ? 'Tests and care' : `Pregnant · Week ${Math.floor(along / 7) + 1}`}</div>
+        <div className="vu-bb-section">{along === undefined ? 'Tests and care' : `Pregnant · Week ${Math.floor(along / 7) + 1}${registered ? ' · Registered' : ''}`}</div>
         <p>{facts.join(' · ')}</p>
       </div>
     </section>

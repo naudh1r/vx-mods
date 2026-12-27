@@ -87,7 +87,12 @@ export function settleChances({ before }: SlotSettled) {
     pregnancies[carrier] = { since: date - from.back, paused: from.skipped, by, ...(carrier === reader ? {}
       : { day: indexOf(date, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${from.term}:${from.slot}` }) }
   }
-  relationships.set({ ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c)) })
+  const begun = Object.keys(pregnancies).filter(key => !Object.hasOwn(state.pregnancies, key))
+  relationships.set({
+    ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c)),
+    // Hers stands until she tells of the new one, which nothing else may give away.
+    ...(begun.includes(reader) ? { confided: {}, endings: Object.fromEntries(Object.entries(state.endings).filter(([key]) => key !== reader)) } : {})
+  })
 }
 
 /** Days along, the breaks between semesters left out. */

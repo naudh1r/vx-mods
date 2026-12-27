@@ -68,14 +68,14 @@ it('goes from a late period to a check-up, to telling the reader, for any roll',
 })
 
 it('keeps the timeline across a new semester', () => {
-  pregnant()
-  const at = expecting('ann', 40)
+  relationships.set({ ...relationships.read(), pregnancies: { ann: { since: 90, paused: 0, by: '@reader', day: 14, mark: '0:180' } } })
+  const at = expecting('ann', 120)
   const ex = carryModSlices({}, { [id]: relationships.read() }, { term: 0, back: 155, characters: {} })
   const save = JSON.parse(JSON.stringify(game().toGameSave()))
   game().loadSave({ ...save, playthroughId: 'expecting', ex }, playthroughRecord({ playerPronouns: 'he' }), {})
   useGameStore.setState({ characters: { ann }, charInfo: { ann: lover() } })
   // The break past the semester's last day counts for nothing.
-  expect(expecting('ann', 40 - 123)).toEqual(at)
+  expect(expecting('ann', 120 - 123)).toEqual(at)
 })
 
 it('shows no more than a late period, and says nothing outright, until she has told him', () => {
@@ -108,7 +108,7 @@ it('finds out the day after she agrees to get checked, late or not', () => {
   for (const day of [9, 17]) {
     pregnant()
     relationships.set({ ...relationships.read(), checkups: {} })
-    applyExpecting('ann', expectingSaid(ann, { [checkField]: true }, since + day) as object, '1/1')
+    applyExpecting('ann', expectingSaid(ann, { [checkField]: true }, since + day) as object, '1/1', since + day)
     expect(expecting('ann', since + day)!.stage).not.toBe('knows')
     expect(expecting('ann', since + day + 1)!.stage).toBe('knows')
   }

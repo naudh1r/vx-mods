@@ -1,7 +1,8 @@
-import { characterInfo, gameFacts, type ModHooks, type SlotReport } from '@vx/modkit/renderer'
+import { character, characterInfo, gameFacts, type ModHooks, type SlotReport } from '@vx/modkit/renderer'
 import { charKeyOf, genderOf, readerGenderOf, seededRand, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader, slotOf } from './conception'
 import { foresee, sceneLines, type Reported } from './encounters'
+import { decisionSaid, groupTold } from './decide'
 import { expecting, toldField } from './expecting'
 import { id } from './mod'
 import { npcPills, pillsSaid, remaining } from './pills'
@@ -98,5 +99,28 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   if (npc && ledger && toldField in ledger && ledger[toldField] === true && expecting(npc.charId, before.date)?.stage === 'knows') {
     lines.push(status(`${npc.firstName} told you she’s pregnant.`, 'negative'))
   }
+  if (npc && ledger) {
+    const name = npc.firstName
+    const { decision, news, readerTold } = decisionSaid(npc, ledger, before.date, toldField in ledger && ledger[toldField] === true)
+    const state = relationships.read()
+    const what = decision ?? (news ? state.decisions[npc.charId]?.what : undefined)
+    if (what) lines.push(status(`${name} ${settled[what]}`))
+    else if (news) lines.push(status(`${name} told you she ended the pregnancy.`))
+    if (readerTold && !Object.hasOwn(state.confided, npc.charId)) lines.push(status(`You told ${name} you’re pregnant.`))
+  }
+  if (ledger && closingCast.length > 1) {
+    for (const heard of groupTold(closingCast, ledger)) lines.push(status(`You told ${characterInfo(heard.charId)?.nameKnown ? heard.firstName : '???'} you’re pregnant.`))
+  }
+  if (ledger) for (const charId of relationships.read().closing) {
+    const name = charId === reader ? undefined : character(charId)?.firstName
+    lines.push(status(name ? `Nobody brings up ${name}’s pregnancy anymore. Whatever happened over the break stays between the two of you.`
+      : 'Nobody asks about your pregnancy anymore. Whatever happened over the break is yours to keep.'))
+  }
   return lines
 }
+
+const settled = {
+  register: 'decided to register the pregnancy with Student Health.',
+  hide: 'decided to keep the pregnancy hidden.',
+  end: 'decided to end the pregnancy.'
+} as const

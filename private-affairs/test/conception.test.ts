@@ -19,7 +19,8 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
   const gameFacts = () => ({ playthroughId: useGameStore.getState().playthroughId, readerPronouns: useGameStore.getState().playerPronouns })
   const characterInfo = (key: string) => useGameStore.getState().charInfo[key]
-  return { registerHooks, saveField, recordField, sceneField, gameFacts, useGameFacts: gameFacts, characterInfo,
+  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  return { formatNumericGameDate, registerHooks, saveField, recordField, sceneField, gameFacts, useGameFacts: gameFacts, characterInfo,
     clock: () => ({ date: useGameStore.getState().date, time: useGameStore.getState().time, season: useGameStore.getState().calendar.season }),
     character: () => undefined, rosterIds: () => [], botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
 })

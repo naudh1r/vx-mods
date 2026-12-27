@@ -3,6 +3,7 @@ import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
 import { mendPregnancies } from './conception'
+import { readerLines } from './decide'
 import { habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic } from './cycle'
@@ -85,6 +86,7 @@ registerHooks(id, {
           if (breaks && !state.createdScene) lines.push(breaks)
         }
         if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 ? 'group' : 'scene')))
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         lines.push(...clinicLines(query, state.bg))
         return lines

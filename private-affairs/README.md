@@ -269,8 +269,7 @@ has not found shows only as a late period, on the landing and in the tracker. Af
 positive test the landing reads **PREGNANT** and the profile counts the weeks. Breaks
 between semesters add no weeks.
 
-An NPC can conceive too; see part 2 of Phase 4B. Telling a partner of the player's own
-pregnancy, registering and consequences are not implemented.
+An NPC can conceive too; see part 2 of Phase 4B, and part 3 for what either does about it.
 
 ## Phase 4B, part 1 · Sickness and the clinic
 
@@ -335,5 +334,25 @@ never counts, and one written again without the news takes it back.
 The model is told only what she knows herself. In a group it is told nothing the player does not know,
 unless somebody brings pregnancy up. Where nothing
 has happened and pregnancy comes up, it is told not to invent one. Until she tells, the contact tab
-shows nothing. Then it reads **Pregnant** with the week, in place of the tracker, and she stays undecided about what to do.
+shows nothing. Then it reads **Pregnant** with the week, in place of the tracker.
 Every pregnancy, and every chance still waiting, pauses over breaks between semesters.
+
+## Phase 4B, part 3 · Decisions
+
+A pregnancy can be registered with Student Health until week 8, ended until week 10, or left
+unregistered. Being caught is not implemented, so leaving it has no consequence yet.
+
+**The player's own.** Once she knows, Student Health's chat offers *What are my options?*, *Register* and
+*End the pregnancy*, the last two after a second yes. Somebody who finds out later than week 8 may still
+register for a week. Registering asks for a check-up every two weeks, which takes a morning under Relax;
+the landing reads **CHECK-UP DUE**, Student Health texts once for each, and five weeks without one closes
+the registration. Ending it is a visit under Relax, on any morning after booking and before week 10 is out, and can be cancelled
+before. The player tells the father, or anybody else, in their own words in a scene or a DM. The profile lists who knows.
+
+**An NPC's.** It is hers to decide. What she says in a DM or alone with the player in a scene settles it,
+and one who only means to keep it hidden may still change her mind. Ten days after telling the player she
+settles it herself, two weeks after finding out if she has not told, and then says so in person, by DM or
+by texting first. Ending it takes until the next day. One who never told the player shows nothing.
+
+Each pregnancy stands alone, however many there are. No birth is ever shown: one eight weeks along on a semester's last day is
+over when the next begins, with one line in the first report and nothing on how. An earlier one carries on.

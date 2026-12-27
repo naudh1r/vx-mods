@@ -1,11 +1,12 @@
 import { settleVisit } from './clinic'
 import { settleChances, slotOf } from './conception'
+import { applyDecisions, askDecisions, askGroup, decideField, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
 import { advancePills, initializePills, pillField, pillsSaid, pillTopic } from './pills'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid, forgetTexting, shownCycle, stillSaid } from './expecting'
-import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots } from '@vx/modkit/renderer'
+import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, charKeyOf, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { id } from './mod'
 import { initializeCycle, disclose, currentPreference, labels, relationships, valid, type Effects, type Preference } from './preferences'
@@ -93,21 +94,25 @@ function askPills(request: StructuredRequest, npc: Character, source: string) {
 }
 
 export function dmRequest(request: StructuredRequest, { character, info, newMessage, state }: RequestSpots['dm']) {
-  if (!involved(info)) return request
+  const slot = { slot: slotOf(state.date, state.time) }
   // Only the visible thread in this request, including on a regenerated turn.
   const history = request.user.split("RECENT MESSAGES\n'''\n")[1]?.split("\n'''")[0] ?? ''
   const texts = history.split('\n').filter(line => line && !line.startsWith('[') && !line.startsWith('SYSTEM:'))
     .map(line => line.replace(/^[^:]+: /, ''))
   const recent = texts.slice(-6).join('\n')
+  const lately = `${texts.slice(-12).join('\n')}\n${newMessage}`
+  const own = readerLines(character, state.date, lately, 'dm')
+  if (own.length) request = { ...request, user: [request.user, ...own].join('\n') }
+  request = askDecisions(request, character, state.date, lately, slot)
+  if (!involved(info)) return request
   // Further back than the rest, as one reply can run to several bubbles.
   if (cycleTopic.test(newMessage) || cycleTopic.test(texts.slice(-12).join('\n'))) {
     request = askCycle(request, character, info, state.date, true)
   }
   if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills(request, character, 'the new reply')
-  const lately = `${texts.slice(-12).join('\n')}\n${newMessage}`
   const lines = expectingLines(character, info, state.date, lately, 'dm')
   if (lines.length) request = { ...request, user: [request.user, ...lines].join('\n') }
-  request = askExpecting(request, character, info, state.date, lately, { slot: slotOf(state.date, state.time) })
+  request = askExpecting(request, character, info, state.date, lately, slot)
   return topic.test(newMessage) || topic.test(recent)
     ? ask(request, character, 'the new reply only') : request
 }
@@ -116,13 +121,14 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   const view = scene()
   if (!view || view.created || view.replay) return request
   request = classify(request, charKeys)
-  if (charKeys.length !== 1) return request
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
-  if (!transcript || view.cast.length !== 1) return request
+  if (!transcript) return request
+  if (charKeys.length > 1) return askGroup(request, view.cast.flatMap(charId => character(charId) ?? []), transcript)
+  if (charKeys.length !== 1 || view.cast.length !== 1) return request
   const npc = character(view.cast[0])
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
-  request = askExpecting(request, npc, state.charInfo[npc.charId], state.date, transcript)
+  request = askDecisions(askExpecting(request, npc, state.charInfo[npc.charId], state.date, transcript), npc, state.date, transcript)
   if ((!topic.test(transcript) && !cycleTopic.test(transcript)) || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
   if (cycleTopic.test(transcript)) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
   if (pillTopic.test(transcript)) request = askPills(request, npc, 'SCENE SO FAR')
@@ -144,13 +150,16 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const pills = pillsSaid(npc, response, lines)
   const choice = choiceSaid(response, lines)
   const { told, check } = expectingSaid(npc, response, date)
+  const settled = decisionSaid(npc, response, date, told === true)
+  // Anybody may be told of the reader's own pregnancy.
+  if (!involved(characterInfo(npc.charId))) return settled.readerTold ? { readerTold: true } : {}
   return {
     ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }),
-    ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check })
+    ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...settled
   }
 }
 
-function apply(npc: Character, effects: Effects, date: string) {
+function apply(npc: Character, effects: Effects, date: string, today: number) {
   const { charId } = npc
   const { cycle, pills, choice } = effects
   if (cycle || pills !== undefined) {
@@ -160,11 +169,12 @@ function apply(npc: Character, effects: Effects, date: string) {
       ...(pills === undefined ? {} : { pills: { ...state.pills, [charId]: pills }, sharedPills: { ...state.sharedPills, [charId]: true } }) })
   }
   if (choice) disclose(npc, choice)
-  applyExpecting(charId, effects, date)
+  applyExpecting(charId, effects, date, today)
+  applyDecisions(charId, effects, date, today)
 }
 
 export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId, reply }) => {
-  if (npc.charId !== charId || !involved(characterInfo(charId)) || !Array.isArray(reply.messages)) return
+  if (npc.charId !== charId || !Array.isArray(reply.messages)) return
   const now = clock()
   if (!now) return
   const before = relationships.read()
@@ -185,16 +195,30 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   const asked = thread?.messages.findLast(message => message.sender === 'player')?.id
   const answers = [undefined, asked].includes(thread?.messages.at(-1)?.exReplyTo) ? asked : undefined
   const fresh = Object.hasOwn(before.fresh, charId) ? before.fresh[charId] : undefined
-  if (expectingSaid(npc, reply, now.date).told === false && fresh && answers && fresh.to === answers && Object.hasOwn(before.told, charId)) {
+  if (expectingSaid(npc, reply, now.date).told === false && fresh && !fresh.kind && answers && fresh.to === answers && Object.hasOwn(before.told, charId)) {
     // The reply that told him was written again without it.
     const { [charId]: _told, ...told } = before.told
     const { [charId]: _fresh, ...rest } = before.fresh
     relationships.set({ ...before, told, fresh: rest })
   }
-  apply(npc, effects, date)
-  if (effects.told && answers && !Object.hasOwn(before.told, charId)) {
+  if (fresh?.kind && fresh.to === answers) {
+    // Likewise a decision, which the new reply may make another way, and word of one.
     const state = relationships.read()
-    relationships.set({ ...state, fresh: { ...state.fresh, [charId]: { slot, to: answers } } })
+    const { [charId]: own, ...decisions } = state.decisions
+    if (fresh.kind === 'decided' && decideField in reply && own) {
+      relationships.set({ ...state, decisions: fresh.was ? { ...decisions, [charId]: fresh.was } : decisions })
+    } else if (fresh.kind === 'news' && newsField in reply && (reply as unknown as Record<string, unknown>)[newsField] === false) {
+      if (Object.hasOwn(state.endings, charId)) relationships.set({ ...state, endings: { ...state.endings, [charId]: { ...state.endings[charId], known: false } } })
+      else if (own) relationships.set({ ...state, decisions: { ...state.decisions, [charId]: { ...own, known: false } } })
+    }
+  }
+  const was = relationships.read().decisions[charId]
+  apply(npc, effects, date, now.date)
+  const news = effects.told && !Object.hasOwn(before.told, charId)
+  if (answers && (news || effects.decision || effects.news)) {
+    const state = relationships.read()
+    relationships.set({ ...state, fresh: { ...state.fresh, [charId]: { slot, to: answers,
+      ...(news ? {} : effects.decision ? { kind: 'decided', ...(was ? { was } : {}) } : { kind: 'news' }) } } })
   }
   // A rewritten reply is saved before this runs.
   if (relationships.read() !== before && thread?.messages.at(-1)?.exReplyTo) void saveChanges(id, { run: currentRun() })
@@ -208,20 +232,31 @@ function settleHeld(slot: number) {
   relationships.set({ ...state, held: Object.fromEntries(Object.entries(state.held).filter(([charId]) => !due.some(([one]) => one === charId))) })
   for (const [charId, { ids, date, effects }] of due) {
     const npc = character(charId)
-    if (npc && stillSaid(charId, ids)) apply(npc, effects, date)
+    if (npc && stillSaid(charId, ids)) apply(npc, effects, date, Math.floor(slot / 2))
   }
 }
 
 export const slotSettled: ModHooks['slotSettled'] = ctx => {
+  const { before, lateNight } = ctx
+  settleSlot(ctx)
+  if (lateNight || before.replaying || before.createdScene) return
+  // After what she said in the scene, which comes before anything she settles alone.
+  settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
+}
+
+function settleSlot(ctx: SlotSettled) {
   const { before, ledger, closingCast, lateNight } = ctx
+  const label = formatNumericGameDate(before.date, before.calendar.season)
   initializeCycle()
   initializePills()
   settleHeld(slotOf(before.date, before.time))
   forgetTexting()
+  if (ledger && relationships.read().closing.length) relationships.set({ ...relationships.read(), closing: [] })
   if (lateNight || before.replaying || before.createdScene) return
   if (before.time === 1) introduce(before.playerFirstName)
   settleChances(ctx)
   settleVisit(ctx)
+  keepRegister(before.date, before.time)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
   const participants = partnersIn(ledger)
@@ -237,13 +272,16 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
     relationships.set({ ...state, last })
   }
   advancePills(ctx)
-  if (closingCast.length !== 1) return
+  if (closingCast.length !== 1) {
+    for (const npc of groupTold(closingCast, ledger)) apply(npc, { readerTold: true }, label, before.date)
+    return
+  }
   const npc = closingCast[0]
   const key = charKeyOf(npc.firstName, npc.lastName)
   const transcript = sceneLines(before)
-  const date = formatNumericGameDate(before.date, before.calendar.season)
-  if (!involved(before.charInfo[npc.charId]) && !involved(characterInfo(npc.charId))
-    && !transcript.some(line => intimate.test(line.text))) return
   const lines = transcript.filter(line => line.speaker === key)
-  apply(npc, said(npc, ledger, lines.map(line => line.text), before.date), date)
+  const effects = said(npc, ledger, lines.map(line => line.text), before.date)
+  if (!involved(before.charInfo[npc.charId]) && !involved(characterInfo(npc.charId))
+    && !transcript.some(line => intimate.test(line.text))) return apply(npc, effects.readerTold ? { readerTold: true } : {}, label, before.date)
+  apply(npc, effects, label, before.date)
 }

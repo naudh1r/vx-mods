@@ -13,7 +13,14 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const info = useCharacterInfo(charId)
   const cycle = npc && now && shownCycle(npc, info, now.date, state)
   const choice = npc && knownPreference(npc, state)
-  const pregnant = now && Object.hasOwn(state.told, charId) ? expecting(charId, now.date, state) : undefined
+  const pregnant = now && !state.endings[charId] && Object.hasOwn(state.told, charId) ? expecting(charId, now.date, state) : undefined
+  const decision = state.decisions[charId]
+  const standing = !decision?.known ? 'Undecided'
+    : standings[decision.what]
+  const ending = state.endings[charId]
+  const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
+  // Hers to say: until she has, the tab stands as it did.
+  const before = ending?.knew && !ending.known ? ending.before : undefined
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
@@ -35,14 +42,26 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {pregnant && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {pregnant.week}</strong>
-        <span>Told you on {state.told[charId]}</span>
+        <span>Told you on {state.told[charId]} · {standing}</span>
       </div>}
-      {!pregnant && cycle && (state.sharedCycles[charId] === true
+      {before && now && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Pregnancy</h4>
+        <strong>Pregnant, week {Math.floor(Math.max(0, now.date - before.since - before.paused) / 7) + 1}</strong>
+        <span>Told you on {before.told} · {before.what ? standings[before.what] : 'Undecided'}</span>
+      </div>}
+      {over && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Pregnancy</h4>
+        <strong>Ended</strong>
+        <span>{over.date}</span>
+      </div>}
+      {!pregnant && !before && cycle && (state.sharedCycles[charId] === true
         ? <CycleTracker cycle={cycle} />
         : <div className="vu-contact-field"><h4 className="vu-contact-sub">Cycle tracker</h4><strong>Not shared</strong></div>)}
     </Card>
   )
 }
+
+const standings = { register: 'Registered', hide: 'Not registered', end: 'Ending it' } as const
 
 export const privateTab: ContactTab = {
   id,

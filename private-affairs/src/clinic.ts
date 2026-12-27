@@ -1,4 +1,4 @@
-import { botSays, clock, gameFacts, type ModBackground, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
+import { botSays, clock, formatNumericGameDate, gameFacts, type ModBackground, type ModHooks, type RelaxRow, type SlotSettled } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import day from './clinic/day.webp'
 import dayRain from './clinic/day-rain.webp'
@@ -6,6 +6,7 @@ import night from './clinic/night.webp'
 import nightRain from './clinic/night-rain.webp'
 import { daysAlong, reader, slotOf } from './conception'
 import { ownCycle } from './cycle'
+import { checkupDue, finish, mayEnd } from './decide'
 import { id } from './mod'
 import { relationships, type State } from './preferences'
 import { queasy } from './sickness'
@@ -42,19 +43,28 @@ function reasons(date: number, state: State) {
   }
 }
 
+const quietLine = 'A nurse calls your name before you have sat down for long. She stays with you the whole time, and by noon it is over.'
+const checkupLine = 'You wait on one of the green chairs until a nurse calls your name. She checks your blood pressure, asks how you have been sleeping and writes it all down.'
+
 export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   if (time !== 0 || !gameFacts().playthroughId) return []
-  const why = reasons(date, relationships.read())
-  if (!why.queasy && !why.late && !why.cold) return []
-  return [{
-    label: 'Go to Student Health',
+  const state = relationships.read()
+  const why = reasons(date, state)
+  const along = daysAlong(state, reader, date)
+  const row = (visitFor: State['visitFor'], label: string, line: string): RelaxRow => ({
+    label,
     line,
     picture: pictures,
     onPick() {
       const now = clock()
-      if (now) relationships.set({ ...relationships.read(), visit: slotOf(now.date, now.time) })
+      if (now) relationships.set({ ...relationships.read(), visit: slotOf(now.date, now.time), visitFor })
     }
-  }]
+  })
+  return [
+    ...(state.appointment && along !== undefined && mayEnd(along) ? [row('end', 'Go to your appointment', quietLine)] : []),
+    ...(checkupDue(state, date) ? [row('checkup', 'Go to your check-up', checkupLine)]
+      : why.queasy || why.late || why.cold ? [row(undefined, 'Go to Student Health', line)] : [])
+  ]
 }
 
 /** The result of this morning's visit, and what it leaves her knowing. */
@@ -86,8 +96,20 @@ export function settleVisit({ before }: SlotSettled) {
   let state = relationships.read()
   if (String(cold) !== String(state.cold)) relationships.set(state = { ...state, cold })
   if (state.visit === undefined) return
-  const { lines, found } = results(before.date, state)
   const now = state.visit === slotOf(before.date, before.time)
-  relationships.set({ ...state, visit: undefined, ...(now && found ? { known: true } : {}) })
+  if (now && state.visitFor === 'end' && state.known) {
+    relationships.set({ ...state, visit: undefined, visitFor: undefined })
+    finish(reader, formatNumericGameDate(before.date, before.calendar.season))
+    botSays(id, ['Thank you for coming in today. Everything went as it should.',
+      'Rest tonight, and write to us if anything feels wrong. You can come and talk to somebody here any time you like.'])
+    return
+  }
+  const { lines, found } = results(before.date, state)
+  // Any visit while registered is a check-up.
+  const own = state.decisions[reader]
+  const along = daysAlong(state, reader, before.date)
+  const seen = now && own?.what === 'register' && along !== undefined
+    ? { decisions: { ...state.decisions, [reader]: { ...own, seen: along, nagged: undefined } } } : {}
+  relationships.set({ ...state, visit: undefined, visitFor: undefined, ...seen, ...(now && found ? { known: true } : {}) })
   if (now) botSays(id, lines)
 }
