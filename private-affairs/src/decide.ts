@@ -69,6 +69,8 @@ export function quietLine(npc: Character, date: number): string | undefined {
 /** Whether something she settled has not reached the reader, who knows she was pregnant. */
 export function hasNews(charId: string, state: State = relationships.read()): boolean {
   if (has(state.endings, charId)) return state.endings[charId].knew && !state.endings[charId].known
+  // What she meant to do about registering is nothing to tell once she has been expelled for it.
+  if (has(state.away, charId) && state.decisions[charId]?.what !== 'end') return false
   return has(state.told, charId) && has(state.decisions, charId) && !state.decisions[charId].known
 }
 

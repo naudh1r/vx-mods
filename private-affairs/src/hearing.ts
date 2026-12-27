@@ -2,7 +2,7 @@ import { character, characterInfo, clock, formatNumericGameDate, freeForInvitati
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { latest, longDate } from './letters'
-import { lastDayOf } from './away'
+import { lastDays } from './away'
 import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
 import { heardOf } from './rumors'
@@ -317,11 +317,13 @@ function aloneStays(carrier: string, date: number): boolean {
 
 const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
 
-/** Her last day, for the nth to be told to leave today. */
-function lastDay(date: number, nth: number): string {
-  const free: number[] = []
-  for (let day = lastDayOf(date); free.length < nth; day++) if (!Object.values(relationships.read().away).some(one => one.last === day)) free.push(day)
-  return `Her last day is ${longDate(free[nth - 1], clock()!.season)}.`
+/** Whoever this morning's hearings tell to leave while the reader stays, in the order they are filed. */
+function toldToLeave(date: number): string[] {
+  const hearing = atHearing()
+  if (hearing ? expels(hearing) : heldOn(date, true).length) return []
+  const hers = hearing ? onlyHers(hearing) : []
+  const alone = heldOn(date, false)
+  return Object.keys(relationships.read().cases).filter(carrier => hers.includes(carrier) || (alone.includes(carrier) && !aloneStays(carrier, date)))
 }
 
 /** What the closing report says of a hearing held this morning. */
@@ -334,14 +336,16 @@ export function hearingReport(ctx: SlotReport): SceneLine[] {
   const called = calledIn(hearing?.carriers ?? [])
   const absent = missed(ctx)
   const alone = time === 0 ? heldOn(date, false).filter(carrier => has(state.told, carrier)) : []
+  const last = lastDays(toldToLeave(date), date)
+  const lastDay = (carrier: string) => has(last, carrier) ? ` Her last day is ${longDate(last[carrier], clock()!.season)}.` : ''
   return [
     ...(hearing ? [expels(hearing) ? status(!called.length ? 'The Dean has expelled you.' : herGoes(hearing) ? `The Dean has expelled you and ${called.map(nameOf).join(' and ')}.`
       : `The Dean has expelled you. ${called.map(nameOf).join(' and ')} can stay, and the pregnancy is registered.`, 'negative')
-      : onlyHers(hearing).length ? status(`The Dean let you stay, but ${called.map(nameOf).join(' and ')} has to leave VU. ${lastDay(date, 1)}`, 'negative')
+      : onlyHers(hearing).length ? status(`The Dean let you stay, but not everybody was as lucky.${called.map(carrier => ` ${nameOf(carrier)} has to leave VU.${lastDay(carrier)}`).join('')}`, 'negative')
       : status('The Dean let you stay. The pregnancy is registered, and the hearing goes on your record.', 'positive')]
       : absent.length ? [status(`You didn’t go to your hearing. The Dean decided without you, and you’re expelled.${calledIn(absent).map(carrier => ` ${nameOf(carrier)} went in alone, and ${aloneStays(carrier, date) ? 'can stay' : 'is expelled too'}.`).join('')}`, 'negative')] : []),
     ...alone.map(carrier => aloneStays(carrier, date) ? status(`${nameOf(carrier)} had her hearing this morning. The Dean let her stay.`, 'positive')
-      : status(`${nameOf(carrier)} had her hearing this morning. The Dean decided she has to leave VU. ${lastDay(date, alone.filter(one => !aloneStays(one, date)).indexOf(carrier) + 1)}`, 'negative')),
+      : status(`${nameOf(carrier)} had her hearing this morning. The Dean decided she has to leave VU.${lastDay(carrier)}`, 'negative')),
     ...(time === 0 ? heldOn(date, false).filter(carrier => !has(state.told, carrier) && characterInfo(carrier)?.nameKnown && !aloneStays(carrier, date)) : [])
       .map(carrier => status(`${nameOf(carrier)} has to leave VU. Nobody seems to know why.`))
   ]
@@ -400,6 +404,9 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
 /** What an opening is told of a hearing that is due, or has just been held. */
 export function openingBlock(date: number, time: number): string {
   if (time === 0 && heldOn(date, true).length) return 'HEARING\nThe reader has a hearing with the Dean of Students at 10 this morning, over a pregnancy that was never registered. It has not happened yet. Let the narration touch on it in a line, without saying how it will go.\n\n'
-  return time === 1 && (atHearing() || relationships.read().sat?.on === date) ? 'HEARING\nWhat was said and decided at the hearing this morning stays between those who were in the room. The narration may show how it left the reader. No post, and no text from anybody who was not there, may mention or hint at the hearing.\n\n' : ''
+  // Written while the morning is still being settled, so what it came to is said here.
+  const leaving = time === 1 ? toldToLeave(date) : []
+  const gone = leaving.length ? `HAS TO LEAVE\n${leaving.map(carrier => `${nameOf(carrier)} was expelled from Venus University this morning, goes to no more classes and has until ${longDate(lastDays(leaving, date)[carrier], clock()!.season)} to pack.${has(relationships.read().told, carrier) ? '' : ' Why is something the reader does not know, so nobody says it.'}`).join('\n')}\nNothing here goes on as if this had not happened.\n\n` : ''
+  return gone + (time === 1 && (atHearing() || relationships.read().sat?.on === date) ? 'HEARING\nWhat was said and decided at the hearing this morning stays between those who were in the room. The narration may show how it left the reader. No post, and no text from anybody who was not there, may mention or hint at the hearing.\n\n' : '')
 }
 

@@ -24,10 +24,15 @@ const listed = (names: readonly string[]) => names.length < 2 ? names.join('') :
 
 const awayOf = (charId: string, state: State): Away | undefined => has(state.away, charId) ? state.away[charId] : undefined
 
+/** Whether the reader has heard from her of the pregnancy, which may be over by now. */
+const knew = (charId: string, state: State) => has(state.told, charId) || (has(state.endings, charId) && state.endings[charId].knew)
+/** Whether they still write to the reader and come by. */
+const close = ({ stand }: Away) => stand === 'money' || stand === 'heart' || stand === 'seen'
+
 /** Whether somebody means enough to the reader, and knows it, for a goodbye. */
 function partsWith(charId: string, state: State): boolean {
   const flags = characterInfo(charId)?.flags
-  return !!flags && !flags.blocked && (has(state.told, charId) || flags.isLover)
+  return !!flags && !flags.blocked && (knew(charId, state) || flags.isLover)
 }
 
 /** Whose tram goes tonight, while the evening is still the reader's to spend. */
@@ -89,9 +94,10 @@ function nowOf(ledger: object | null): string | undefined {
 
 type Slot = Pick<SlotReport, 'before' | 'closingCast'>
 const ordinary = ({ before }: Slot) => !before.replaying && !before.createdScene
-/** Whoever leaves this evening without the reader having come. */
-const unseen = ({ before, closingCast }: Slot, state: State): string[] => before.time !== 1 ? [] : Object.keys(state.away).filter(charId =>
-  state.away[charId].last === before.date && !state.away[charId].stand && atGoodbye()?.who !== charId && !closingCast.some(npc => npc.charId === charId))
+/** Whoever leaves this evening with no goodbye at the stop. */
+const unseen = ({ before }: Slot, state: State): string[] => before.time !== 1 ? [] : Object.keys(state.away).filter(charId =>
+  state.away[charId].last === before.date && !state.away[charId].stand && atGoodbye()?.who !== charId)
+const beside = ({ closingCast }: Slot, charId: string) => closingCast.some(npc => npc.charId === charId)
 
 const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
 
@@ -106,15 +112,20 @@ export function awayReport(ctx: SlotReport): SceneLine[] {
     ...(goodbye ? [goodbye.choice === 'with' ? status(`You gave up your seat at VU and left with ${name}.`)
       : status(`${name} took the last tram out of Veridan tonight.${goodbye.choice === 'over' ? ' You let her go.' : ' You promised to stay in touch.'}`, goodbye.choice === 'over' ? 'negative' : 'positive')] : []),
     ...unseen(ctx, state).filter(charId => characterInfo(charId)?.nameKnown).map(charId =>
-      partsWith(charId, state) ? status(`${nameOf(charId)} left Veridan tonight. You never said goodbye.`, 'negative') : status(`${nameOf(charId)} has left VU for good.`))
+      beside(ctx, charId) ? status(`${nameOf(charId)} took the last tram out of Veridan tonight, straight from being with you.`)
+        : partsWith(charId, state) ? status(`${nameOf(charId)} left Veridan tonight. You never said goodbye.`, 'negative') : status(`${nameOf(charId)} has left VU for good.`))
   ]
 }
 
-/** The last day of whoever is told on `date` that they have to leave, no two on the same one. */
-export const lastDayOf = (date: number, state: State = relationships.read()): number => {
-  let last = date + packing
-  while (Object.values(state.away).some(one => one.last === last)) last++
-  return last
+/** The last day of each of those told on `date` that they have to leave, no two on the same one. */
+export function lastDays(told: readonly string[], date: number, state: State = relationships.read()): Record<string, number> {
+  const taken = new Set(Object.values(state.away).map(({ last }) => last))
+  return Object.fromEntries(told.map(charId => {
+    let last = date + packing
+    while (taken.has(last)) last++
+    taken.add(last)
+    return [charId, last]
+  }))
 }
 
 function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]): boolean {
@@ -143,7 +154,7 @@ export function settleAway(ctx: SlotSettled) {
   for (const [carrier, { verdict }] of Object.entries(relationships.read().cases)) {
     const state = relationships.read()
     if (!verdict || has(state.away, carrier) || !character(carrier)) continue
-    const last = lastDayOf(date, state)
+    const last = lastDays([carrier], date, state)[carrier]
     const name = nameOf(carrier)
     if (change(carrier, { how, now: fallback, here: { from: date, to: last, room: true, why: `${name} has until ${longDate(last, season)} to pack and leave, goes to no more classes, and lives in her dorm room until then.` } })) {
       relationships.set({ ...state, away: { ...state.away, [carrier]: { last } } })
@@ -162,11 +173,16 @@ export function settleAway(ctx: SlotSettled) {
   }
   for (const charId of unseen(ctx, relationships.read())) {
     if (!partsWith(charId, relationships.read())) continue
+    if (beside(ctx, charId)) {
+      put(charId, { stand: 'seen' })
+      continue
+    }
     put(charId, { stand: 'missed' })
     addMemory(id, charId, { date, type: 'hated', desc: 'the reader never came to say goodbye on the night she had to leave' })
   }
-  for (const [charId, { last, stand, visit }] of Object.entries(relationships.read().away)) {
-    if (date < last || (visit !== undefined && date < visit) || (stand !== 'money' && stand !== 'heart') || characterInfo(charId)?.flags.blocked) continue
+  for (const [charId, one] of Object.entries(relationships.read().away)) {
+    const { last, visit } = one
+    if (date < last || (visit !== undefined && date < visit) || !close(one) || characterInfo(charId)?.flags.blocked) continue
     const next = nextVisit(charId, Math.max(date, last), relationships.read().term)
     if (next !== undefined && !change(charId, { here: { from: next, to: next, why: `${nameOf(charId)} has moved away from Veridan and is back only for today, to see the reader. She takes the last tram home tonight.` } })) continue
     put(charId, { visit: next ?? semesterDays })
@@ -181,22 +197,25 @@ const standsAs: Record<NonNullable<Away['stand']>, string> = {
   money: 'The reader has promised to help her with money every week.',
   heart: 'The reader has no money to send, and has promised to be there for her.',
   over: 'The reader let her go the night she left, and she expects nothing of them.',
+  seen: 'She spent her last evening with the reader. Nothing was promised, and she would like to stay in touch.',
   missed: 'The reader never came to say goodbye, and she has not forgotten it.'
 }
 
 /** What a scene or a text of theirs is told of it, or undefined for anybody who has nothing to leave. */
-export function awayLine(npc: Character, date: number, state: State = relationships.read()): string | undefined {
+export function awayLine(npc: Character, date: number, state: State = relationships.read(), group = false): string | undefined {
   const away = awayOf(npc.charId, state)
   if (!away) return undefined
   const name = npc.firstName
   const { They } = PRONOUNS[genderOf(npc)]
-  const why = has(state.told, npc.charId) ? 'The hearing was over her pregnancy, which was never registered, and the reader knows it.' : 'The hearing was over a pregnancy the reader knows nothing of. If asked why, she says she would rather not talk about it.'
+  const why = knew(npc.charId, state) ? 'The hearing was over her pregnancy, which was never registered, and the reader knows it.'
+    : group ? 'She has not told the reader or anybody else here why. If asked, she says she would rather not talk about it.'
+    : 'The hearing was over her pregnancy, which was never registered. Until she has told the reader of it herself, she says only that she would rather not talk about why.'
   return `${why} ${date <= away.last ? `She leaves on ${longDate(away.last, clock()?.season ?? 'spring')}, in the evening.` : `${away.stand ? standsAs[away.stand] : ''} She knows best what her days are like now.`} Being expelled is final: nobody can appeal it, and ${name} never studies at Venus University again. ${They} may be sad, angry or relieved, but has a plan of her own and is never helpless or pitiful.`
 }
 
 /** The same for a scene or a text that says nothing of her pregnancy, which would have brought it. */
-export const awayLines = (npc: Character, date: number): string[] =>
-  expecting(npc.charId, date)?.stage === 'told' ? [] : [awayLine(npc, date) ?? []].flat()
+export const awayLines = (npc: Character, date: number, group = false): string[] =>
+  expecting(npc.charId, date)?.stage === 'told' ? [] : [awayLine(npc, date, relationships.read(), group) ?? []].flat()
 
 /** What a post or a text sent unasked is told. */
 export const awayNote = (npc: Character, date: number, state: State = relationships.read()): string[] => {
@@ -207,7 +226,7 @@ export const awayNote = (npc: Character, date: number, state: State = relationsh
 /** What somebody who has left texts the reader about by themself, if this is a day for it. */
 export function awayNews(charId: string, date: number, time: number, state: State): string | undefined {
   const away = awayOf(charId, state)
-  if (!away || (away.stand !== 'money' && away.stand !== 'heart')) return undefined
+  if (!away || !close(away)) return undefined
   if (date === away.last + 1) return 'letting the reader know that she got there last night, and what it is like so far'
   return away.visit === date && time === 0 ? 'telling the reader that she is in Veridan just for today, and that she wants to see them' : undefined
 }
@@ -221,7 +240,7 @@ export function awayBlock(date: number, time: number): string {
   const goodbye = atGoodbye()
   const gone = time === 0 ? on(date - 1) : []
   return tonight.length ? `LEAVING TONIGHT\n${listed(tonight)} has to leave Veridan for good on the last tram tonight. It has not happened yet, and the reader has not said goodbye. Let the narration touch on it in a line.\n\n`
-    : gone.length ? `GONE\n${listed(gone)} left Veridan for good last night${goodbye ? ', and the reader was there to see it' : ''}. The narration may touch on her being gone.\n\n` : ''
+    : gone.length ? `GONE\n${listed(gone)} left Veridan for good last night${goodbye ? `, and the reader was there to see it. ${settledAs[goodbye.choice](nameOf(goodbye.who))}` : '.'} The narration may touch on her being gone.\n\n` : ''
 }
 
 /** Where it stands, as the reader's own page has it. */
@@ -233,7 +252,7 @@ export function awayStanding(charId: string, date: number, state: State): string
   return date <= away.last && !away.stand ? `Leaves ${day}` : `Left ${day}${away.stand ? ` · ${standing[away.stand]}` : ''}`
 }
 const standing: Record<NonNullable<Away['stand']>, string> = {
-  money: 'You promised to help her with money', heart: 'You promised to be there for her', over: 'You let her go', missed: 'You never said goodbye'
+  money: 'You promised to help her with money', heart: 'You promised to be there for her', over: 'You let her go', seen: 'You were with her until her tram', missed: 'You never said goodbye'
 }
 
 /** Leaving with somebody ends the reader's time at the university as well. */

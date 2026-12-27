@@ -441,7 +441,7 @@ hearing of her own. She never studies at VU again.
 - **The last evening.** A window opens by itself: go with her, help her with money, just be there for her, or let her go. It
   opens again from the tram button on the landing. Each is said to her in a scene at the tram stop that takes the evening.
   Going with her ends the game with a goodbye of its own. Spending the evening on anything else leaves her without one, and she
-  remembers it. Nobody asks for a goodbye over somebody who never told the player and is no lover.
+  remembers it, unless it is spent with her. Nobody asks for a goodbye over somebody who never told the player and is no lover.
 - **Afterwards.** She has moved away as a graduate has: she texts and posts, her memories stay, and everybody's prompts know how
   she left. What she does now comes from the goodbye. Somebody promised support texts the next day and comes by for a Saturday
   every two to three weeks. Somebody let go is no longer a partner and never texts first.

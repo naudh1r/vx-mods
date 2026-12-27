@@ -227,9 +227,10 @@ export type Case = { letters: Letter[]; until: number; late?: true; hearing?: nu
 export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' | 'father' | 'with'; who: string[]; by?: string; gone?: true }
 /**
  * Somebody expelled while the reader stayed. `last` is their last day at VU, `stand` how the reader has
- * left it with them, `missed` being that they never said goodbye, and `visit` the next day they come by.
+ * left it with them, `missed` being that they never said goodbye
+ * and `seen` that they spent that evening together and promised nothing, and `visit` the next day they come by.
  */
-export type Away = { last: number; stand?: 'money' | 'heart' | 'over' | 'missed'; visit?: number }
+export type Away = { last: number; stand?: 'money' | 'heart' | 'over' | 'missed' | 'seen'; visit?: number }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true
@@ -260,7 +261,7 @@ function openCase(v: unknown): v is Case {
 function awayFrom(v: unknown): v is Away {
   if (!v || typeof v !== 'object') return false
   const { last, stand, visit } = v as Away
-  return Number.isSafeInteger(last) && optional(visit) && (stand === undefined || ['money', 'heart', 'over', 'missed'].includes(stand))
+  return Number.isSafeInteger(last) && optional(visit) && (stand === undefined || ['money', 'heart', 'over', 'missed', 'seen'].includes(stand))
 }
 
 /** What a reply let him know, to be filed once he can read it. */

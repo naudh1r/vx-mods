@@ -115,6 +115,30 @@ it('has somebody stood by come back on a Saturday, texting first, and somebody l
   expect([game().charInfo.ann.flags.isLover, game().charInfo.ann.left?.quiet, texts(last + 1, 0)]).toEqual([false, true, undefined])
 })
 
+it('keeps in touch with somebody who spent the evening with the reader anyway, and into the next semester', () => {
+  start()
+  settle()
+  at(last, 1)
+  slotSettled({ ...ctx(), closingCast: [cast[0]] }, spendPackage)
+  expect([state().away.ann.stand, remembered]).toEqual(['seen', []])
+  const [semester] = [{ index: 1, chars: ['bea'], alumni: ['ann'], classes: {}, occasions: [], jobClosures: {}, weather: [], before: { history: {}, playerSchedule: {}, events: [] },
+    profiles: { bea: settled, ann: { ...settled, schedule: {}, pursuing: 'resting', left: { how: 'was expelled' } } } }]
+  const { leavers: _gone, ...save } = JSON.parse(JSON.stringify(game().toGameSave())) as GameSave
+  relationships.set({ ...state(), away: { ann: { last: last - 210, stand: 'heart' } } })
+  game().loadSave({ ...save, ex: JSON.parse(JSON.stringify(game().toGameSave())).ex, semester: '2' }, { ...record, semesters: { 2: semester } }, characters)
+  at(3, 1)
+  settle()
+  const { visit } = state().away.ann
+  expect([visit! % 7, charAwayNow('ann', visit!), charAwayNow('ann', visit! + 1)]).toEqual([5, false, true])
+})
+
+it('gives two who are told on the same morning a day each', () => {
+  start()
+  relationships.set({ ...state(), pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } }, told: { ann: '2/13', bea: '2/13' }, cases: { ...state().cases, bea: state().cases.ann } })
+  settle()
+  expect(state().away).toEqual({ ann: { last }, bea: { last: last + 1 } })
+})
+
 it('ends the game for a reader who goes along', () => {
   start()
   settle()
