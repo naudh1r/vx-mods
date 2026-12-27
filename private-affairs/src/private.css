@@ -21,8 +21,16 @@
   font: 16px/1.5 var(--font-body);
 }
 
+.pa-owned:empty::before {
+  content: 'Nothing from Velvet yet.';
+}
+
 .pa-encounters:empty::before {
   content: 'No encounters recorded yet.';
+}
+
+.pa-owned:empty::before,
+.pa-encounters:empty::before {
   grid-column: 1 / -1;
   color: var(--vu-text-muted);
   font: 16px/1.5 var(--font-body);

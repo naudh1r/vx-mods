@@ -21,21 +21,24 @@ function Encounter({ charId, date }: { charId: string; date: string }) {
 
 function PlayerPanel({ itemCount }: ProfileTabProps) {
   const { last, classic, premium } = relationships.use()
+  const count = (item: string) => itemCount(`mod:${id}:${item}`)
+  const owned = velvet.items.filter(item => count(item.id) > 0)
+  const open = [classic && `${classic} classic`, premium && `${premium} premium`].filter(Boolean)
   return (
     <>
       <HabitSetting />
       <PillStatus itemCount={itemCount} />
       <PregnancyStatus />
       <PlayerCycle />
-      <div className="vu-bb-section">Open packs · {classic} classic · {premium} premium remaining</div>
+      {open.length > 0 && <div className="vu-bb-section">Open packs · {open.join(' · ')} left</div>}
       <div className="vu-bb-section">Velvet · Packages owned</div>
-      <div className="vu-bb-tallies">
-        {velvet.items.map(item => (
+      <div className="vu-bb-tallies pa-owned">
+        {owned.map(item => (
           <div className="vu-bb-tally" key={item.id}>
             <span className="vu-bb-tally-label">
               {item.name}{item.id === 'classic' || item.id === 'premium' ? ' · 3 per pack' : ''}
             </span>
-            <span className="vu-bb-tally-value">{itemCount(`mod:${id}:${item.id}`)}</span>
+            <span className="vu-bb-tally-value">{count(item.id)}</span>
           </div>
         ))}
       </div>
