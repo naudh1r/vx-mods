@@ -1,6 +1,7 @@
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { bunnybotSays } from '@vx/modkit/renderer'
 import { npcPills, pillField, remaining } from '../src/pills'
+import { PeriodStatus } from '../src/LandingStatus'
 import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
 import { moodIndexOf, MOOD_CYCLE_LENGTH } from '@game/src/renderer/prompts/moods'
 import { createElement } from 'react'
@@ -34,10 +35,11 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
-  return { sceneField, rosterIds: () => game().chars, useSceneActive: () => false, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  return { useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
+let landingOption = true
 const game = useGameStore.getState
 const photo = { 'photo-feature': { v: '1', data: { build: 'toned' } } }
 beforeEach(() => {
@@ -663,4 +665,18 @@ it('rejects cut evidence, group misattribution and duplicate settlement', () => 
   expect(relationships.read().outcomes.partner.condom).toBe('unclear')
   expect(relationships.read().outcomes.other).toBeUndefined()
   expect(game().inventory[0].count).toBe(1)
+})
+
+it('labels only the player’s own period, on the date the landing shows', () => {
+  const label = (date: number) => renderToStaticMarkup(createElement(PeriodStatus, { Status: ({ children }) => children, date }))
+  freshRun('she')
+  relationships.set({ ...relationships.read(), offset: 0 })
+  expect([29, 30, 33, 34].map(date => label(date) !== '')).toEqual([false, true, true, false])
+  landingOption = false
+  expect(label(30)).toBe('')
+  landingOption = true
+  for (const pronouns of ['he', 'they'] as const) {
+    freshRun(pronouns)
+    expect(Array.from({ length: 30 }, (_, date) => label(date)).join('')).toBe('')
+  }
 })

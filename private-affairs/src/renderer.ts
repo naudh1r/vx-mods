@@ -2,6 +2,7 @@ import { items, offerLine, clearOffer } from './Items'
 import { supply } from './encounters'
 import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
+import { PeriodStatus } from './LandingStatus'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
@@ -38,6 +39,7 @@ registerHooks(id, {
   inventoryAction,
   gameEntered: () => { initializeCycle(); initializePills() },
   profileTab: playerTab,
+  landingStatus: PeriodStatus,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
   slotSettled,

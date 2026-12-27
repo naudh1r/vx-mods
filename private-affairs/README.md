@@ -2,9 +2,9 @@
 
 By naudh1r. Standalone development mod for Venus University 0.9.4.
 
-Requires a game build with `shopVendor`, `profileTab` and `inventoryAction`. Use the
-fork's `main-next` integration including `hooks/inventory-actions` and the
-editor field placement change. Rebuild the game and the kit before loading
+Requires a game build with `shopVendor`, `profileTab`, `inventoryAction` and `landingStatus`. Use the
+fork's `main-next` integration including `hooks/inventory-actions`,
+`hooks/landing-status` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -142,6 +142,10 @@ can misinterpret a statement. Discovery is independent of protection preference.
 | 16 | Post-ovulation | Moderate |
 | 17–23 | Post-ovulation | Very low |
 | 24–30 | PMS | Very low |
+
+On days 1–4 the landing adds **ON PERIOD** to the line under the date, after any
+cold. It follows the date shown there and only ever covers the player's own
+cycle. Switch off **Show period on the landing** in the mod's options to hide it.
 
 These are game balance indicators only. This phase makes no pregnancy
 rolls and changes no moods, stats, affection, schedules or period events.
