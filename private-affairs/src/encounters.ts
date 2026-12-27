@@ -39,7 +39,7 @@ export function classify(request: StructuredRequest, keys: readonly string[]) {
     partner: { type: 'string', enum: keys },
     kind: { type: 'string', enum: ['vaginal', 'other', 'nonpenetrative', 'unclear'] },
     condom: { type: 'string', enum: ['classic', 'premium', 'reader', 'partner', 'unknown_source', 'none', 'unclear'] },
-    broke: { type: 'boolean' }, actLine: { type: 'string' }, condomLine: { type: 'string' }
+    broke: { type: 'boolean' }, actLine: { type: 'string' }, condomLine: { type: 'string' }, bareLine: { type: 'string' }
   }
   const rows = { type: 'array', items: {
     type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false
@@ -49,7 +49,7 @@ export function classify(request: StructuredRequest, keys: readonly string[]) {
     type: 'object', additionalProperties: false, required: ['item', 'quote'],
     properties: { item: { type: 'string', enum: ['oil', 'lubricant'] }, quote: { type: 'string' } }
   } }
-  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter: one round of sex is one row, however many lines describe it. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. broke is true only if a worn condom broke or slipped off during sex, never one torn while opening it; still report its supplier under condom. Ignore plans, offers, refusals, memories and preferences.`
+  const rule = `For ${field} return [] unless acts records sex with the reader. One row per partner and distinct completed encounter: one round of sex is one row, however many lines describe it. Copy a complete narration or partner line verbatim (no speaker prefix) from SCENE SO FAR for actLine, and similarly for condomLine or empty if unknown. vaginal requires explicit vaginal penetration, other means other penetration. For confirmed condom use report supplier (classic/premium for reader's known type, reader for unspecified type, partner for partner's own, unknown_source if unclear). none requires explicit absence during the act. Otherwise unclear. broke is true only if a worn condom broke or slipped off during sex, never one torn while opening it; still report its supplier under condom. bareLine is, copied the same way, the line in which he finishes inside a vagina with no condom on at that moment, whether it was taken off earlier in the round or none was ever mentioned. It is empty if he wore one, pulled out, finished elsewhere, or only the reader's own words say so. Ignore plans, offers, refusals, memories and preferences.`
     + (extra ? ` For ${accessoryField}, return [] unless the reader's own massage oil or lubricant was actually applied. Report one per opened bottle, with a complete verbatim narration line confirming use and ownership. Ignore offers.` : '')
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [field]: rows, ...(extra ? { [accessoryField]: items } : {}) },
@@ -102,7 +102,13 @@ function owned(ctx: Pick<Judged, 'before'>, text: string) {
   return /\b(?:your|reader['’]s)\b/i.test(text) || !!name && text.toLowerCase().replaceAll('’', "'").includes(name + "'s")
 }
 
-const absent = /\b(?:without (?:(?:a|any|the|your|his|her) )?(?:condoms?|rubbers?|protection)|no (?:condoms?|rubbers?|protection)|unprotected|condomless|nothing between)\b/i
+/** Whether a line has the reader's own condom in it, and not only somebody else's put on them. */
+function ownCondom(ctx: Pick<Judged, 'before'>, text: string) {
+  const [, whose] = /\b(your|[\w-]+['’]s)\s+(?:\w+\s+){0,3}(?:condoms?|rubbers?)\b/i.exec(text) ?? []
+  return !!whose && (whose.toLowerCase() === 'your' || owned(ctx, whose))
+}
+
+const absent = /\b(?:without (?:(?:a|any|the|your|his|her) )?(?:condoms?|rubbers?|protection)|no (?:condoms?|rubbers?|protection)|unprotected|condomless|nothing between|(?:not|never|isn't|aren't|wasn't|weren't) wearing (?:(?:a|any|the) )?(?:condom|rubber|protection))\b/i
 const declined = /\b(?:not|never|\w+n't)\s+(?:\w+\s+){0,3}(?:need|use|wear|bother|put|roll|get)\b|\b(?:refus|declin)\w+\b/i
 const insisted = /\b(?:not|never|\w+n't|refus\w+|won't)\b[^.!?]*\b(?:without|no (?:condoms?|protection)|unprotected)\b/i
 const elsewhen = /\b(?:next time|tomorrow|someday|one day|last (?:night|week|month|year|time)|yesterday|remember\w*|used to|imagin\w+|dream\w*|pretend\w*)\b/i
@@ -126,7 +132,54 @@ const vague = /\b(?:sleep\w*|slept|hook\w* up|spend the night|go to bed)\b/i
 const real = (line: string) => !line.includes('?') && !elsewhen.test(line)
 const saysNone = (line: string) => real(line) && absent.test(line) && !insisted.test(line)
 const saysUsed = (line: string) => real(line) && applied.test(line) && !absent.test(line) &&
-  !declined.test(line) && !proposed.test(line) && !discarded.test(line)
+  !declined.test(line) && !proposed.test(line) && !discarded.test(unwrapped(line))
+
+// A condom put on, and one taken off again. Whichever a line says last is how it leaves things.
+const putOn = /\b(?:roll\w*|puts?|putting|gets?|getting|slip\w*|slid\w*|slides?)\s+(?:(?:on|onto)\s+(?:[\w']+\s+){0,5}(?:condoms?|rubbers?|it|one)\b|(?:[\w']+\s+){0,5}(?:condoms?|rubbers?|it|one)\s+(?:back\s+)?(?:on|onto|over)\b|(?:[\w']+\s+){0,5}(?:condoms?|rubbers?)\s+down\b)/gi
+const takenOff = /\b(?:condom|rubber|latex)\b[^.!?,;]*\b(?:off|away|aside|gone|free|from you|floor|forgotten|remov\w*|discard\w*|toss\w*)\b|\b(?:off|rid of|remov\w*|discard\w*|strip\w*|peel\w*|ditch\w*|toss\w*)\b[^.!?,;]*\b(?:condom|rubber|latex)\b/gi
+const itOff = /\bit\b[^.!?,;]*\b(?:off|away|aside)\b|\b(?:off|rid of|remov\w*|discard\w*|peel\w*|ditch\w*|toss\w*)\b[^.!?,;]*\bit\b/gi
+const wrapper = /(?:\band\s+)?\b\w+\s+(?:the|its|an?)\s+(?:[\w']+\s+){0,2}(?:wrapper|foil|packet)\b[^.!?,;]*/gi
+/** A line without what becomes of the wrapper, as long as it has a condom besides. */
+function unwrapped(line: string): string {
+  const rest = line.replace(wrapper, '')
+  return /\b(?:condoms?|rubbers?|it|one)\b/i.test(rest) ? rest : line
+}
+const clothing = /\b(?:shirt|top|bra|panties|underwear|boxers|briefs|dress|skirt|jeans|pants|trousers|shorts|jacket|hoodie|sweater|socks?|blanket|sheets?|towel|robe)\b/i
+const another = /\b(?:another|new|fresh|second)\b/i
+const lastOf = (pattern: RegExp, line: string) => [...line.matchAll(pattern)].at(-1)?.index ?? -1
+
+const astray = (line: string) => !vaginal.test(line) && (/\banal\b/i.test(line) || (elsewhere.test(line) && !within.test(line.replace(elsewhere, ''))))
+// Not being able to hold back denies nothing.
+const denies = (line: string) => actDenied.test(line.replace(absent, '').replace(/\b(?:can't|cannot|couldn't|can not|could not) (?:hold|help|stop|last|keep)\b/gi, ''))
+const outside = /\b(?:on|onto|across|over)\s+(?:her|his|your)\s+(?:\w+\s+)?(?:stomach|belly|back|breasts?|chest|tits|face|ass|thighs?|skin)\b/i
+
+type Worn = { on: boolean; line?: string; count: number }
+
+/** Whether a condom is on after each line of the scene, the line that put on the last one, and how many there have been. */
+function wornThrough(scene: readonly string[], cited?: string): Worn[] {
+  let now: Worn = { on: false, count: 0 }
+  let known = false
+  return scene.map(whole => {
+    const line = unwrapped(whole)
+    known ||= /\b(?:condoms?|rubbers?|latex)\b/i.test(line)
+    if (!known || !real(line)) return now
+    const off = Math.max(lastOf(takenOff, line), clothing.test(line) ? -1 : lastOf(itOff, line))
+    const on = declined.test(line) || proposed.test(line.replace(/\breach\w*/gi, '')) || absent.test(line) ? -1
+      : Math.max(lastOf(putOn, line), off < 0 && (saysUsed(line) || whole === cited) ? 0 : -1)
+    if (on >= 0 && on > off) now = { on: true, line: whole, count: now.count + (!now.on || another.test(line) ? 1 : 0) }
+    else if (off >= 0 || saysNone(line)) now = { ...now, on: false }
+    return now
+  })
+}
+
+/** Whether `finish` can be without a condom: refused where the scene has one on by then, or him finishing elsewhere. */
+function bareAt(finish: string, scene: readonly string[], cited?: string): Worn | undefined {
+  if (!finish || !real(finish) || denies(finish) || otherAct.test(finish) || astray(finish)) return undefined
+  if ((withdrawal.test(finish) || outside.test(finish)) && !within.test(finish)) return undefined
+  if (/\b(?:condom|rubber|latex)\b/i.test(finish) && !absent.test(finish) && lastOf(takenOff, finish) < 0) return undefined
+  const worn = wornThrough(scene, cited)[scene.lastIndexOf(finish)]
+  return worn && !worn.on ? worn : undefined
+}
 
 type Claim = { source: unknown; act: string; line: string }
 
@@ -140,7 +193,7 @@ function protection(ctx: Judged, claim: Claim, claims: readonly Claim[], scene: 
     return scene.some(saysUsed) && claims.every(c => c.source === 'none' || c.source === 'unclear') ? 'unclear' : 'none'
   }
   if (source !== 'reader' && source !== 'classic' && source !== 'premium' && source !== 'partner' && source !== 'unknown_source') return 'unclear'
-  const usable = !!line && real(line) && !absent.test(line) && !declined.test(line) && !proposed.test(line) && !discarded.test(line)
+  const usable = !!line && real(line) && !absent.test(line) && !declined.test(line) && !proposed.test(line) && !discarded.test(unwrapped(line))
   const proof = usable ? line : saysUsed(act) ? act : ''
   if (!proof || (scene.some(saysNone) && claims.every(c => c.source !== 'none'))) return 'unclear'
   if (source === 'partner' || source === 'unknown_source') return source
@@ -222,13 +275,18 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
       const own = lines.filter(l => l.speaker === '' || l.speaker === row.partner).map(l => plain(l.text))
       return own.find(l => l === text) ?? (text.length >= 15 ? own.find(l => l.includes(text)) : undefined) ?? ''
     }
-    const act = find(row?.actLine)
+    const bare = find(row?.bareLine)
+    const act = find(row?.actLine) || bare
     if (!act) return []
-    return [{ partner: row.partner, kind: row.kind, source: row.condom, broke: row.broke === true, act, line: find(row.condomLine), id: plain(row.actLine) }]
+    return [{ partner: row.partner, kind: row.kind, source: row.condom, broke: row.broke === true, act, line: find(row.condomLine), bare, id: plain(row.actLine) || bare }]
   })
   // Pulling out is no word on condoms, though it makes a worn one unlikely.
   const wears = relationships.read().habit === 'condoms'
-  const silent = !lines.some(l => mentioned.test(l.text) || (wears && withdrawal.test(l.text)))
+  const quiet = !lines.some(l => mentioned.test(l.text))
+  const silent = quiet && !(wears && lines.some(l => withdrawal.test(l.text)))
+  // Which of the scene's condoms have been taken off the reader's packs, whoever they were worn with.
+  const gone = new Set<number>()
+  const own = (source: unknown) => source === 'reader' || source === 'classic' || source === 'premium'
   // A break the scene takes back was none. In company it does not say whose condom held.
   const held = closingCast.filter(npc => participants.has(charKeyOf(npc.firstName, npc.lastName))).length === 1
     && scene.some(l => intact.test(l)) && !scene.some(l => ruptured.test(l.replace(intact, '')))
@@ -241,22 +299,44 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
     const kinds = (Array.isArray(rows) ? rows : []).filter(row => row?.partner === key).map(row => row.kind)
     let result: Outcome | undefined
     let disputed = false
+    let bareInSilence = false
+    const pair = new Set([readerGenderOf(before.playerPronouns), genderOf(npc)])
     for (const claim of claims) {
       const { act, line, id: quote } = claim
-      const denied = actDenied.test(act.replace(absent, ''))
+      const denied = denies(act)
       if (claim.partner !== key || used.has(quote)) continue
-      const astray = !vaginal.test(act) && (/\banal\b/i.test(act) || (elsewhere.test(act) && !within.test(act.replace(elsewhere, ''))))
       const other = claim.kind === 'other' || claim.kind === 'nonpenetrative'
-      if (denied || !real(act) || (!other && (otherAct.test(act) || astray))) disputed = true
+      if (denied || !real(act) || (!other && (otherAct.test(act) || astray(act)))) disputed = true
       if (denied || !real(act)) continue
       // In company the model says whose act it was, unless the line names only somebody else.
-      const names = (one: Character) => ` ${act.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${one.firstName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `)
+      const names = (one: Character, text = act) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${one.firstName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `)
       if (!names(npc) && closingCast.some(one => one !== npc && names(one))
         && !lines.some(l => l.speaker === key && plain(l.text) === act)) continue
       const kind = other ? claim.kind
-        : claim.kind === 'vaginal' && !astray && (!(otherAct.test(act) || vague.test(act)) || /\b(?:vagina\w*|inside)\b/i.test(act)) ? 'vaginal' : 'unclear'
+        : claim.kind === 'vaginal' && !astray(act) && (!(otherAct.test(act) || vague.test(act)) || /\b(?:vagina\w*|inside)\b/i.test(act)) ? 'vaginal' : 'unclear'
       const again = claim.source !== 'none' && line ? settled.get(line) : undefined
+      const { bare: finish } = claim
+      const cited = own(claim.source) || claim.source === 'partner' || claim.source === 'unknown_source' ? line : undefined
+      const bare = !other && !claim.broke && !astray(act) && pair.has('male') && pair.has('female')
+        && (names(npc, finish) || !closingCast.some(one => one !== npc && names(one, finish))) ? bareAt(finish, scene, cited) : undefined
+      if (bare && quiet) bareInSilence = true
+      if (bare && !quiet) {
+        // One that came off was used up all the same, once.
+        const spends = bare.line && !again && !gone.has(bare.count) && (own(claim.source)
+          || ((claim.source === 'none' || claim.source === 'unclear') && ownCondom(ctx, bare.line) && !claims.some(c => own(c.source))))
+        const spent = spends ? ctx.spend(own(claim.source) && scene.some(l => l.toLowerCase().includes(String(claim.source))) ? String(claim.source) : 'reader') : undefined
+        used.add(quote)
+        if (spent && bare.line) {
+          gone.add(bare.count)
+          settled.set(bare.line, spent)
+          if (line) settled.set(line, spent)
+        }
+        const next: Outcome = { kind: 'vaginal', condom: 'none', percent: exposure(ctx, npc, 'vaginal', 'none'), ...(bare.line && participants.size === 1 ? { removed: true } : {}) }
+        if (!result || weight(next) > weight(result)) result = next
+        continue
+      }
       const found = again ?? protection(ctx, claim, claims, scene)
+      if (!again && (found === 'classic' || found === 'premium')) gone.add(wornThrough(scene, line)[scene.indexOf(line || act)]?.count || 1)
       const broke = claim.broke && !held
       const condom = broke && (found === 'none' || found === 'unclear') ? 'unknown_source' : found
       used.add(quote)
@@ -270,7 +350,11 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
     if (result.kind === 'unclear' && !kinds.includes('vaginal') && kinds.some(kind => kind === 'other' || kind === 'nonpenetrative')) {
       result = { ...result, kind: kinds.includes('other') ? 'other' : 'nonpenetrative', percent: 0 }
     }
-    outcomes[npc.charId] = silent && !disputed ? byHabit(ctx, npc, result) : result
+    // A setting that puts a condom on comes first, and one offered may have been worn.
+    const outcome = bareInSilence ? byHabit(ctx, npc, { kind: 'vaginal', condom: 'unclear', percent: null })
+      : silent && !disputed ? byHabit(ctx, npc, result) : result
+    outcomes[npc.charId] = bareInSilence && !offeredCondom() && (outcome.condom === 'unclear' || outcome.condom === 'none')
+      ? { kind: 'vaginal', condom: 'none', percent: exposure(ctx, npc, 'vaginal', 'none') } : outcome
   }
   return outcomes
 }

@@ -4,8 +4,8 @@ import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
 import { mendPregnancies } from './conception'
 import { readerLines } from './decide'
-import { habitLine } from './habit'
-import { initializePills, inventoryAction, pillContext } from './pills'
+import { acceptsWithout, habitLine } from './habit'
+import { initializePills, inventoryAction, pillContext, remaining } from './pills'
 import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
 import { statusLines } from './report'
@@ -15,7 +15,7 @@ import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
-import type { Character, CharInfo, ReaderPronouns } from '@vx/modkit/shared'
+import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { clock, registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
@@ -30,14 +30,21 @@ const preferences: Record<Preference, string> = {
   flexible: 'is flexible about protection'
 }
 
+// What the reader types is only what they try.
+const bareLine = ({ firstName: name }: Character) =>
+  `If sex is about to go on without a condom, or one is taken off partway, ${name} notices before it goes any further and answers it in their own way: stopping, asking for one, or knowingly going on. The reader's action does not settle it for them.`
+
 function protectionLines(character: Character, info: CharInfo | undefined, query: string, date: number, reader: ReaderPronouns): string[] {
   if (!involved(info) && !intimate.test(query)) return []
+  const genders = new Set([genderOf(character), readerGenderOf(reader)])
+  const pair = genders.has('male') && genders.has('female')
   const quiet = ['unaware', undefined].includes(expecting(character.charId, date)?.stage)
   const cycle = info?.flags.hadSex && quiet && cycleTopic.test(query) && shownCycle(character, info, date)
   return [
     pillContext(character, date, reader),
     ...(cycle ? [cycleContext(character, cycle)] : []),
-    `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`
+    `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`,
+    ...(intimate.test(query) && pair && !acceptsWithout(character, remaining(date) > 0, reader) ? [bareLine(character)] : [])
   ]
 }
 

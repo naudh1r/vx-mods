@@ -61,6 +61,8 @@ export type Outcome = {
   assumed?: true
   /** It broke, so the percent is what going without one carries. */
   broke?: true
+  /** One was worn and came off before the end. */
+  removed?: true
 }
 
 export const habits = {

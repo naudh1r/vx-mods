@@ -132,6 +132,9 @@ default for this playthrough, kept across semesters. It is locked during a scene
 | Always use condoms | Spends one of the player's condoms per partner. With none left it stays unconfirmed |
 | Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is known to be on them. Otherwise unconfirmed |
 
+Where the scene shows him finishing inside her, it counts as unprotected in place of unconfirmed, whatever the
+partner prefers. A condom offered through Items leaves it unconfirmed.
+
 Any line naming protection, the player's own included, rules the setting out for
 that scene, and so does evidence the scene disputes. Pulling out rules out only Always
 use condoms. A condom offered through Items
@@ -224,6 +227,9 @@ or partner lines, ignores reader claims and repeated evidence, and guards
 against duplicate settlement of a slot. The model's label stands when its
 quotes appear in the scene, whether or not they say "condom", unless the quote or
 another line contradicts it.
+A scene that shows him finishing inside her with no condom on counts as unprotected, whether one came off
+partway or none was ever mentioned. One that came off is still spent. It does not count while the scene has a condom
+on and never says it came off. The player's own typed words are never enough.
 A disputed label counts as unconfirmed and spends nothing. A bottle can be used independently
 of the milestone. Replays and created scenes do not spend inventory.
 
@@ -303,7 +309,7 @@ is used instead. The pictures are `src/clinic/`, by naudh1r.
 After a scene with sex the report says, for each partner, what it means for pregnancy: no condom, and
 whether whoever could get pregnant is on the pill. It says only what the player knows, so an NPC's
 pills read as unknown until they are shared. A condom of the player's own is counted off with what is
-left, whoever the partner is. Unconfirmed use gets no line, and pairs who cannot conceive get none about pregnancy. The report works out the scene
+left, whoever the partner is. One that came off before the end has lines of its own. Unconfirmed use gets no line, and pairs who cannot conceive get none about pregnancy. The report works out the scene
 exactly as settling it will, and spends nothing itself. Neither the report nor the contact tab changes with
 pills she has not mentioned.
 
