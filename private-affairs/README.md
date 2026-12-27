@@ -360,5 +360,9 @@ days, the visit's own among them: the landing reads **RESTING**, and an activity
 focusing, as on a queasy morning. Student Health texts once as they end, and answers *Ask about recovering* for the two
 weeks. Whoever the player had told, the father among them, learns that it is over only from the player.
 
+A partner can ask Student Health too: *She’s pregnant. What can we do?* while somebody has told the player so, and
+*How do I look after her?* in the two weeks after she ended it, once the player knows. It explains, and neither
+settles anything for her nor says whether she has been in.
+
 Each pregnancy stands alone, however many there are. No birth is ever shown: one eight weeks along on a semester's last day is
 over when the next begins, with one line in the first report and nothing on how. An earlier one carries on.

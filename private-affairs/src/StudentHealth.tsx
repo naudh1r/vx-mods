@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { botSays, formatNumericGameDate, useClock, useGameFacts, type BotButtonProps, type BotContact } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
+import './private.css'
 import { daysAlong, reader } from './conception'
 import { mayEnd, mayRegister, sinceEnding } from './decide'
 import { id } from './mod'
@@ -22,10 +23,32 @@ const contraception = [
   'If something goes wrong, emergency contraception works best within a day and can still help for three.'
 ]
 
-const testing = [
+const testing = (own: boolean) => [
   'A home test can miss a pregnancy for the first two weeks. After that you can trust it.',
-  'A late period doesn’t always mean you are pregnant. If yours is late and the test is negative, wait a few days and take another.'
+  own ? 'A late period doesn’t always mean you are pregnant. If yours is late and the test is negative, wait a few days and take another.'
+    : 'A late period doesn’t always mean somebody is pregnant. If hers is late and the test is negative, she should wait a few days and take another.'
 ]
+
+const herOptions = [
+  'That’s up to her, and we can only talk about it with her. We can’t tell you if she has been here.',
+  'She can register with us until week 8. The university lets registered students stay, and we ask them to come in for a check-up every two weeks.',
+  'She can end the pregnancy here until week 10. It takes one morning. For either one, she has to come in herself.',
+  'The university doesn’t allow a pregnancy it was never told about. Ask her what she wants, and give her time to think.'
+]
+
+const lookingAfter = [
+  'It’s normal for her to be tired for a few days, and to feel low for a week or two. Let her rest.',
+  'Ask how she is, and let her decide how much she wants to talk about it.',
+  'A fever or heavy bleeding isn’t normal, so get her help right away if she has either.'
+]
+
+/** Whether anybody has told the reader she is pregnant and, for all they know, still is. */
+const hasTold = (state: State) => Object.keys(state.told).length > 0
+  || Object.values(state.endings).some(({ before, known }) => !!before && !known)
+
+/** Whether the reader knows of somebody else who ended hers these two weeks. */
+const recoveringNow = (state: State, date: number) => Object.entries(state.endings)
+  .some(([who, { knew, known }]) => who !== reader && knew && known && sinceEnding(who, date, state) !== undefined)
 
 const recovering = [
   'Most people feel tired for a few days, and some feel low for a week or two. Both are normal.',
@@ -95,25 +118,32 @@ export const studentHealth: BotContact = {
     const state = relationships.use()
     const { until, known } = state
     const { readerPronouns } = useGameFacts()
-    const active = now && readerGenderOf(readerPronouns) === 'female' && until !== undefined && remaining(now.date, until) > 0
-    if (now && known) return <PregnancyButtons Button={Button} date={now.date} />
+    const own = readerGenderOf(readerPronouns) === 'female'
+    const active = now && own && until !== undefined && remaining(now.date, until) > 0
+    if (now && known) return <div className="pa-answers"><PregnancyButtons Button={Button} date={now.date} /></div>
     return (
-      <>
+      <div className="pa-answers">
         <Button onClick={() => { botSays(id, contraception, { asked: 'What are my options for contraception?' }) }}>
           Ask about contraception
         </Button>
-        <Button onClick={() => { botSays(id, testing, { asked: 'When should somebody take a pregnancy test?' }) }}>
+        <Button onClick={() => { botSays(id, testing(own), { asked: 'When should somebody take a pregnancy test?' }) }}>
           Ask about testing
         </Button>
         {now && sinceEnding(reader, now.date, state) !== undefined && <Button onClick={() => { botSays(id, recovering, { asked: 'How long will I feel like this?' }) }}>
           Ask about recovering
+        </Button>}
+        {hasTold(state) && <Button onClick={() => { botSays(id, herOptions, { asked: 'She’s pregnant. What can we do?' }) }}>
+          She’s pregnant. What can we do?
+        </Button>}
+        {now && recoveringNow(state, now.date) && <Button onClick={() => { botSays(id, lookingAfter, { asked: 'How do I look after her?' }) }}>
+          How do I look after her?
         </Button>}
         {active && <Button onClick={() => {
           const day = (date: number) => formatNumericGameDate(date, now.season)
           botSays(id, [`Packs last ${packDays} days, so yours runs out on ${day(until)}. Start the next one that day and you stay covered.`],
             { asked: `I started a pack on ${day(until - packDays)}. When does it run out?` })
         }}>When does my pack run out?</Button>}
-      </>
+      </div>
     )
   }
 }
