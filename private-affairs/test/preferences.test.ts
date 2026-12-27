@@ -512,6 +512,17 @@ it('separates NPC pill use, disclosure and preference, ignoring hypothetical and
   say('start', 'Maybe I will start pills tomorrow.')
   say('stop', 'No.', 'I stopped taking pills.')
   expect(relationships.read().sharedPills[charId]).toBeUndefined()
+  // Her answer to a question need not repeat what was asked.
+  const answers = (on: boolean, text: string, action = on ? 'active' : 'inactive') => {
+    relationships.set({ ...relationships.read(), pills: { [charId]: on }, sharedPills: {} })
+    say(action, text)
+    return relationships.read().sharedPills[charId] === true
+  }
+  expect(answers(false, 'Mmh... nope. Not a single thing, Minato.')).toBe(true)
+  expect(answers(false, 'Nope. Does that scare you?')).toBe(true)
+  expect(answers(true, 'Yeah, every morning with my coffee.')).toBe(true)
+  expect([answers(false, 'Would it matter?'), answers(false, 'I’m on the pill.'), answers(true, 'I’m not on anything.'), answers(false, 'Yes.', 'active')]).toEqual([false, false, false, false])
+  relationships.set({ ...relationships.read(), pills: { [charId]: initial }, sharedPills: {} })
   say(initial ? 'active' : 'inactive', initial ? 'I take the pill.' : 'I am not on the pill.')
   expect(relationships.read().sharedPills[charId]).toBe(true)
   say('stop', 'I stopped taking the pill.')

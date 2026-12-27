@@ -78,20 +78,21 @@ export function pillsSaid(npc: Character, response: object, lines: readonly stri
   const row = response[pillField]
   if (!row || typeof row !== 'object' || !('action' in row) || !('quote' in row)) return undefined
   const { action, quote } = row
-  if (typeof quote !== 'string' || !quote.trim() || !pillTopic.test(quote) ||
-      !lines.some(line => typeof line === 'string' && line.trim() === quote.trim()) ||
-      !/\bI\b/i.test(quote) || /\?|\b(maybe|might|could|would|if|tomorrow|later|prefer|plan|emergency)\b/i.test(quote)) return undefined
+  if (typeof quote !== 'string' || !quote.trim() || !lines.some(line => typeof line === 'string' && line.includes(quote.trim()))) return undefined
+  // What she asks back beside her answer is no part of it.
+  const said = (quote.match(/[^.!?…]+(?:\.{2,}|[.!?…])*/g) ?? []).filter(one => !one.includes('?')).join(' ').replaceAll('’', "'").trim()
+  if (!/\w/.test(said) || /\b(?:maybe|might|not sure|emergency|morning[- ]after|plan b)\b/i.test(said)) return undefined
   const active = npcPills(npc)
-  let next = active
   if (action === 'start' || action === 'stop') {
-    if (/\b(not|never|will|won't|don't|haven't|can't|didn't|want|going to)\b|I['’]ll/i.test(quote.replaceAll('’', "'"))) return undefined
-    if (action === 'start' && !/\b(start(?:ed|ing)?|began|resum(?:e|ed|ing)|back on)\b/i.test(quote)) return undefined
-    if (action === 'stop' && !/\b(stop(?:ped|ping)?|quit|off|discontinued)\b/i.test(quote)) return undefined
-    next = action === 'start'
-  } else {
-    if (action !== (active ? 'active' : 'inactive')) return undefined
-    if (!/\b(?:take|taking|on|off|use|using)\b/i.test(quote)) return undefined
-    if (active === /\b(?:not|never|don['’]t|off|no longer)\b/i.test(quote)) return undefined
+    // These change what is true, so her own words have to say as much.
+    if (/\b(could|would|if|tomorrow|later|prefer|plan|not|never|will|won't|don't|haven't|can't|didn't|want|going to)\b|I'll/i.test(said)) return undefined
+    if (action === 'start' && !/\b(start(?:ed|ing)?|began|resum(?:e|ed|ing)|back on)\b/i.test(said)) return undefined
+    if (action === 'stop' && !/\b(stop(?:ped|ping)?|quit|off|discontinued)\b/i.test(said)) return undefined
+    return action === 'start'
   }
-  return next
+  // The model reads the answer, "Nope, nothing" among them. It has to match what is so, and her words must not say the opposite outright.
+  if (action !== (active ? 'active' : 'inactive')) return undefined
+  const denies = /\b(?:not|never|no longer|I don't|I do not|I stopped|I quit)\s+(?:\w+\s+){0,2}(?:on|take|taking|use|using)\b|\boff (?:the pill|birth control|it|them)\b/i.test(said)
+  const claims = !denies && /\bI(?:'m| am) (?:\w+ )?on (?:the pill|birth control|it)\b|\bI (?:\w+ )?(?:take|use) (?:the pill|birth control|them|it|mine)\b/i.test(said)
+  return (active ? denies : claims) ? undefined : active
 }
