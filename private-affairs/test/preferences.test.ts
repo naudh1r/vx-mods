@@ -572,6 +572,42 @@ it.each([
   expect(game().inventory[0].count).toBe(1)
 })
 
+function settleRows(pairs: [string, string, string][], extra: string[] = []) {
+  const { npc } = encounter('he', false)
+  useGameStore.setState({ charInfo: { partner: { ...game().charInfo.partner, moodCycleOffset: 12 } } })
+  relationships.set({ ...relationships.read(), pills: { partner: false } })
+  const partner = charKeyOf(npc.firstName, npc.lastName)
+  const ledger = {
+    acts: [{ kind: 'sex' as const, chars: [partner], inPublic: false }],
+    privateAffairsEncounters: pairs.map(([condom, condomLine, actLine]) => ({ partner, kind: 'vaginal', condom, condomLine, actLine }))
+  }
+  const sceneLog = [...extra, ...pairs.flatMap(([, line, act]) => [line, act])].map(text => ({ speaker: '', text }))
+  slotSettled({ before: { ...game(), date: 2, sceneLog }, closingCast: [npc], ledger }, spendPackage)
+  return relationships.read().outcomes.partner
+}
+
+it.each([
+  ['classic', 'You roll on one of your classic condoms.', 0],
+  ['classic', 'Without a word you put on one of your classic condoms.', 0],
+  ['partner', 'You use the condom she brought.', 0],
+  ['none', 'You leave the condom in the drawer.', 30],
+  ['none', 'You roll on one of your classic condoms.', null],
+  ['none', 'Next time, no condom.', null],
+  ['classic', 'You offer one of your classic condoms.', null],
+  ['classic', 'You do not put on the classic condom.', null]
+])('reads natural wording for %s from "%s" unless the quote disputes it', (source, line, percent) => {
+  expect(settleRows([[source, line, 'She pulls you inside her.']]).percent).toBe(percent)
+  expect(relationships.read().classic).toBe(source === 'classic' && percent === 0 ? 2 : 0)
+})
+
+it('keeps the riskiest encounter of a scene and distrusts a label the scene contradicts', () => {
+  const bareRow: [string, string, string] = ['none', bare, bare]
+  const safeRow: [string, string, string] = ['classic', 'Later you put on one of your classic condoms.', 'She pulls you inside her again.']
+  expect(settleRows([bareRow, safeRow])).toMatchObject({ condom: 'none', percent: 30 })
+  expect(relationships.read().classic).toBe(2)
+  expect(settleRows([['none', 'You drop the condom.', 'She pulls you inside her.']], ['You roll on a condom.']).percent).toBeNull()
+})
+
 it('keeps NPC supplies independent and distinguishes other encounters from exposure', () => {
   const { run } = encounter()
   expect(run('partner', 'They used the partner’s own condom.').percent).toBe(0)

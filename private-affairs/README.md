@@ -185,18 +185,22 @@ The existing scene ledger asks for evidence per partner. Only the final
 transcript matters. The mod requires a sex act in the game ledger for that
 participant and the game's milestone, even for strangers. It checks narration
 or partner lines, ignores reader claims and repeated evidence, and guards
-against duplicate settlement of a slot. A bottle can be used independently
+against duplicate settlement of a slot. The model's label stands when its
+quotes appear in the scene, unless the quote or another line contradicts it.
+A disputed label counts as unconfirmed and spends nothing. A bottle can be used independently
 of the milestone. Replays and created scenes do not spend inventory.
 
-Only the latest result per partner is retained. The contact tab shows condom
+Only one result per partner is retained: the riskiest encounter of the latest
+scene, so a later protected one cannot hide it. The contact tab shows condom
 use separately from preferences. The mod stores a fictional cycle-based
 exposure estimate privately for explicit vaginal intercourse without a condom
 between male and female characters. Active pills or confirmed condom use
 give zero exposure in this model. Unknown exposure stays unresolved. No
 pregnancy roll, test result, emergency dose, expulsion or other consequence
 is implemented. Evidence uses English terms and model classification.
-Ambiguous speakers, indirect wording, split lines and translation can cause
-missed or misclassified events. No raw evidence is copied into the mod save.
+The checks catch common contradictions, not every wrong label. Vague wording
+such as "you sleep together" stays unresolved. Ambiguous speakers, indirect
+wording and translation can cause missed or misclassified events. No raw evidence is copied into the mod save.
 
 ## Local checks
 
