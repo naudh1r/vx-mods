@@ -8,7 +8,7 @@ import { daysAlong, reader, slotOf } from './conception'
 import { ownCycle } from './cycle'
 import { checkupDue, finish, mayEnd } from './decide'
 import { id } from './mod'
-import { relationships, type State } from './preferences'
+import { foundOut, relationships, type State } from './preferences'
 import { queasy } from './sickness'
 
 const pictures = { day, dayRain, night, nightRain }
@@ -99,9 +99,9 @@ export function settleVisit({ before }: SlotSettled) {
   const now = state.visit === slotOf(before.date, before.time)
   if (now && state.visitFor === 'end' && state.known) {
     relationships.set({ ...state, visit: undefined, visitFor: undefined })
-    finish(reader, formatNumericGameDate(before.date, before.calendar.season))
+    finish(reader, formatNumericGameDate(before.date, before.calendar.season), before.date)
     botSays(id, ['Thank you for coming in today. Everything went as it should.',
-      'Rest tonight, and write to us if anything feels wrong. You can come and talk to somebody here any time you like.'])
+      'Take it easy for a few days, and write to us if anything feels wrong. We’re here whenever you want to talk.'])
     return
   }
   const { lines, found } = results(before.date, state)
@@ -110,6 +110,6 @@ export function settleVisit({ before }: SlotSettled) {
   const along = daysAlong(state, reader, before.date)
   const seen = now && own?.what === 'register' && along !== undefined
     ? { decisions: { ...state.decisions, [reader]: { ...own, seen: along, nagged: undefined } } } : {}
-  relationships.set({ ...state, visit: undefined, visitFor: undefined, ...seen, ...(now && found ? { known: true } : {}) })
+  relationships.set({ ...state, visit: undefined, visitFor: undefined, ...seen, ...(now && found && !state.known ? foundOut(state) : {}) })
   if (now) botSays(id, lines)
 }

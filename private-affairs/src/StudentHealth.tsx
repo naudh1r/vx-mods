@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import { botSays, formatNumericGameDate, useClock, useGameFacts, type BotButtonProps, type BotContact } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
-import { mayEnd, mayRegister } from './decide'
+import { mayEnd, mayRegister, sinceEnding } from './decide'
 import { id } from './mod'
 import { packDays, remaining } from './pills'
 import { relationships, type State } from './preferences'
@@ -25,6 +25,11 @@ const contraception = [
 const testing = [
   'A home test can miss a pregnancy for the first two weeks. After that you can trust it.',
   'A late period doesn’t always mean you are pregnant. If yours is late and the test is negative, wait a few days and take another.'
+]
+
+const recovering = [
+  'Most people feel tired for a few days, and some feel low for a week or two. Both are normal.',
+  'Rest, eat well and go easy on yourself. A fever or heavy bleeding isn’t normal, so get help right away if you have either.'
 ]
 
 const options = [
@@ -87,7 +92,8 @@ export const studentHealth: BotContact = {
   ),
   Actions({ Button }) {
     const now = useClock()
-    const { until, known } = relationships.use()
+    const state = relationships.use()
+    const { until, known } = state
     const { readerPronouns } = useGameFacts()
     const active = now && readerGenderOf(readerPronouns) === 'female' && until !== undefined && remaining(now.date, until) > 0
     if (now && known) return <PregnancyButtons Button={Button} date={now.date} />
@@ -99,6 +105,9 @@ export const studentHealth: BotContact = {
         <Button onClick={() => { botSays(id, testing, { asked: 'When should somebody take a pregnancy test?' }) }}>
           Ask about testing
         </Button>
+        {now && sinceEnding(reader, now.date, state) !== undefined && <Button onClick={() => { botSays(id, recovering, { asked: 'How long will I feel like this?' }) }}>
+          Ask about recovering
+        </Button>}
         {active && <Button onClick={() => {
           const day = (date: number) => formatNumericGameDate(date, now.season)
           botSays(id, [`Packs last ${packDays} days, so yours runs out on ${day(until)}. Start the next one that day and you stay covered.`],

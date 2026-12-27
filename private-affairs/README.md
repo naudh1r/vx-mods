@@ -354,5 +354,11 @@ and one who only means to keep it hidden may still change her mind. Ten days aft
 settles it herself, two weeks after finding out if she has not told, and then says so in person, by DM or
 by texting first. Ending it takes until the next day. One who never told the player shows nothing.
 
+**After ending one.** Nothing is lost for good and nobody is punished. For two weeks an NPC is written as
+quieter and more easily tired. One whose pregnancy the player never knew of only seems down. The player rests for three
+days, the visit's own among them: the landing reads **RESTING**, and an activity done alone loses its extra point for
+focusing, as on a queasy morning. Student Health texts once as they end, and answers *Ask about recovering* for the two
+weeks. Whoever the player had told, the father among them, learns that it is over only from the player.
+
 Each pregnancy stands alone, however many there are. No birth is ever shown: one eight weeks along on a semester's last day is
 over when the next begins, with one line in the first report and nothing on how. An earlier one carries on.

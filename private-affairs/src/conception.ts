@@ -2,7 +2,7 @@ import { characterInfo, clock, gameFacts, type InventoryAction, type SlotSettled
 import { readerGenderOf, seededRand } from '@vx/modkit/shared'
 import { delayOf, indexOf, npcDelayOf, playerOffset } from './cycle'
 import { id } from './mod'
-import { relationships, semesterDays, type Chance, type State } from './preferences'
+import { foundOut, relationships, semesterDays, type Chance, type State } from './preferences'
 
 /** The reader among those who can conceive; no character's id can match it. */
 export const reader = '@reader'
@@ -87,11 +87,8 @@ export function settleChances({ before }: SlotSettled) {
     pregnancies[carrier] = { since: date - from.back, paused: from.skipped, by, ...(carrier === reader ? {}
       : { day: indexOf(date, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${from.term}:${from.slot}` }) }
   }
-  const begun = Object.keys(pregnancies).filter(key => !Object.hasOwn(state.pregnancies, key))
   relationships.set({
-    ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c)),
-    // Hers stands until she tells of the new one, which nothing else may give away.
-    ...(begun.includes(reader) ? { confided: {}, endings: Object.fromEntries(Object.entries(state.endings).filter(([key]) => key !== reader)) } : {})
+    ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c))
   })
 }
 
@@ -118,7 +115,7 @@ export const careAction: InventoryAction = {
       if (state.known) return null
       const positive = detects(state, date, playthroughId)
       return { label: 'Take test', next: {
-        ...state, test: { date, positive }, notice: positive ? 'positive' : 'negative', known: positive || undefined
+        ...state, test: { date, positive }, notice: positive ? 'positive' : 'negative', ...(positive ? foundOut(state) : {})
       } }
     }
     if (item !== 'emergency' || state.known) return null

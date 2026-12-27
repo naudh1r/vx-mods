@@ -8,6 +8,7 @@ import { relationships, type Decision, type Effects, type State, type What } fro
 export const decideField = 'privateAffairsDecides'
 export const newsField = 'privateAffairsToldDecision'
 export const readerField = 'privateAffairsReaderTold'
+export const overField = 'privateAffairsReaderToldOver'
 
 const lastRegister = 8
 const lastEnd = 10
@@ -22,6 +23,8 @@ export const pregnantTopic = /\b(?:pregnan\w*|knock(?:s|ed|ing)?\s+\w*\s*up|late
 const changeTopic = /\b(?:regist\w*|student health|abortion|terminat\w*|end(?:ing)? (?:it|the pregnancy)|chang\w* (?:your|my|her) mind)\b/i
 const decideTopic = /\b(?:regist\w*|student health|clinic|decid\w*|decision|hid(?:e|ing|den)|secret|keep(?:ing)? it|end(?:ing)? it|terminat\w*|baby|what (?:do|will|should|are) (?:we|you))\b/i
 const readerTopic = /\b(?:expecting|two (?:pink )?lines|positive|you(?:['’]re| are) (?:the|going to be a) (?:father|dad)|be a (?:father|dad)|be parents|it['’]s yours)\b/i
+// What somebody who knew of it may be told in few words.
+const overTopic = /\b(?:ended it|not (?:having|keeping) (?:it|the baby)|t(?:ook|aken) care of it|it['’]s (?:over|done)|went through with it|appointment|procedure|clinic)\b/i
 
 const week = (along: number) => Math.floor(along / 7) + 1
 const has = (record: object, key: string) => Object.hasOwn(record, key)
@@ -36,6 +39,27 @@ export function mayRegister(along: number, learned?: number): boolean {
   return week(along) <= lastRegister || (learned !== undefined && along - learned < 7)
 }
 export const mayEnd = (along: number) => week(along) <= lastEnd
+
+/** How long somebody is quieter after ending a pregnancy, and the reader rests. */
+const quietFor = 14
+const restFor = 3
+
+/** Days since somebody ended a pregnancy, for as long as it still tells on them. */
+export function sinceEnding(who: string, date: number, state: State = relationships.read()): number | undefined {
+  const on = has(state.endings, who) ? state.endings[who].on : undefined
+  return on !== undefined && date >= on && date - on < quietFor ? date - on : undefined
+}
+
+export const resting = (date: number, state: State): boolean => (sinceEnding(reader, date, state) ?? restFor) < restFor
+
+const quiet = (days: number) => days < quietFor / 2 ? 'is quieter than usual and tires easily' : 'is still a little quieter than usual, and more herself by the day'
+const fair = 'Never judge or punish anybody for it in the telling, and never bring in a baby.'
+
+/** What a text of hers sent unasked is told in those two weeks. */
+export function quietLine(npc: Character, date: number): string | undefined {
+  const days = sinceEnding(npc.charId, date)
+  return days === undefined ? undefined : `${npc.firstName} ${quiet(days)}. She does not say why, so do not suggest a cause.`
+}
 
 /** Whether something she settled has not reached the reader, who knows she was pregnant. */
 export function hasNews(charId: string, state: State = relationships.read()): boolean {
@@ -75,20 +99,25 @@ export function decisionLine(npc: Character, along: number, where: 'scene' | 'gr
 }
 
 /** What is said of a pregnancy of hers that is over, or undefined without one. */
-export function endingLine(npc: Character, text: string, where: 'scene' | 'group' | 'dm'): string | undefined {
+export function endingLine(npc: Character, date: number, text: string, where: 'scene' | 'group' | 'dm'): string | undefined {
   const { charId, firstName: name } = npc
   const { endings } = relationships.read()
   if (!has(endings, charId)) return undefined
-  const { how, knew, known, date } = endings[charId]
+  const { how, knew, known, date: day } = endings[charId]
   const raised = pregnantTopic.test(text)
   if (how === 'over') return !raised ? undefined : knew
     ? `${name}'s pregnancy is behind them since the break. If it comes up, she says as little as she can. Never explain what happened, and never bring in a baby.`
     : `${name} was pregnant until the break. The reader never knew, and she does not say so. She is not pregnant now.`
+  const days = sinceEnding(charId, date)
+  const mood = days === undefined ? '' : ` She ${quiet(days)}. ${fair}`
   if (knew && !known && where !== 'group') {
-    return `${name} ended her pregnancy on ${date}. The reader knew of the pregnancy but not of this, unless ${source(where === 'dm')} shows it, and she says so once there is a moment for it. ${notGoodbye}.`
+    return `${name} ended her pregnancy on ${day}. The reader knew of the pregnancy but not of this, unless ${source(where === 'dm')} shows it, and she says so once there is a moment for it. ${notGoodbye}.${mood}`
   }
-  if (!raised) return undefined
-  return `${name} ended her pregnancy on ${date}. ${known ? 'The reader knows, and nobody else here does.' : knew ? 'The reader knew of the pregnancy but not of this, and she says nothing of it here.' : 'The reader never knew she was pregnant, and she does not say so.'} She is not pregnant now.`
+  if (!raised) {
+    if (days === undefined || !known || where === 'group') return quietLine(npc, date)
+    return `${name} ended her pregnancy on ${day}, and the reader knows.${mood} She does not bring it up herself, and talks of it only as far as the reader does. Whether the reader stood by her or pushed her is what stays with her.`
+  }
+  return `${name} ended her pregnancy on ${day}. ${known ? 'The reader knows, and nobody else here does.' : knew ? 'The reader knew of the pregnancy but not of this, and she says nothing of it here.' : 'The reader never knew she was pregnant, and she does not say so.'} She is not pregnant now.${mood}`
 }
 
 /** The reader's own pregnancy, as somebody they talk to may know it. */
@@ -100,8 +129,12 @@ export function readerLines(npc: Character, date: number, text: string, where: '
   const along = state.known ? daysAlong(state, reader, date) : undefined
   if (along === undefined) {
     const over = has(state.endings, reader) ? state.endings[reader] : undefined
-    return over && confided && raised
-      ? [`The reader told ${name} of a pregnancy that is over since. ${name} knows that only if ${source(where === 'dm')} shows it. Never explain what happened, and never bring in a baby.`] : []
+    if (!over || !(raised || (where !== 'group' && sinceEnding(reader, date, state) !== undefined))) return []
+    if (has(state.heard, charId)) {
+      return [`The reader was pregnant and is not any more${over.date ? `, since ${over.date}` : ''}. ${name} has heard so from the reader.${over.by === charId ? ` ${name} was the father.` : ''} ${where === 'group' ? 'Anybody else here knows only if the reader has told them. ' : ''}${name} has feelings of their own about it, and lets the reader decide how much to talk of it. ${fair}`]
+    }
+    return confided
+      ? [`The reader told ${name} of being pregnant, and is not any more. ${name} does not know that unless ${source(where === 'dm')} shows the reader saying so. ${where === 'group' ? 'Anybody else here knows of neither unless the reader has told them. ' : ''}Never give it away or explain what happened, and never bring in a baby.`] : []
   }
   if (!raised && (!confided || where === 'group')) return []
   const by = state.pregnancies[reader].by === charId ? `${name} is the father.` : `${name} is not the father, and knows who is only if the reader has said.`
@@ -110,28 +143,42 @@ export function readerLines(npc: Character, date: number, text: string, where: '
     : `The reader is pregnant, in week ${week(along)}. ${name} does not know, unless ${source(where === 'dm')} shows the reader saying so, and reacts to it only once the reader does. ${by}`]
 }
 
+/** What the reader has to tell of their own: that there is a pregnancy, or that it is over. */
+function ownNews(state: State) {
+  return state.known && has(state.pregnancies, reader) ? { field: readerField, effect: 'readerTold', known: state.confided, what: 'that the reader is pregnant' } as const
+    : has(state.endings, reader) && state.endings[reader].knew ? { field: overField, effect: 'readerOver', known: state.heard, what: 'that the reader was pregnant and is not any more' } as const : undefined
+}
+
+/** Whether `text` may hold the reader telling that. */
+function mayTell(text: string, confided: boolean, state: State): boolean {
+  return pregnantTopic.test(text) || readerTopic.test(text) || (confided && has(state.endings, reader) && overTopic.test(text))
+}
+
 /** Asks at the end of a scene with several who among them heard the reader say it. */
 export function askGroup(request: StructuredRequest, cast: readonly Character[], text: string): StructuredRequest {
   const state = relationships.read()
-  const open = cast.filter(npc => !has(state.confided, npc.charId)).map(npc => charKeyOf(npc.firstName, npc.lastName))
+  const news = ownNews(state)
+  if (!news) return request
+  const open = cast.filter(npc => !has(news.known, npc.charId)).map(npc => charKeyOf(npc.firstName, npc.lastName))
   const { properties, required } = request.schema.schema
-  if (!state.known || !has(state.pregnancies, reader) || !open.length || !(pregnantTopic.test(text) || readerTopic.test(text))
+  if (!open.length || !mayTell(text, cast.some(npc => has(state.confided, npc.charId)), state)
     || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
   return {
     ...request,
-    user: `${request.user}\nFor ${readerField}, list everybody the reader has told, in SCENE SO FAR, that the reader is pregnant, those standing by as it was said among them. A guess, a joke or anybody else's pregnancy does not count. Otherwise return [].`,
+    user: `${request.user}\nFor ${news.field}, list everybody the reader has told, in SCENE SO FAR, ${news.what}, those standing by as it was said among them. A guess, a joke or anybody else's pregnancy does not count. Otherwise return [].`,
     schema: { ...request.schema, schema: {
-      ...request.schema.schema, properties: { ...properties, [readerField]: { type: 'array', items: { type: 'string', enum: open } } }, required: [...required, readerField]
+      ...request.schema.schema, properties: { ...properties, [news.field]: { type: 'array', items: { type: 'string', enum: open } } }, required: [...required, news.field]
     } }
   }
 }
 
-/** Whom of `cast` a scene with several says the reader told. */
-export function groupTold(cast: readonly Character[], response: object): Character[] {
-  const state = relationships.read()
-  const told: unknown = readerField in response ? response[readerField] : undefined
-  if (!Array.isArray(told) || !state.known || !has(state.pregnancies, reader)) return []
-  return cast.filter(npc => told.includes(charKeyOf(npc.firstName, npc.lastName)) && !has(state.confided, npc.charId))
+/** Whom of `cast` a scene with several says the reader told, and what of. */
+export function groupTold(cast: readonly Character[], response: object): { npc: Character; effects: Pick<Effects, 'readerTold' | 'readerOver'> }[] {
+  const news = ownNews(relationships.read())
+  const told: unknown = news && news.field in response ? (response as Record<string, unknown>)[news.field] : undefined
+  if (!news || !Array.isArray(told)) return []
+  return cast.filter(npc => told.includes(charKeyOf(npc.firstName, npc.lastName)) && !has(news.known, npc.charId))
+    .map(npc => ({ npc, effects: { [news.effect]: true } }))
 }
 
 /** Which of these a reply is asked for. A scene is asked at its end, when she may have told him in it. */
@@ -155,9 +202,10 @@ export function askDecisions(request: StructuredRequest, npc: Character, date: n
       rules.push(`For ${decideField}, return what ${name} herself has clearly made up her mind to do about her pregnancy in ${where}: ${openTo(at.along).map(what => `${what} (${settledOn[what]})`).join(', ')}. Return none while she is unsure, has only been asked or advised, or the reader says it for her.`)
     }
   }
-  if (state.known && has(state.pregnancies, reader) && !has(state.confided, charId) && (raised || readerTopic.test(text))) {
-    fields[readerField] = { type: 'boolean' }
-    rules.push(`For ${readerField}, return true only if, in ${where}, the reader has told ${name} that the reader is pregnant. A guess, a joke or anybody else's pregnancy does not count. Otherwise return false.`)
+  const own = ownNews(state)
+  if (own && !has(own.known, charId) && mayTell(text, has(state.confided, charId), state)) {
+    fields[own.field] = { type: 'boolean' }
+    rules.push(`For ${own.field}, return true only if, in ${where}, the reader has told ${name} ${own.what}. A guess, a joke or anybody else's pregnancy does not count. Otherwise return false.`)
   }
   const { properties, required } = request.schema.schema
   if (!rules.length || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
@@ -171,20 +219,21 @@ export function askDecisions(request: StructuredRequest, npc: Character, date: n
 }
 
 /** What a reply settles. `told` says she tells him of the pregnancy in the same breath. */
-export function decisionSaid(npc: Character, response: object, date: number, told = false): Pick<Effects, 'decision' | 'news' | 'readerTold'> {
+export function decisionSaid(npc: Character, response: object, date: number, told = false): Pick<Effects, 'decision' | 'news' | 'readerTold' | 'readerOver'> {
   const state = relationships.read()
   const at = expecting(npc.charId, date, state)
   const what = decideField in response ? response[decideField] : undefined
   const settled = has(state.decisions, npc.charId) ? state.decisions[npc.charId].what : undefined
+  const own = ownNews(state)
   const open = at && (at.stage === 'told' || told) ? openTo(at.along).filter(one => one !== settled) : []
   return {
     ...(open.includes(what as What) ? { decision: what as What } : {}),
     ...(newsField in response && response[newsField] === true && hasNews(npc.charId, state) ? { news: true } : {}),
-    ...(readerField in response && response[readerField] === true && state.known && has(state.pregnancies, reader) ? { readerTold: true } : {})
+    ...(own && (response as Record<string, unknown>)[own.field] === true && !has(own.known, npc.charId) ? { [own.effect]: true } : {})
   }
 }
 
-export function applyDecisions(charId: string, { decision, news, readerTold }: Pick<Effects, 'decision' | 'news' | 'readerTold'>, date: string, today: number) {
+export function applyDecisions(charId: string, { decision, news, readerTold, readerOver }: Pick<Effects, 'decision' | 'news' | 'readerTold' | 'readerOver'>, date: string, today: number) {
   const state = relationships.read()
   let next = state
   const along = daysAlong(state, charId, today)
@@ -196,7 +245,8 @@ export function applyDecisions(charId: string, { decision, news, readerTold }: P
     if (has(next.endings, charId)) next = { ...next, endings: { ...next.endings, [charId]: { ...next.endings[charId], known: true } } }
     else if (before) next = { ...next, decisions: { ...next.decisions, [charId]: { ...before, known: true } } }
   }
-  if (readerTold && state.known && !has(state.confided, charId)) next = { ...next, confided: { ...next.confided, [charId]: date } }
+  if (readerTold && (state.known || has(state.endings, reader)) && !has(state.confided, charId)) next = { ...next, confided: { ...next.confided, [charId]: date } }
+  if (readerOver && has(state.endings, reader)) next = { ...next, heard: { ...next.heard, [charId]: true } }
   if (next !== state) relationships.set(next)
 }
 
@@ -206,7 +256,7 @@ const without = <T>(all: Record<string, T>, key: string): Record<string, T> => {
 }
 
 /** Takes a pregnancy that has ended off the save, and keeps that it did. */
-export function finish(carrier: string, date: string) {
+export function finish(carrier: string, date: string, on: number) {
   const state = relationships.read()
   if (!has(state.pregnancies, carrier)) return
   const own = carrier === reader
@@ -215,12 +265,12 @@ export function finish(carrier: string, date: string) {
     ...state,
     pregnancies: without(state.pregnancies, carrier), told: without(state.told, carrier), toldAt: without(state.toldAt, carrier),
     decisions: without(state.decisions, carrier), checkups: without(state.checkups, carrier), fresh: without(state.fresh, carrier),
-    endings: { ...state.endings, [carrier]: { how: 'ended', date, knew: own || has(state.told, carrier), known: own,
+    endings: { ...state.endings, [carrier]: { how: 'ended', date, knew: own || has(state.told, carrier), known: own, on, ...(own ? { by: state.pregnancies[reader].by } : {}),
       // She says herself when it is done, and until then it looks to the reader as it did.
       ...(!own && has(state.told, carrier) ? { before: {
         since: state.pregnancies[carrier].since, paused: state.pregnancies[carrier].paused, told: state.told[carrier], ...(decision?.known ? { what: decision.what } : {})
       } } : {}) } },
-    ...(own ? { known: undefined, learned: undefined, appointment: undefined, asking: undefined } : {})
+    ...(own ? { heard: {}, known: undefined, learned: undefined, appointment: undefined, asking: undefined } : {})
   })
 }
 
@@ -243,7 +293,7 @@ export function settleDecisions(date: number, label: string) {
     if (!npc || !at || (at.stage !== 'told' && at.stage !== 'knows')) continue
     const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
     if (decision) {
-      if (decision.what === 'end' && at.along > decision.along) finish(charId, label)
+      if (decision.what === 'end' && at.along > decision.along) finish(charId, label, date)
       continue
     }
     if (at.stage === 'told' && !has(state.toldAt, charId)) {
@@ -296,3 +346,12 @@ export function keepRegister(date: number, time: number) {
   }
 }
 
+/** Asks once how the reader is, the evening the rest is over. */
+export function checkIn(date: number, time: number) {
+  const state = relationships.read()
+  const days = sinceEnding(reader, date, state)
+  if (time !== 1 || days === undefined || days < restFor - 1 || state.endings[reader].asked) return
+  if (botSays(id, ['Hi, it’s Student Health. We just wanted to ask how you’re doing after your visit.', 'It’s normal to feel tired or low for a while. We’re here if you want to talk about it.'])) {
+    relationships.set({ ...state, endings: { ...state.endings, [reader]: { ...state.endings[reader], asked: true } } })
+  }
+}

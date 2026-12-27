@@ -1,7 +1,7 @@
 import { useClock, useGameFacts, useModOption, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { reader } from './conception'
-import { checkupDue } from './decide'
+import { checkupDue, resting } from './decide'
 import { ownCycle } from './cycle'
 import { id } from './mod'
 import { relationships } from './preferences'
@@ -18,6 +18,7 @@ function QueasyStatus({ Status, date }: Props) {
   const now = useClock()
   const { playthroughId } = useGameFacts()
   const state = relationships.use()
+  if (resting(date, state)) return <Status>Resting</Status>
   return now?.date === date && now.time === 0 && queasy(reader, date, state, playthroughId) ? <Status>Queasy</Status> : null
 }
 

@@ -101,15 +101,18 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   }
   if (npc && ledger) {
     const name = npc.firstName
-    const { decision, news, readerTold } = decisionSaid(npc, ledger, before.date, toldField in ledger && ledger[toldField] === true)
+    const { decision, news, readerTold, readerOver } = decisionSaid(npc, ledger, before.date, toldField in ledger && ledger[toldField] === true)
     const state = relationships.read()
     const what = decision ?? (news ? state.decisions[npc.charId]?.what : undefined)
     if (what) lines.push(status(`${name} ${settled[what]}`))
     else if (news) lines.push(status(`${name} told you she ended the pregnancy.`))
     if (readerTold && !Object.hasOwn(state.confided, npc.charId)) lines.push(status(`You told ${name} you’re pregnant.`))
+    if (readerOver) lines.push(status(`You told ${name} you’re not pregnant anymore.`))
   }
   if (ledger && closingCast.length > 1) {
-    for (const heard of groupTold(closingCast, ledger)) lines.push(status(`You told ${characterInfo(heard.charId)?.nameKnown ? heard.firstName : '???'} you’re pregnant.`))
+    for (const { npc: heard, effects } of groupTold(closingCast, ledger)) {
+      lines.push(status(`You told ${characterInfo(heard.charId)?.nameKnown ? heard.firstName : '???'} you’re ${effects.readerOver ? 'not pregnant anymore' : 'pregnant'}.`))
+    }
   }
   if (ledger) for (const charId of relationships.read().closing) {
     const name = charId === reader ? undefined : character(charId)?.firstName

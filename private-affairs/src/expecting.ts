@@ -2,7 +2,7 @@ import { character, characterInfo, clock, conversation, formatNumericGameDate, g
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
-import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, pregnantTopic as topic, settledOn } from './decide'
+import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, quietLine, pregnantTopic as topic, settledOn } from './decide'
 import { id } from './mod'
 import { relationships, type Effects, type State } from './preferences'
 
@@ -96,7 +96,7 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   if (!info?.flags.hadSex || !npcCycle(npc, info, date)) return []
   const name = npc.firstName
   const at = expecting(npc.charId, date)
-  const over = !at || at.stage === 'unaware' ? endingLine(npc, text, where) : undefined
+  const over = !at || at.stage === 'unaware' ? endingLine(npc, date, text, where) : undefined
   if (over) return [over]
   // Nobody in a group is told what she keeps to herself, unless somebody brings it up.
   if (where === 'group' && at?.stage !== 'told' && !topic.test(text)) return []
@@ -239,7 +239,8 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     const stage = expecting(npc.charId, date)?.stage
     if (stage === 'knows') return [`  ${npc.firstName} has something private on her mind that she is not ready to put in a text. If the reader asked about it, she says they should talk later.`]
     if (stage === 'told' || hasNews(npc.charId)) return [`  The reader knows ${npc.firstName} is pregnant. These texts settle nothing about it: if it comes up, she says they should talk later.`]
-    return stage ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : []
+    const low = quietLine(npc, date)
+    return stage && !(low && stage === 'unaware') ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : low ? [`  ${low}`] : []
   },
   fields: () => texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {},
   required: () => texting ? [textingField()!] : []

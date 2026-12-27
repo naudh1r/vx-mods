@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { afterDmReply, afterReachOut, modReachOut, promptRequired, relaxRows, setHookRules, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { afterDmReply, afterReachOut, modReachOut, promptRequired, relaxRows, setHookRules, settleSceneStats, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
-import { askDecisions, askGroup, newsField, checkupDue, decideField, hasNews, mayEnd, mayRegister, openTo, readerField, readerLines } from '../src/decide'
+import { askDecisions, askGroup, newsField, checkupDue, decideField, hasNews, mayEnd, mayRegister, openTo, overField, readerField, readerLines } from '../src/decide'
 import { charKeyOf } from '@shared/types'
 import { reader } from '../src/conception'
 import { expecting, expectingLines } from '../src/expecting'
@@ -111,10 +111,11 @@ it('ends hers the day after she decides to, and keeps only that', () => {
   const info = game().charInfo.ann
   // Hers to say, and then only when it comes up.
   expect(hasNews('ann')).toBe(true)
-  expect(expectingLines(ann, info, 43, 'Hi.', 'group')).toEqual([])
+  expect(expectingLines(ann, info, 43, 'Hi.', 'group')[0]).not.toMatch(/pregnan/)
   dm({ [newsField]: true })
   expect(state().endings.ann.known).toBe(true)
-  expect(expectingLines(ann, info, 43, 'Hi.', 'dm')).toEqual([])
+  expect(expectingLines(ann, info, 55, 'Hi.', 'dm')).toHaveLength(1)
+  expect(expectingLines(ann, info, 56, 'Hi.', 'dm')).toEqual([])
   expect(expectingLines(ann, info, 43, 'Are you still pregnant?', 'dm')[0]).toContain('not pregnant now')
 })
 
@@ -124,6 +125,8 @@ it('keeps to herself what he never knew of', () => {
   end(42)
   expect(state().endings.ann).toMatchObject({ knew: false })
   expect(hasNews('ann')).toBe(false)
+  // She only seems down.
+  expect(expectingLines(ann, game().charInfo.ann, 43, 'Hi.', 'scene')[0]).not.toMatch(/pregnan|baby/)
 })
 
 it('keeps a registration alive on check-ups, and lets it go after two missed', () => {
@@ -217,4 +220,59 @@ it('ends over the break what is two months along, says so once, and carries the 
     expect(report()).toHaveLength(0)
     if (!over) expect(state().decisions.ann).toMatchObject({ what: 'register' })
   }
+})
+
+/** The reader's, ended by a visit on the morning of day 41. */
+const ended = () => {
+  yours()
+  set({ appointment: true })
+  at(41)
+  relaxRows({ date: 41, time: 0 })[0].onPick()
+  end(41, 0)
+  bot.length = 0
+}
+
+it('has the reader rest three days, asked after once as they end', () => {
+  ended()
+  const brain = (date: number, solo = true) => {
+    at(date, 1)
+    return settleSceneStats({ deltas: { brain: 2, body: 0, heart: 0 }, lines: [] }, { ledger: { brain: true, body: false, heart: false }, ctx: { solo } as never }).deltas.brain
+  }
+  expect([brain(41), brain(43), brain(43, false), brain(44)]).toEqual([1, 1, 2, 2])
+  const asks = () => bot.filter(line => line.includes('after your visit')).length
+  end(42)
+  expect(asks()).toBe(0)
+  for (let date = 43; date < 60; date++) end(date)
+  expect(asks()).toBe(1)
+})
+
+it('leaves whoever knew of the reader’s pregnancy to be told it is over', () => {
+  ended()
+  expect(readerLines(ann, 42, 'I am pregnant.', 'dm')).toEqual([])
+  set({ confided: { ann: '3/1' } })
+  expect(readerLines(ann, 42, 'Hi.', 'dm')[0]).toContain('does not know')
+  expect(asked(42, 'I ended it.')).toEqual([overField])
+  dm({ [overField]: true })
+  expect(readerLines(ann, 42, 'Hi.', 'dm')[0]).toContain('was the father')
+  expect(asked(42, 'I ended it.')).toEqual([])
+  expect(readerLines(ann, 60, 'Hi.', 'dm')).toEqual([])
+})
+
+it('shows nothing of a second pregnancy of the reader’s before it is found', () => {
+  ended()
+  set({ confided: { ann: '3/1' }, chances: Array.from({ length: 12 }, (_, i) => ({ slot: 86, carrier: reader, by: `x${i}`, percent: 100 })) })
+  end(46)
+  expect(state().pregnancies[reader]).toBeDefined()
+  expect(state()).toMatchObject({ confided: { ann: '3/1' }, endings: { [reader]: { how: 'ended' } } })
+  set({ visit: 60 * 2 })
+  end(60, 0)
+  expect(state()).toMatchObject({ known: true, confided: {}, endings: {} })
+})
+
+it('leaves the two weeks behind with the semester', () => {
+  ended()
+  const ex = carryModSlices({}, { [id]: state() }, { term: 0, back: 210, characters: {} })
+  const save = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave({ ...save, playthroughId: 'decide', ex }, playthroughRecord({ playerPronouns: 'she' }), {})
+  expect(state().endings[reader]).toMatchObject({ how: 'ended', on: 41 - 210 })
 })

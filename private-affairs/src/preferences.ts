@@ -118,6 +118,8 @@ export type State = {
   endings: Record<string, Ending>
   /** Whom the reader has told of a pregnancy of their own, and on what date. */
   confided: Record<string, string>
+  /** Who has heard from the reader that it is over. */
+  heard: Record<string, true>
   /** How far along the reader was on finding out. */
   learned?: number
   /** A visit booked to end the reader's pregnancy. */
@@ -165,9 +167,10 @@ export type What = 'register' | 'hide' | 'end'
 export type Decision = { what: What; along: number; known: boolean; seen?: number; nagged?: number }
 /**
  * `knew` is whether the reader knew of the pregnancy, `known` whether they know it is over. Until
- * they do, `before` is what they still take for true.
+ * they do, `before` is what they still take for true. `on` is the day it ended, and of the reader's
+ * own `by` is the father and `asked` that Student Health has checked in since.
  */
-export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known: boolean; before?: { since: number; paused: number; told: string; what?: What } }
+export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known: boolean; on?: number; by?: string; asked?: true; before?: { since: number; paused: number; told: string; what?: What } }
 /** What the latest DM settled, `was` being the decision it replaced. Without a `kind` it told him she is pregnant. */
 export type Fresh = { slot: number; to: string; kind?: 'decided' | 'news'; was?: Decision }
 
@@ -182,15 +185,16 @@ function decision(v: unknown): v is Decision {
 
 function ending(v: unknown): v is Ending {
   if (!v || typeof v !== 'object') return false
-  const { how, date, knew, known, before } = v as Ending
+  const { how, date, knew, known, before, on, by, asked } = v as Ending
   return (how === 'ended' || how === 'over') && typeof date === 'string' && typeof knew === 'boolean' && typeof known === 'boolean'
+    && optional(on) && (by === undefined || typeof by === 'string') && (asked === undefined || asked === true)
     && (before === undefined || (!!before && Number.isSafeInteger(before.since) && Number.isSafeInteger(before.paused)
       && typeof before.told === 'string' && (before.what === undefined || isWhat(before.what))))
 }
 
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; choice?: Preference; told?: true; check?: number
-  decision?: What; news?: true; readerTold?: true }
+  decision?: What; news?: true; readerTold?: true; readerOver?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -199,11 +203,12 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, choice, told, check, decision, news, readerTold } = effects
+  const { cycle, pills, choice, told, check, decision, news, readerTold, readerOver } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision))
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
+    && (readerOver === undefined || readerOver === true)
 }
 
 /** Saves from before every effect waited kept only that she told him. */
@@ -237,17 +242,25 @@ function overBreak(state: State): State {
   const left = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => !gone.has(key)))
   const knew = (key: string) => key === '@reader' ? state.known === true : Object.hasOwn(state.told, key)
   const own = gone.has('@reader')
+  // One the reader never knew of leaves the last one standing.
+  const last = own && !knew('@reader') ? state.endings['@reader'] : undefined
   return {
     ...state,
     pregnancies: left(state.pregnancies), told: left(state.told), toldAt: left(state.toldAt), decisions: left(state.decisions), checkups: left(state.checkups),
-    endings: { ...state.endings, ...Object.fromEntries(over.map(([key]) => [key, { how: 'over' as const, date: '', knew: knew(key), known: true }])) },
+    endings: { ...state.endings, ...Object.fromEntries(over.map(([key]) => [key, { how: 'over' as const, date: '', knew: knew(key), known: true, ...(key === '@reader' ? { by: state.pregnancies[key].by } : {}) }])), ...(last ? { '@reader': last } : {}) },
     closing: [...state.closing, ...[...gone].filter(knew)],
-    ...(own ? { known: undefined, learned: undefined, appointment: undefined } : {})
+    ...(own ? { ...(last ? {} : { heard: {} }), known: undefined, learned: undefined, appointment: undefined } : {})
   }
 }
 
+/** What finding out does: the last one, and who knew of it, no longer count. Until then nothing may show there is another. */
+export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'heard' | 'endings'> {
+  const { '@reader': _over, ...endings } = state.endings
+  return { known: true, confided: {}, heard: {}, endings }
+}
+
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -267,6 +280,7 @@ export const relationships = saveField<State>(id, {
       decisions: ofPregnant(entries(data.decisions, decision)),
       endings: entries(data.endings, ending),
       confided: entries(data.confided, (v): v is string => typeof v === 'string'),
+      heard: entries(data.heard, (v): v is true => v === true),
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
       appointment: data.appointment === true && carries ? true : undefined,
       asking: (data.asking === 'register' || data.asking === 'end') && carries ? data.asking : undefined,
@@ -305,6 +319,7 @@ export const relationships = saveField<State>(id, {
     // A pregnancy waits out the break: only the semester's own days count.
     pregnancies: Object.fromEntries(Object.entries(state.pregnancies).map(([key, p]) =>
       [key, { ...p, since: p.since - back, paused: p.paused + Math.max(0, back - semesterDays) }])),
+    endings: Object.fromEntries(Object.entries(state.endings).map(([key, e]) => [key, e.on === undefined ? e : { ...e, on: e.on - back }])),
     held: {},
     fresh: {},
     texted: {},

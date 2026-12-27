@@ -1,6 +1,6 @@
 import { settleVisit } from './clinic'
 import { settleChances, slotOf } from './conception'
-import { applyDecisions, askDecisions, askGroup, decideField, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
+import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
 import { advancePills, initializePills, pillField, pillsSaid, pillTopic } from './pills'
@@ -145,6 +145,9 @@ function choiceSaid(response: object, lines: readonly string[]): Preference | un
   return value.choice
 }
 
+/** What the reader told of their own, which anybody may hear. */
+const own = ({ readerTold, readerOver }: Effects): Effects => ({ ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}) })
+
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
   const pills = pillsSaid(npc, response, lines)
@@ -152,7 +155,7 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const { told, check } = expectingSaid(npc, response, date)
   const settled = decisionSaid(npc, response, date, told === true)
   // Anybody may be told of the reader's own pregnancy.
-  if (!involved(characterInfo(npc.charId))) return settled.readerTold ? { readerTold: true } : {}
+  if (!involved(characterInfo(npc.charId))) return own(settled)
   return {
     ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }),
     ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...settled
@@ -257,6 +260,7 @@ function settleSlot(ctx: SlotSettled) {
   settleChances(ctx)
   settleVisit(ctx)
   keepRegister(before.date, before.time)
+  checkIn(before.date, before.time)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
   const participants = partnersIn(ledger)
@@ -273,7 +277,7 @@ function settleSlot(ctx: SlotSettled) {
   }
   advancePills(ctx)
   if (closingCast.length !== 1) {
-    for (const npc of groupTold(closingCast, ledger)) apply(npc, { readerTold: true }, label, before.date)
+    for (const { npc, effects } of groupTold(closingCast, ledger)) apply(npc, effects, label, before.date)
     return
   }
   const npc = closingCast[0]
@@ -282,6 +286,6 @@ function settleSlot(ctx: SlotSettled) {
   const lines = transcript.filter(line => line.speaker === key)
   const effects = said(npc, ledger, lines.map(line => line.text), before.date)
   if (!involved(before.charInfo[npc.charId]) && !involved(characterInfo(npc.charId))
-    && !transcript.some(line => intimate.test(line.text))) return apply(npc, effects.readerTold ? { readerTold: true } : {}, label, before.date)
+    && !transcript.some(line => intimate.test(line.text))) return apply(npc, own(effects), label, before.date)
   apply(npc, effects, label, before.date)
 }
