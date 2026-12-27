@@ -194,3 +194,16 @@ it('reads a condom left out as left out, in any form of the verb', () => {
     expect(play([{ condom: 'none', act, line }]).outcomes.ann).toMatchObject({ condom: 'none', percent: 30 })
   }
 })
+
+it('takes the model at its word where it answers none and quotes the bare finish', () => {
+  const [on, act, fin] = ['You roll on one of your classic condoms.', 'You sink inside her.', 'You finish inside her.']
+  const log = [on, act, 'She drags the latex down and out of the way.', fin]
+  const { outcomes, seen } = play([{ condom: 'none', act, bare: fin }], { log })
+  expect(outcomes.ann).toMatchObject({ condom: 'none', percent: 30 })
+  expect(seen[0].outcome).toEqual(outcomes.ann)
+  // Half of the answer, a finish elsewhere or one the line itself has a condom on for is not enough.
+  expect(play([{ condom: 'none', act }], { log }).outcomes.ann.percent).toBeNull()
+  for (const bare of ['You finish inside her mouth.', 'You finish inside her, filling the condom.']) {
+    expect(play([{ condom: 'none', act, bare }], { log: [on, act, bare] }).outcomes.ann.percent).not.toBe(30)
+  }
+})

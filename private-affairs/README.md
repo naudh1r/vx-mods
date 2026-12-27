@@ -228,8 +228,8 @@ against duplicate settlement of a slot. The model's label stands when its
 quotes appear in the scene, whether or not they say "condom", unless the quote or
 another line contradicts it.
 A scene that shows him finishing inside her with no condom on counts as unprotected, whether one came off
-partway or none was ever mentioned. One that came off is still spent. It does not count while the scene has a condom
-on and never says it came off. The player's own typed words are never enough.
+partway or none was ever mentioned. One that came off is still spent. While the scene has a condom
+on and never says it came off, it counts only if the model also answers that none was worn. The player's own typed words are never enough.
 A disputed label counts as unconfirmed and spends nothing. A bottle can be used independently
 of the milestone. Replays and created scenes do not spend inventory.
 

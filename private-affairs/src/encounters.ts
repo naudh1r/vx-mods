@@ -172,12 +172,16 @@ function wornThrough(scene: readonly string[], cited?: string): Worn[] {
   })
 }
 
-/** Whether `finish` can be without a condom: refused where the scene has one on by then, or him finishing elsewhere. */
-function bareAt(finish: string, scene: readonly string[], cited?: string): Worn | undefined {
+/**
+ * Whether `finish` can be without a condom: refused where he finishes elsewhere or its own words have one on.
+ * What the scene has on by then refuses it too, unless the model also answered `none` for the encounter.
+ */
+function bareAt(finish: string, scene: readonly string[], none: boolean, cited?: string): Worn | undefined {
   if (!finish || !real(finish) || denies(finish) || otherAct.test(finish) || astray(finish)) return undefined
   if ((withdrawal.test(finish) || outside.test(finish)) && !within.test(finish)) return undefined
-  if (/\b(?:condom|rubber|latex)\b/i.test(finish) && !absent.test(finish) && lastOf(takenOff, finish) < 0) return undefined
+  if (/\b(?:condom|rubber|latex)\b/i.test(finish) && !absent.test(finish) && !declined.test(finish) && lastOf(takenOff, finish) < 0) return undefined
   const worn = wornThrough(scene, cited)[scene.lastIndexOf(finish)]
+  if (worn?.on && none) return { on: false, count: worn.count }
   return worn && !worn.on ? worn : undefined
 }
 
@@ -318,7 +322,7 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
       const { bare: finish } = claim
       const cited = own(claim.source) || claim.source === 'partner' || claim.source === 'unknown_source' ? line : undefined
       const bare = !other && !claim.broke && !astray(act) && pair.has('male') && pair.has('female')
-        && (names(npc, finish) || !closingCast.some(one => one !== npc && names(one, finish))) ? bareAt(finish, scene, cited) : undefined
+        && (names(npc, finish) || !closingCast.some(one => one !== npc && names(one, finish))) ? bareAt(finish, scene, claim.source === 'none', cited) : undefined
       if (bare && quiet) bareInSilence = true
       if (bare && !quiet) {
         // One that came off was used up all the same, once.
