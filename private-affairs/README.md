@@ -398,7 +398,6 @@ mornings later the slot's opening tells of a letter, which opens by itself once 
 
 1. **The first** gives a week to register, even past week 8. A registration past it is late, and goes on the record for good.
 2. **The second** comes if that week passes, with the day of a hearing. The landing then reads **HEARING** and the day.
-   The hearing itself is not implemented, so nothing happens on it.
 
 Registering or ending the pregnancy closes the case, and the letters are gone. The father keeps his until she has told him. The office is shut on weekends, holidays
 and in the break, and calls no hearing past the last day of classes. A new semester starts over, but for the record.
@@ -406,3 +405,25 @@ and in the break, and calls no hearing past the last day of classes. A new semes
 An NPC gets letters of her own. A few days into the first she may register, or end the pregnancy, by herself; talking to her can settle it
 sooner. The player is written to as well once three people name him as the father and she has told him herself. No letter
 says whose pregnancy it is. The paper is `src/letter/letter.webp`, by naudh1r.
+
+## Phase 4C, part 2 · The hearing
+
+On the morning of a hearing a window opens by itself: go alone, bring somebody, or not now. It opens again from the
+letter. Spending the morning on anything else is not going, and that means expulsion.
+
+- **Who may come.** One of up to three contacts who know of the pregnancy and like the player. Somebody close skips class or
+  work for it, anybody else who is busy is greyed out. When the player is called in as the father, she always comes too.
+- **The scene.** An ordinary scene in the Dean's office with free typing. The Dean is written by the scene call itself, with a
+  name box and a picture at his desk in three moods; whoever has come speaks without a sprite. The call is given the facts of the
+  case, and the Dean finds out three things in any order: whether the player knew, why it was not registered and whether anybody
+  was asked to keep it quiet.
+- **The decision.** Each reply marks what the player has answered as honest, dodged or a lie, and the last word on each counts.
+  With all three marked, or after eight turns, the mod decides and the Dean says it in his own words. Two bad answers expel, one
+  at a second hearing, and whoever came along makes up for one. Anything never answered is dodged. Otherwise the pregnancy is
+  registered there and the hearing stays on the record.
+- **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if
+  she has told of the pregnancy. One who has to leave stays on campus for now: her leaving is not implemented.
+
+Scene posts made of a hearing are kept off the feed, and an opening is told that it is private. No hearing falls in midterm
+week. An expulsion plays the game's own ending. The hearing asks for no call of its own.
+The pictures are `src/dean/`, by naudh1r.

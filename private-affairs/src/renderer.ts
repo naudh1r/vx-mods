@@ -8,8 +8,11 @@ import { acceptsWithout, habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext, remaining } from './pills'
 import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
-import { introRequest, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
+import { letterBlock, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
 import { LetterOpener, LetterPanel } from './LetterPanel'
+import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
+import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
+import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
@@ -19,7 +22,8 @@ import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
-import { clock, registerHooks } from '@vx/modkit/renderer'
+import { createElement, Fragment } from 'react'
+import { clock, registerHooks, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
@@ -51,11 +55,32 @@ function protectionLines(character: Character, info: CharInfo | undefined, query
   ]
 }
 
+const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time)
+  if (!block) return request
+  const at = request.user.lastIndexOf('YOUR TURN')
+  return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
+}
+
+function StageLayer(props: ScreenSlotProps['stageLayer']) {
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props))
+}
+
 registerHooks(id, {
   contactTab: privateTab,
   scenePlay: items,
-  sceneReplyLanded: clearOffer,
-  sceneCut: cutOffer,
+  sceneReplyLanded(ctx) {
+    clearOffer()
+    replyLanded(ctx)
+  },
+  sceneCut(ctx) {
+    cutOffer(ctx)
+    cutNotes(ctx)
+  },
+  sceneStaging,
+  exercisedStats,
+  slotExpels,
+  fileFeedPost,
   sceneCall: sendOffer,
   inventoryAction,
   gameEntered() {
@@ -68,14 +93,14 @@ registerHooks(id, {
   profileTab: playerTab,
   botContact: studentHealth,
   relaxRows,
-  backgrounds: [clinic],
+  backgrounds: [clinic, office],
   settleSceneStats,
   panelLayer: NoticeOpener,
-  stageLayer: LetterOpener,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel },
+  stageLayer: StageLayer,
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel },
   landingStatus: BodyStatus,
   stuffCards,
-  requests: { dm: dmRequest, ledger: ledgerRequest, 'slot-intro': introRequest },
+  requests: { dm: dmRequest, ledger: ledgerRequest, scene: sceneRequest, 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -85,6 +110,8 @@ registerHooks(id, {
   prompts: {
     scene: {
       lines: ({ cast, state, query }) => {
+        // A hearing is told its own.
+        if (atHearing()) return []
         const lines = cast.length === 1
           ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date, state.readerPronouns)
           : []

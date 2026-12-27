@@ -1,0 +1,333 @@
+import { character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
+import { daysAlong, reader } from './conception'
+import { latest, longDate } from './letters'
+import { id } from './mod'
+import { relationships, type State } from './preferences'
+import { heardOf } from './rumors'
+import { atHearing, marks, moods, questions, stage, type Hearing, type Mark, type Mood, type Question } from './stage'
+import angry from './dean/angry.webp'
+import face from './dean/face.webp'
+import picture from './dean/office.webp'
+import soft from './dean/soft.webp'
+import stern from './dean/stern.webp'
+
+/** The hearing in the Dean's office: who is called, who may come along, what is asked and what comes of it. */
+
+export const hearingPanel = 'private-affairs-hearing'
+export const office: ModBackground = { name: 'dean_office', kind: 'interior', pictures: { day: picture } }
+export const looks: Record<Mood, string> = { stern, angry, soft }
+const dean = 'The Dean'
+
+/** Replies after which he has heard enough, whatever is still open. */
+const longest = 8
+/** How many bad answers a hearing takes, the first and any after it. */
+const enough = 2
+const enoughAgain = 1
+/** How often somebody who goes without the reader is let stay. */
+const staysAlone = 0.6
+/** How many may be offered to come along. */
+const offered = 3
+
+const answerField = 'hearingAnswers'
+const moodField = 'deanMood'
+
+const has = (record: object, key: string) => Object.hasOwn(record, key)
+const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
+
+/** Whose hearing is on `date`: with the reader called to it as well, or without. */
+export function heldOn(date: number, called: boolean, state: State = relationships.read()): string[] {
+  return Object.entries(state.cases).filter(([carrier, own]) => own.hearing === date && !own.closed && !own.verdict
+    && has(state.pregnancies, carrier) && state.decisions[carrier]?.what !== 'register'
+    && !!latest(carrier, date, state)?.reader === called).map(([carrier]) => carrier)
+}
+
+/** What the reader is called to this morning, while the morning is still theirs to spend. */
+export function dueNow(state: State = relationships.read()): string[] {
+  const now = clock()
+  return now?.time === 0 ? heldOn(now.date, true, state) : []
+}
+
+export type Companion = { npc: Character; note?: string; free: boolean }
+
+/** What keeps somebody from coming, or what they leave for it. */
+function standing(npc: Character, close: boolean, date: number): Pick<Companion, 'note' | 'free'> {
+  if (freeForInvitation(npc.charId)) return { free: true }
+  const info = characterInfo(npc.charId)
+  const slot = (date % 7) * 2
+  const { cold } = info ?? {}
+  const caught = cold ? globalSlotOf(date, 0) - cold.since - cold.incubation : 0
+  const inBed = !!cold && !cold.mild && caught >= 3 && caught <= 6
+  const busy = inBed ? undefined : (info?.schedule as Record<number, unknown> | undefined)?.[slot] ? 'class'
+    : (info?.job?.shifts as readonly number[] | undefined)?.includes(slot) && (info!.job!.startsOn ?? 0) <= date ? 'work' : undefined
+  if (busy) return close ? { free: true, note: `Will skip ${busy} for you` } : { free: false, note: busy === 'class' ? 'In class' : 'At work' }
+  return { free: false, note: inBed ? 'Sick in bed' : 'Has other plans' }
+}
+
+/** Who knows of it, likes the reader and has their number, those who can come first. */
+export function companions(date: number, carriers: readonly string[], state: State = relationships.read()): Companion[] {
+  const liking = { devoted: 3, trusted: 2, friendly: 1 } as Record<string, number>
+  return rosterIds().flatMap(charId => {
+    const npc = character(charId)
+    const info = characterInfo(charId)
+    if (!npc || !info?.nameKnown || !info.flags.gaveContactInfo || info.flags.blocked || carriers.includes(charId)) return []
+    if (!carriers.some(carrier => !!heardOf(charId, carrier, state) || (carrier === reader && has(state.confided, charId)))) return []
+    const likes = info.flags.isLover ? 4 : liking[dispositionOf(affectionFor(info, date, npc))] ?? 0
+    return likes ? [{ npc, likes, ...standing(npc, likes > 1, date) }] : []
+  }).sort((a, b) => Number(b.free) - Number(a.free) || b.likes - a.likes).slice(0, offered)
+    .map(({ npc, note, free }) => ({ npc, free, ...(note ? { note } : {}) }))
+}
+
+/** Walks in: whoever carries comes too, and `by` to speak for the reader. */
+export async function attend(by?: string) {
+  const carriers = dueNow()
+  if (!carriers.length) return
+  const called = carriers.filter(carrier => carrier !== reader).slice(0, by ? 2 : 3)
+  const cast = [...called, ...(by ? [by] : [])]
+  const names = cast.map(nameOf)
+  await startStagedScene(id, cast, `I go to the Dean's office for the hearing${names.length ? ` with ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}` : ' alone'}.`,
+    () => { stage.set({ item: null, hearing: { carriers, ...(by ? { with: by } : {}), notes: [] } }) }, () => dueNow().length > 0)
+}
+
+/** What each question stands at. The last word on it counts, so a lie taken back is no lie. */
+export function answered({ notes }: Hearing): Partial<Record<Question, Mark>> {
+  return Object.fromEntries(notes.flatMap(({ answers }) => answers.map(({ question, mark }) => [question, mark])))
+}
+
+/** Whether he has all he is going to get, and only the decision is left. */
+export function ready(hearing: Hearing): boolean {
+  const said = answered(hearing)
+  return questions.every(q => said[q]) || hearing.notes.filter(({ turn }) => turn).length >= longest
+}
+
+/** Whether what was said gets the reader expelled. */
+export function expels(hearing: Hearing, state: State = relationships.read()): boolean {
+  const turns = hearing.notes.filter(({ turn }) => turn)
+  // A model that never says what it makes of the answers condemns nobody.
+  if (turns.length && !turns.some(({ read }) => read)) return false
+  const said = answered(hearing)
+  const bad = questions.filter(q => (said[q] ?? 'dodged') !== 'honest').length - (hearing.with ? 1 : 0)
+  return bad >= (state.sat ? enoughAgain : enough)
+}
+
+const asks: Record<Question, string> = {
+  knew: 'whether the reader knew of the pregnancy, and since when',
+  why: 'why it was not registered, even after the letter',
+  hush: 'whether anybody was asked to keep it quiet'
+}
+
+/** What is true, as far as the save knows it. */
+function truths(carriers: readonly string[], date: number, state: State): string[] {
+  const now = clock()!
+  return carriers.flatMap(carrier => {
+    const own = carrier === reader
+    const along = daysAlong(state, carrier, date) ?? 0
+    const day = own ? state.learned === undefined ? undefined : formatNumericGameDate(Math.max(0, date - (along - state.learned)), now.season) : state.told[carrier]
+    const told = Object.keys(state.confided).map(nameOf)
+    const notice = state.cases[carrier]?.letters.findLast(({ kind }) => kind === 'notice')
+    return [
+      own ? `The reader has known of their own pregnancy${day ? ` since ${day}` : ' for some time'}. The father is ${nameOf(state.pregnancies[reader].by)}.`
+        : `${nameOf(carrier)} told the reader of her pregnancy${day ? ` on ${day}` : ''}, and the reader is the father.`,
+      own ? `They never registered it${state.decisions[reader]?.what === 'hide' ? ', having decided to keep it hidden' : ''}.${told.length ? ` They have told ${told.join(', ')}.` : ' They have told nobody.'}`
+        : `${nameOf(carrier)} never registered it${state.decisions[carrier]?.what === 'hide' ? ', having decided to keep it hidden' : ''}.`,
+      ...(notice ? [`The reader was written to of this hearing on ${formatNumericGameDate(notice.on, now.season)}.`] : [])
+    ]
+  })
+}
+
+/** Everything a call of the hearing's is told, ahead of what it is asked to write. */
+function briefing(hearing: Hearing, cast: readonly Character[], date: number, state: State): string[] {
+  const now = clock()!
+  const { carriers } = hearing
+  const whose = carriers.map(carrier => {
+    const along = daysAlong(state, carrier, date) ?? 0
+    return `${carrier === reader ? 'the reader’s own pregnancy' : `${nameOf(carrier)}'s pregnancy`}, in week ${Math.floor(along / 7) + 1}`
+  }).join(', and ')
+  const beside = cast.map(npc => npc.charId === hearing.with
+    ? `${npc.firstName} knows of the pregnancy and has come to speak for the reader. They put in a word where it helps, in their own way, but cannot answer in the reader's place.`
+    : `${npc.firstName} was called in as well, and answers for herself when she is asked. She never answers in the reader's place, and what she says fits WHAT IS TRUE and how she feels about the reader.`)
+  return [
+    'THE HEARING',
+    `This scene is a hearing in the office of the Dean of Students at Venus University, at 10 in the morning, over ${whose}. The university allows students to be pregnant but asks them to register it with Student Health by week 8. This was not registered, the office wrote about it, and the day it gave (${longDate(state.cases[carriers[0]]?.until ?? date, now.season)}) has passed. The hearing may end in expulsion.`,
+    `The Dean is a man in his sixties with grey hair and glasses, sitting behind his desk. He is strict and fair, speaks plainly and calmly, really listens, and notices when an answer is vague or does not add up. He never shouts, mocks or lectures at length, and he gives no name. His lines have "${dean}" as their speaker.`,
+    ...(beside.length ? beside : ['The reader has come alone. Nobody else is in the room or comes in.']),
+    'Nobody is shown as a picture in this scene, so use no show, hide, sprite or cg action. Whoever is here just speaks.',
+    'Nobody brings in a birth, a due date or anybody else\'s pregnancy.',
+    '',
+    'WHAT IS TRUE',
+    ...truths(carriers, date, state),
+    `The Dean has not been told any of this. He knows only that there is a pregnancy, ${carriers.includes(reader) ? '' : 'that the reader has been named as the father, '}that it was not registered and that campus talks of it. Never have him or the narration give the rest away.`,
+    ''
+  ]
+}
+
+/** What the reader has said that no reply has answered: a turn cut short leaves nothing of what it made of it. */
+function unheard({ notes }: Hearing): string[] {
+  const lines = scene()?.lines ?? []
+  const from = notes.at(-1)?.at ?? 0
+  return lines.slice(from).filter(({ speaker }) => speaker === READER_SPEAKER).slice(0, -1).map(({ text }) => text)
+}
+
+const bounded = 'Write it as an ordinary conversation that answers what the reader has really just said. It is no exam: no lists, no numbered questions, no mention of marks or points. This part decides how far the reply goes, whatever YOUR TURN says of twists, new places or ending the scene.'
+
+/** Turns a scene call into the hearing's: what it knows, how far it goes and what it answers beside the lines. */
+export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene']> = (request, { cast, state: { date } }) => {
+  const hearing = atHearing()
+  if (!hearing) return request
+  const schema = request.schema.schema as { properties?: Record<string, any>; required?: string[] }
+  const { lines, ...others } = schema.properties ?? {}
+  const line = lines?.items
+  if (!line?.properties?.speaker) return request
+  const state = relationships.read()
+  const said = answered(hearing)
+  const closing = !('end_scene' in others)
+  const opening = !closing && !('summary' in others)
+  const decide = !opening && !closing && ready(hearing)
+  const out = expels(hearing, state)
+  const { actions: _actions, ...properties } = line.properties
+  const fields: Record<string, unknown> = { [moodField]: { type: 'string', enum: moods } }
+  const turn: string[] = ['THIS PART OF THE HEARING', bounded]
+  if (opening) {
+    turn.push(`Bring the reader into the office${cast.length ? ' with whoever has come along' : ''} and to a chair, have the Dean say in a sentence or two why they are here, and let him ask his first question. Stop there and leave the answer to the reader.`)
+  } else if (decide) {
+    turn.push(`The Dean has heard enough. He first answers what the reader has just said, then gives his decision in his own words, with the reason he sees for it: ${out
+      ? 'the reader is expelled from Venus University, today, and that is final'
+      : 'the reader stays, the pregnancy is registered here and now, and that it came to a hearing goes on their record'}. Nothing said in this reply changes it. Set end_scene to true once it is said and taken in.`)
+  } else if (closing) {
+    turn.push(`The hearing is over. ${out ? 'The Dean has expelled the reader.' : 'The Dean has let the reader stay, with the pregnancy registered and the hearing on their record.'} Nothing here takes that back or adds to it.`)
+  } else {
+    fields[answerField] = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['question', 'answer'],
+      properties: { question: { type: 'string', enum: questions }, answer: { type: 'string', enum: marks } } } }
+    const open = questions.filter(q => !said[q])
+    const before = unheard(hearing)
+    turn.push(
+      `The Dean still wants to find out ${open.map(q => asks[q]).join('; ')}. He takes these as they come up, in any order and one at a time, and follows up where an answer is vague.`,
+      'Stop as soon as he has asked something or the reader has something to answer. Once nothing is left to find out, he asks whether there is anything they want to add before he decides, and stops there. He does not give or hint at a decision yet, and nobody leaves.',
+      `For ${answerField}, judge only what the reader's action has just said${before.length ? ` and what they said before it, which nobody has answered yet (${before.map(text => `"${text}"`).join(', ')})` : ''}, against WHAT IS TRUE and the scene so far. One entry for each of these it settles: ${questions.map(q => `${q} (${asks[q]})`).join(', ')}. honest: a real answer that fits what is true, however bad it makes them look. lie: it goes against what is true. dodged: the reader refuses, changes the subject or walks off, or is still vague after the Dean has pressed the point once. Taking back an earlier lie makes it honest. Leave out what was not talked about or is still being asked, and return [] if nothing is settled. What anybody else says never counts.`
+    )
+  }
+  turn.push(`For ${moodField}, how the Dean looks through this reply: stern as a rule, angry when he has caught a lie or been treated with contempt, soft when he is moved by an honest answer.`, '')
+  const block = [...briefing(hearing, cast, date, state), ...turn].join('\n') + '\n'
+  const at = request.user.lastIndexOf('YOUR TURN')
+  const added = Object.keys(fields)
+  // He cannot let them go before he has decided.
+  const { end_scene: _end, ...open } = others
+  const rest = opening || (!closing && !decide) ? open : others
+  return {
+    ...request,
+    user: at >= 0 ? request.user.slice(0, at) + block + '\n' + request.user.slice(at) : `${request.user}\n\n${block}`,
+    schema: { ...request.schema, schema: {
+      ...request.schema.schema,
+      required: [...(schema.required ?? []).filter(key => key in rest || key === 'lines'), ...added],
+      properties: {
+        lines: { ...lines, items: { ...line, required: line.required?.filter((key: string) => key !== 'actions'),
+          properties: { ...properties, speaker: { type: 'string', enum: [...properties.speaker.enum, dean] }, ...(closing ? {} : { bg: { type: 'string', enum: ['', office.name] } }) } } },
+        ...rest, ...fields
+      }
+    } }
+  }
+}
+
+/** Keeps what a reply made of the reader's answers. */
+export function replyLanded({ reply, spot, at }: SceneReplyLanded) {
+  const now = stage.read()
+  if (!now.hearing) return
+  const raw = reply[answerField]
+  const mood = reply[moodField]
+  const answers = (Array.isArray(raw) ? raw : []).flatMap(one => questions.includes(one?.question) && marks.includes(one.answer)
+    ? [{ question: one.question as Question, mark: one.answer as Mark }] : [])
+  stage.set({ ...now, hearing: { ...now.hearing, notes: [...now.hearing.notes, {
+    at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) ? { read: true as const } : {})
+  }] } })
+}
+
+/** A reply taken back made nothing of anything. */
+export function cutNotes({ length }: { length: number }) {
+  const now = stage.read()
+  if (now.hearing?.notes.some(({ at }) => at >= length)) {
+    stage.set({ ...now, hearing: { ...now.hearing, notes: now.hearing.notes.filter(({ at }) => at < length) } })
+  }
+}
+
+const staging = { voices: [{ name: dean, face }], offstage: true }
+export const sceneStaging: ModHooks['sceneStaging'] = () => atHearing() ? staging
+  // Read again from the calendar, his lines still want his name.
+  : scene()?.replay ? { voices: staging.voices } : null
+
+/** An hour with the Dean and nobody else trains nothing. */
+export const exercisedStats: ModHooks['exercisedStats'] = (ledger, { solo }) => solo && atHearing() ? undefined : ledger
+
+type Before = Pick<SlotSettled, 'before'>
+const ordinary = ({ before }: Before) => !before.replaying && !before.createdScene
+/** Those the reader was called over and stayed away from this morning. */
+const missed = ({ before }: Before) => before.time === 0 && !atHearing() ? heldOn(before.date, true) : []
+
+export const slotExpels: ModHooks['slotExpels'] = ctx => {
+  if (!ordinary(ctx)) return undefined
+  const hearing = atHearing()
+  return hearing ? expels(hearing) : missed(ctx).length ? true : undefined
+}
+
+/** Whether somebody whose hearing the reader is not called to is let stay. */
+function aloneStays(carrier: string, date: number): boolean {
+  return seededRand(`${id}:hearing:v1:${gameFacts().playthroughId}:${relationships.read().term}:${carrier}:${date}`)() < staysAlone
+}
+
+const status = (text: string, polarity: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], polarity } })
+
+/** What the closing report says of a hearing held this morning. */
+export function hearingReport(ctx: SlotReport): SceneLine[] {
+  const { date, time } = ctx.before
+  // A held night reports from the morning it opens on, before anything of that has happened.
+  if (!ordinary(ctx) || ctx.nextSlot === globalSlotOf(date, time)) return []
+  const state = relationships.read()
+  const hearing = atHearing()
+  const alone = time === 0 ? heldOn(date, false).filter(carrier => has(state.told, carrier)) : []
+  return [
+    ...(hearing ? [expels(hearing) ? status('The Dean has expelled you.', 'negative')
+      : status('The Dean let you stay. The pregnancy is registered, and the hearing goes on your record.', 'positive')]
+      : missed(ctx).length ? [status('You didn’t go to your hearing. The Dean decided without you, and you’re expelled.', 'negative')] : []),
+    ...alone.map(carrier => aloneStays(carrier, date) ? status(`${nameOf(carrier)} had her hearing this morning. The Dean let her stay.`, 'positive')
+      : status(`${nameOf(carrier)} had her hearing this morning. The Dean decided she has to leave VU.`, 'negative'))
+  ]
+}
+
+/** Files what the morning's hearings came to. */
+export function settleHearings(ctx: SlotSettled) {
+  const { before } = ctx
+  if (before.time !== 0 || !ordinary(ctx)) return
+  const { date } = before
+  const hearing = atHearing()
+  const state = relationships.read()
+  const kept = hearing && !expels(hearing) ? hearing.carriers : []
+  const alone = heldOn(date, false)
+  if (!hearing && !alone.length) return
+  const cases = { ...state.cases }
+  const decisions = { ...state.decisions }
+  const record = { ...state.record }
+  for (const carrier of [...kept, ...alone]) {
+    if (!has(state.pregnancies, carrier)) continue
+    if (kept.includes(carrier) || aloneStays(carrier, date)) {
+      decisions[carrier] = { what: 'register', along: daysAlong(state, carrier, date) ?? 0, known: carrier === reader || has(state.told, carrier) }
+      record[carrier] = true
+      delete cases[carrier]
+    } else cases[carrier] = { ...cases[carrier], verdict: 'out' }
+  }
+  const confided = { ...state.confided }
+  if (hearing?.with && hearing.carriers.includes(reader)) confided[hearing.with] ??= formatNumericGameDate(date, before.calendar.season)
+  relationships.set({ ...state, cases, decisions, record, confided, ...(hearing ? { sat: { on: date } } : {}) })
+}
+
+/** Keeps a post made of the hearing itself off the feed. */
+export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
+  const now = clock()
+  const { reply } = filing
+  if (now?.time === 1 && relationships.read().sat?.on === now.date && (reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)) filing.held = true
+}
+
+/** What an opening is told of a hearing that is due, or has just been held. */
+export function openingBlock(date: number, time: number): string {
+  if (time === 0 && heldOn(date, true).length) return 'HEARING\nThe reader has a hearing with the Dean of Students at 10 this morning, over a pregnancy that was never registered. It has not happened yet. Let the narration touch on it in a line, without saying how it will go.\n\n'
+  return time === 1 && (atHearing() || relationships.read().sat?.on === date) ? 'HEARING\nWhat was said and decided at the hearing this morning stays between those who were in the room. The narration may show how it left the reader. No post, and no text from anybody who was not there, may mention or hint at the hearing.\n\n' : ''
+}
+

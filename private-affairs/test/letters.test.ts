@@ -6,7 +6,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { reader } from '../src/conception'
 import { decisionLine, finish, openTo, readerLines } from '../src/decide'
-import { fileShown, introRequest, latest, letterId, letterLine, lettersOf, mayRegisterLate, officeDay } from '../src/letters'
+import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mayRegisterLate, officeDay } from '../src/letters'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import '../src/renderer'
@@ -52,6 +52,7 @@ beforeEach(() => setHookRules({ isOn: name => name === id, order: () => 0 }))
 it('keeps the office shut on weekends, holidays and the break', () => {
   expect([57, 61, 49, 74, 88].map(date => officeDay(date, 'spring'))).toEqual([57, 63, 56, 77, 91])
   expect(officeDay(98, 'fall')).toBe(105)
+  expect([hearingDay(43, 'spring'), hearingDay(50, 'fall'), hearingDay(57, 'spring')]).toEqual([56, 56, 57])
 })
 
 it('writes once campus talks, again when the week is up, and lets a letter be read', () => {
@@ -61,8 +62,7 @@ it('writes once campus talks, again when the week is up, and lets a letter be re
   expect(state().cases[reader]).toMatchObject({ until, letters: [{ kind: 'warning', on, reader: true }] })
   useGameStore.setState({ date: 58, time: 0 })
   expect(stuffCards()).toEqual([])
-  const request = { user: 'NOW\nYOUR TURN\nWrite.', schema: {} } as never
-  const asked = (date: number, time: 0 | 1) => (introRequest(request, { input: { date, time } } as never).user as string).includes('Dean')
+  const asked = (date: number, time: 0 | 1) => letterBlock(date, time).includes('Dean')
   expect([asked(58, 0), asked(on, 0), asked(on, 1), asked(60, 0)]).toEqual([false, true, false, false])
   // Past week 8, open again until the letter's day.
   expect([on, until, until + 1].map(date => mayRegisterLate(reader, date))).toEqual([true, true, false])

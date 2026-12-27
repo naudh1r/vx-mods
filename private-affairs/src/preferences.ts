@@ -128,6 +128,8 @@ export type State = {
   cases: Record<string, Case>
   /** Who has registered only after a letter, for good. */
   record: Record<string, true>
+  /** The reader has been at a hearing before, and the day of it while its semester lasts. */
+  sat?: { on?: number }
   /** How far along the reader was on finding out. */
   learned?: number
   /** A visit booked to end the reader's pregnancy. */
@@ -209,9 +211,10 @@ export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; re
 /**
  * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
  * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
- * stands only while its letters going would tell the reader something nobody has.
+ * stands only while its letters going would tell the reader something nobody has. `verdict` is that
+ * a hearing has decided she has to leave.
  */
-export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true }
+export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true; verdict?: 'out' }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true
@@ -234,8 +237,8 @@ function letter(v: unknown): v is Letter {
 }
 function openCase(v: unknown): v is Case {
   if (!v || typeof v !== 'object') return false
-  const { letters, until, hearing, answered, late, closed } = v as Case
-  return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag)
+  const { letters, until, hearing, answered, late, closed, verdict } = v as Case
+  return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag) && (verdict === undefined || verdict === 'out')
     && (hearing !== undefined || letters.every(({ kind }) => kind !== 'notice'))
 }
 
@@ -333,6 +336,7 @@ export const relationships = saveField<State>(id, {
       rumors: entries(data.rumors, rumor),
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
       record: entries(data.record, (v): v is true => v === true),
+      sat: data.sat && typeof data.sat === 'object' ? { ...(Number.isSafeInteger(data.sat.on) ? { on: data.sat.on } : {}) } : undefined,
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
       appointment: data.appointment === true && carries ? true : undefined,
       asking: (data.asking === 'register' || data.asking === 'end') && carries ? data.asking : undefined,
@@ -374,8 +378,10 @@ export const relationships = saveField<State>(id, {
     endings: Object.fromEntries(Object.entries(state.endings).map(([key, e]) => [key, e.on === undefined ? e : { ...e, on: e.on - back }])),
     rumors: Object.fromEntries(Object.entries(state.rumors).map(([key, r]) => [key, { ...r, ...(r.out === undefined ? {} : { out: r.out - back }),
       who: Object.fromEntries(Object.entries(r.who).map(([one, k]) => [one, { ...k, on: k.on - back }])) }])),
-    // The office starts over with the semester.
-    cases: {},
+    // The office starts over with the semester, but for whom it has told to leave.
+    cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
+      [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),
+    sat: state.sat && {},
     held: {},
     fresh: {},
     texted: {},

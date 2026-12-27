@@ -18,6 +18,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const decision = state.decisions[charId]
   const standing = decision?.known ? standings[decision.what]
     : decision?.was ? standings[decision.was] : 'Undecided'
+  const leaving = state.cases[charId]?.verdict === 'out' ? 'Has to leave VU' : undefined
   const ending = state.endings[charId]
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
   // Hers to say: until she has, the tab stands as it did.
@@ -45,7 +46,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {pregnant && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {pregnant.week}</strong>
-        <span>Told you on {state.told[charId]} · {standing}{talk}</span>
+        <span>Told you on {state.told[charId]} · {leaving ?? standing}{talk}</span>
         {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
       </div>}
       {before && now && <div className="vu-contact-field">

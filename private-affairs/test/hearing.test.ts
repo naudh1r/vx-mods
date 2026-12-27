@@ -1,0 +1,154 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
+import { modRequest, sceneCut, sceneReplyLanded, sceneStaging, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { useGameStore } from '@game/src/renderer/stores/gameStore'
+import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { charKeyOf } from '@shared/types'
+import { reader } from '../src/conception'
+import { companions, dueNow, heldOn } from '../src/hearing'
+import { id } from '../src/mod'
+import { relationships, type State } from '../src/preferences'
+import { stage, type Mark } from '../src/stage'
+import '../src/renderer'
+
+const free = vi.hoisted(() => ({ who: [] as string[] }))
+vi.mock('@vx/modkit/renderer', async () => {
+  const { registerHooks } = await import('@game/src/renderer/mods/hooks')
+  const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { formatNumericGameDate, formatShortGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const game = () => useGameStore.getState()
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, formatShortGameDate, gameFacts, useGameFacts: gameFacts, openPanel: () => true,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }), addMemory: () => undefined, scene: () => null, freeForInvitation: (one: string) => free.who.includes(one),
+    characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
+    conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),
+    rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
+})
+
+const game = useGameStore.getState
+const day = 70
+const state = () => relationships.read()
+const names = ['Ann', 'Bea', 'Cat']
+/** A hearing called for `day`: over the reader's own pregnancy, or over Ann's. */
+function start(own: boolean, called = true, more: Partial<State> = {}) {
+  game().reset()
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'hearing', ex: {} }, playthroughRecord({ playerPronouns: own ? 'she' : 'he' }), {})
+  const cast = names.map(firstName => character({ charId: firstName.toLowerCase(), firstName }))
+  const info = (lover: boolean) => { const i = charInfo({ nameKnown: true }); i.flags.gaveContactInfo = true; i.flags.isLover = lover; return i }
+  useGameStore.setState({ date: day, time: 0, chars: cast.map(c => c.charId), characters: Object.fromEntries(cast.map(c => [c.charId, c])),
+    charInfo: { ann: info(true), bea: info(true), cat: info(false) } })
+  const carrier = own ? reader : 'ann'
+  relationships.set({ ...state(), pregnancies: { [carrier]: { since: 0, paused: 0, by: own ? 'bea' : reader } },
+    ...(own ? { known: true as const, learned: 20, confided: { bea: '2/13' } } : { told: { ann: '2/13' }, rumors: { ann: { who: { bea: { on: 60, said: 0 }, cat: { on: 60, said: 0 } } } } }),
+    cases: { [carrier]: { until: 63, hearing: day, letters: [{ kind: 'warning', on: 56, ...(called ? { reader: true as const } : {}) }, { kind: 'notice', on: 65, ...(called ? { reader: true as const } : {}) }] } }, ...more })
+  return carrier
+}
+const ctx = () => ({ before: { ...game(), sceneLog: [], pendingLines: [] }, ledger: {} as never, closingCast: [] })
+const sit = (carrier: string, by?: string) => stage.set({ item: null, hearing: { carriers: [carrier], ...(by ? { with: by } : {}), notes: [] } })
+let at = 0
+const say = (answers: [string, Mark][] | undefined, spot = 'continue') => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot, cast: [] } as never,
+  reply: { deanMood: 'angry', ...(answers ? { hearingAnswers: answers.map(([question, answer]) => ({ question, answer })) } : {}) } })
+const out = () => slotExpels({ ...ctx(), caught: false })
+const honest: [string, Mark][] = [['knew', 'honest'], ['why', 'honest'], ['hush', 'honest']]
+
+beforeEach(() => { at = 0; free.who = []; setHookRules({ isOn: name => name === id, order: () => 0 }) })
+
+it('decides by the last word on each question, and forgives one for whoever came along', () => {
+  const carrier = start(true)
+  const verdict = (by: string | undefined, ...replies: ([string, Mark][] | undefined)[]) => { sit(carrier, by); say([], 'opening'); replies.forEach(one => { say(one) }); return out() }
+  expect(verdict(undefined, honest)).toBe(false)
+  expect(verdict(undefined, [['knew', 'lie']], [['why', 'honest'], ['hush', 'honest']])).toBe(false)
+  expect(verdict(undefined, [['knew', 'lie']], [['why', 'dodged'], ['hush', 'honest']])).toBe(true)
+  expect(verdict('bea', [['knew', 'lie']], [['why', 'dodged'], ['hush', 'honest']])).toBe(false)
+  expect(verdict(undefined, [['knew', 'lie'], ['why', 'lie']], [['knew', 'honest'], ['hush', 'honest']])).toBe(false)
+  // Ended before anything was said, and a model that never marks anything.
+  expect(verdict(undefined)).toBe(true)
+  expect(verdict(undefined, undefined, undefined)).toBe(false)
+  relationships.set({ ...state(), sat: {} })
+  expect(verdict(undefined, [['knew', 'lie']], [['why', 'honest'], ['hush', 'honest']])).toBe(true)
+})
+
+it('takes back what a rewound reply made of an answer', () => {
+  sit(start(true))
+  say(honest)
+  say([['knew', 'lie'], ['why', 'lie']])
+  expect(out()).toBe(true)
+  sceneCut({ length: 10 })
+  expect(stage.read().hearing!.notes).toHaveLength(1)
+  expect(out()).toBe(false)
+})
+
+it('expels whoever spends the morning elsewhere, and has no word on any other slot', () => {
+  start(true)
+  expect(dueNow()).toEqual([reader])
+  expect(out()).toBe(true)
+  expect(slotStatusLines({ nextSlot: 1, ...ctx() }).map(({ text }) => text)[0]).toContain('didn’t go')
+  // A held night reports from this very morning, which is still ahead.
+  expect(slotStatusLines({ nextSlot: 2 * day, ...ctx() })).toEqual([])
+  useGameStore.setState({ time: 1 })
+  expect([dueNow(), out()]).toEqual([[], false])
+  useGameStore.setState({ time: 0, date: day - 1 })
+  expect(out()).toBe(false)
+  expect(slotExpels({ ...ctx(), caught: true })).toBe(true)
+})
+
+it('registers a pregnancy that is let go on, and never calls the same hearing twice', () => {
+  const carrier = start(false)
+  sit(carrier)
+  say(honest)
+  slotSettled(ctx(), spendPackage)
+  expect(state()).toMatchObject({ cases: {}, record: { ann: true }, sat: { on: day }, decisions: { ann: { what: 'register', known: true } } })
+  // A hearing of hers alone goes one way or the other, and is never called again.
+  const verdicts = new Set<unknown>()
+  for (let date = day; date < day + 21; date++) {
+    start(false, false)
+    relationships.set({ ...state(), cases: { ann: { ...state().cases.ann, hearing: date } } })
+    useGameStore.setState({ date })
+    expect(out()).toBe(false)
+    const [line] = slotStatusLines({ nextSlot: 1, ...ctx() })
+    slotSettled(ctx(), spendPackage)
+    verdicts.add(state().cases.ann?.verdict)
+    expect(line.text.includes('leave VU')).toBe(state().cases.ann?.verdict === 'out')
+    useGameStore.setState({ time: 1 })
+    slotSettled(ctx(), spendPackage)
+    expect([heldOn(date, false), state().sat]).toEqual([[], undefined])
+  }
+  expect(verdicts).toEqual(new Set([undefined, 'out']))
+})
+
+it('offers whoever knows and likes the reader, a lover even out of class', () => {
+  start(false)
+  const slot = (day % 7) * 2
+  const list = () => companions(day, ['ann']).map(({ npc, free: can }) => [npc.charId, can])
+  useGameStore.setState(s => ({ charInfo: { ...s.charInfo, bea: { ...s.charInfo.bea, schedule: { [slot]: 'MATH1' } } } }))
+  expect(list()).toEqual([['bea', true]])
+  useGameStore.setState(s => ({ charInfo: { ...s.charInfo, bea: { ...s.charInfo.bea, schedule: {} } } }))
+  expect(list()).toEqual([['bea', false]])
+  free.who = ['bea']
+  expect(list()).toEqual([['bea', true]])
+})
+
+it('asks for marks only while he still listens, and lets the scene end only once he has decided', () => {
+  const carrier = start(false)
+  const { characters, charInfo: info } = game()
+  const cast = [characters.ann]
+  const ask = (fields: string[]) => modRequest('scene', { cast, state: { date: day, charInfo: info } as never, query: '' }, { system: '', user: 'CAST\nYOUR TURN\nWrite.', schema: { name: 'scene', schema: {
+    required: ['lines', ...fields.filter(one => one === 'summary')],
+    properties: { lines: { type: 'array', items: { required: ['speaker', 'actions', 'bg', 'text'], properties: { speaker: { enum: ['', charKeyOf('Ann', characters.ann.lastName)] }, actions: {}, bg: { enum: ['', 'quad'] }, text: {} } } },
+      ...Object.fromEntries(fields.map(one => [one, {}])) } } } } as never) as unknown as { user: string; schema: { schema: { properties: Record<string, any>; required: string[] } } }
+  const has = (fields: string[]) => Object.keys(ask(fields).schema.schema.properties).filter(one => one !== 'lines' && one !== 'deanMood')
+  expect([has(['end_scene']), sceneStaging()]).toEqual([['end_scene'], null])
+  sit(carrier)
+  expect(has(['end_scene'])).toEqual([])
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers'])
+  const line = ask(['summary', 'end_scene']).schema.schema.properties.lines.items
+  expect(line.properties.speaker.enum).toContain(sceneStaging()!.voices![0].name)
+  expect(line.required).toEqual(['speaker', 'bg', 'text'])
+  say(honest)
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])
+  sit(carrier)
+  for (let i = 0; i < 8; i++) say([])
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])
+  expect(ask(['summary']).user).toContain('expelled')
+})

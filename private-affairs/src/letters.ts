@@ -36,6 +36,16 @@ export function officeDay(date: number, season: Season): number {
   return day
 }
 
+/** The midterms, in which nobody is called away from an exam. Finals fall after the last hearing. */
+const midterms: Record<Season, readonly [number, number]> = { spring: [42, 46], fall: [49, 53] }
+
+/** The first day from `date` on which the Dean holds a hearing. */
+export function hearingDay(date: number, season: Season): number {
+  const [from, to] = midterms[season]
+  const day = officeDay(date, season)
+  return day >= from && day <= to ? officeDay(to + 1, season) : day
+}
+
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const longDate = (date: number, season: Season) => `${weekdays[date % 7]}, ${formatShortGameDate(date, season)}`
 
@@ -75,6 +85,7 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       else delete cases[carrier]
       continue
     }
+    if (old?.verdict) continue
     const held = old?.closed ? undefined : old
     if (!held) delete cases[carrier]
     const to = own || named(carrier, state) ? { reader: true as const } : {}
@@ -82,11 +93,11 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       if (!isOut(carrier, state) || (own && !state.known)) continue
       const on = officeDay(date + post, season)
       const until = officeDay(on + grace, season)
-      if (officeDay(officeDay(until + post, season) + ahead, season) > lastDay) continue
+      if (hearingDay(officeDay(until + post, season) + ahead, season) > lastDay) continue
       cases[carrier] = { until, letters: [{ kind: 'warning', on, ...to }], ...((along ?? 0) + until - date >= lateFrom ? { late: true } : {}) }
     } else if (held.hearing === undefined && date >= held.until) {
       const on = officeDay(date + post, season)
-      cases[carrier] = { ...held, hearing: officeDay(on + ahead, season), letters: [...held.letters, { kind: 'notice', on, ...to }] }
+      cases[carrier] = { ...held, hearing: hearingDay(on + ahead, season), letters: [...held.letters, { kind: 'notice', on, ...to }] }
     }
   }
   relationships.set({ ...state, cases, record })
@@ -100,7 +111,7 @@ function answerAlone(carrier: string, date: number) {
   const npc = carrier === reader ? undefined : character(carrier)
   const info = characterInfo(carrier)
   const along = daysAlong(state, carrier, date)
-  if (!npc || !info || along === undefined || own.closed || own.answered || date < own.letters[0].on + 3 || date > own.until) return
+  if (!npc || !info || along === undefined || own.closed || own.verdict || own.answered || date < own.letters[0].on + 3 || date > own.until) return
   const feels = dispositionOf(affectionFor(info, date, npc))
   const chance = info.flags.isLover || feels === 'devoted' || feels === 'trusted' ? 0.7 : feels === 'friendly' ? 0.5 : 0.35
   const roll = seededRand(`${id}:letter:v1:${gameFacts().playthroughId}:${state.term}:${carrier}:${own.letters[0].on}`)()
@@ -113,7 +124,8 @@ function answerAlone(carrier: string, date: number) {
 
 /** What the office has written, as somebody who has read it would put it. */
 export function gist(carrier: string, letter: Letter, date: number, season: Season): string | undefined {
-  const { until, hearing, late, closed } = relationships.read().cases[carrier]
+  const { until, hearing, late, closed, verdict } = relationships.read().cases[carrier]
+  if (verdict) return `the hearing was ${hearing! < 0 ? 'last semester' : `on ${longDate(hearing!, season)}`}, and the Dean decided that she has to leave the university. Her last day is not set yet`
   if (closed || (hearing !== undefined && date > hearing)) return undefined
   if (letter.kind === 'warning' && date > until) return 'the time it gave to register the pregnancy has passed, and nothing more has been heard'
   return letter.kind === 'warning'
@@ -201,10 +213,7 @@ export function letterLine(date: number, season: Season): string {
   return `For this reply only, the reader shows a letter from the Office of the Dean of Students unless their latest action contradicts this. It is addressed to the reader and reads: "${paragraphs(shown.carrier, shown.letter, shown.own, season).join(' ')}" Whoever is shown it now knows what it says, and it names nobody else.`
 }
 
-/** Has the opening of the day a letter comes tell of it, still closed. */
-export const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
-  if (input.time !== 0 || !lettersOf(input.date).some(({ letter }) => letter.on === input.date)) return request
-  const block = 'LETTER\nA letter from the Office of the Dean of Students has come for the reader, slid under the door this morning. The reader has only just picked it up and not opened it yet. Make it the last line of the narration. Never say or guess what is in it.\n\n'
-  const at = request.user.lastIndexOf('YOUR TURN')
-  return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
+/** What the opening of the day a letter comes tells of it, still closed. */
+export function letterBlock(date: number, time: number): string {
+  return time === 0 && lettersOf(date).some(({ letter }) => letter.on === date) ? 'LETTER\nA letter from the Office of the Dean of Students has come for the reader, slid under the door this morning. The reader has only just picked it up and not opened it yet. Make it the last line of the narration. Never say or guess what is in it.\n\n' : ''
 }

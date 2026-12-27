@@ -1,3 +1,5 @@
+import { settleHearings } from './hearing'
+import { atHearing } from './stage'
 import { settleVisit } from './clinic'
 import { settleChances, slotOf } from './conception'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
@@ -124,7 +126,7 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
 
 export function ledgerRequest(request: StructuredRequest, { charKeys, state }: RequestSpots['ledger']) {
   const view = scene()
-  if (!view || view.created || view.replay) return request
+  if (!view || view.created || view.replay || atHearing()) return request
   request = classify(request, charKeys)
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
@@ -252,6 +254,7 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   const { before, lateNight } = ctx
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
+  settleHearings(ctx)
   // After what she said in the scene, which comes before anything she settles alone.
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
   spreadRumors(ctx)

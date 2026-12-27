@@ -1,14 +1,16 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { formatNumericGameDate, interludeNow, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { formatNumericGameDate, interludeNow, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
+import { dueNow, hearingPanel } from './hearing'
 import { letterBy, lettersOf, longDate, openLetter, paragraphs } from './letters'
 import { relationships } from './preferences'
 
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
   const now = useClock()
   const { readerName } = useGameFacts()
-  const found = now && letterBy(arg, now.date, relationships.use())
+  const state = relationships.use()
+  const found = now && letterBy(arg, now.date, state)
   const { host, overlayProps } = useModalShell(onClose)
   if (!host || !now || !found) return null
   const { carrier, letter, own } = found
@@ -23,6 +25,7 @@ export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
         <p>Sincerely,</p>
       </div>
       <span className="pa-letter-sign">Dean of Students</span>
+      {letter.kind === 'notice' && dueNow(state).includes(carrier) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { onClose(); setTimeout(() => { openPanel(hearingPanel) }, 0) }}>Go to the hearing</button>}
       <button className="vu-btn vu-btn--primary vu-paper pa-letter-close" onClick={onClose}>Close</button>
     </article>
   </div>, host)

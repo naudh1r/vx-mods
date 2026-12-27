@@ -1,0 +1,57 @@
+import { sceneField } from '@vx/modkit/renderer'
+import { id } from './mod'
+
+/** What the mod keeps with the scene being played. */
+
+/** Who has seen which letter in this scene, and the line of it that showed them. */
+export type Shown = { who: string; which: string; at: number }
+
+export const questions = ['knew', 'why', 'hush'] as const
+export type Question = typeof questions[number]
+export const marks = ['honest', 'dodged', 'lie'] as const
+export type Mark = typeof marks[number]
+export const moods = ['stern', 'angry', 'soft'] as const
+export type Mood = typeof moods[number]
+/**
+ * What one reply of a hearing left behind: the line it starts at, how the Dean looks through it and
+ * what it made of the reader's answers. `turn` is a reply to something the reader said, `read` one
+ * that did say what it made of them.
+ */
+export type Note = { at: number; mood: Mood; turn?: true; read?: true; answers: { question: Question; mark: Mark }[] }
+/** A hearing being played: over whose pregnancies, whom the reader has brought to speak for them, and what has been said. */
+export type Hearing = { carriers: string[]; with?: string; notes: Note[] }
+
+export type Stage = { item: string | null; condom?: true; shown?: Shown[]; hearing?: Hearing }
+
+const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
+
+function note(v: unknown): v is Note {
+  if (!v || typeof v !== 'object') return false
+  const { at, mood, answers } = v as Note
+  return Number.isSafeInteger(at) && one(moods, mood) && Array.isArray(answers) && answers.every(a => one(questions, a?.question) && one(marks, a.mark))
+}
+
+function hearingOf(v: unknown): Hearing | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const { carriers, with: by, notes } = v as Hearing
+  return Array.isArray(carriers) && carriers.length && carriers.every(c => typeof c === 'string') && Array.isArray(notes) && notes.every(note) && (by === undefined || typeof by === 'string')
+    ? { carriers, ...(by ? { with: by } : {}), notes } : undefined
+}
+
+export const stage = sceneField<Stage>(id, {
+  empty: { item: null },
+  // Saves from before the condom mark hold the item alone.
+  normalize(value) {
+    const { item, condom, shown, hearing } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
+    const held = hearingOf(hearing)
+    return {
+      item: typeof item === 'string' ? item : null,
+      ...(condom === true ? { condom } : {}),
+      ...(Array.isArray(shown) && shown.every(s => typeof s?.who === 'string' && typeof s.which === 'string' && Number.isSafeInteger(s.at)) ? { shown } : {}),
+      ...(held ? { hearing: held } : {})
+    }
+  }
+})
+
+/** The hearing being played, if the scene is one. */
+export const atHearing = () => stage.read().hearing

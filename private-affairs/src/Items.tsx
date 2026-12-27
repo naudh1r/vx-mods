@@ -1,31 +1,17 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { scene, sceneField, submitAction, takeTurnFromReply, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
+import { scene, submitAction, takeTurnFromReply, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
 import { LetterMessage, shownTo } from './LetterMessage'
 import { fileShown, letterId, shownLetter } from './letters'
 import { relationships } from './preferences'
 import { id } from './mod'
+import { atHearing, stage as offer } from './stage'
 import { velvet } from './velvet'
 
 const products = velvet.items.filter(item => ['classic', 'premium', 'oil', 'lubricant', 'blindfold', 'vibrator'].includes(item.id))
-/** `shown` is who has seen which letter in this scene, and the line of it that showed them. */
-type Shown = { who: string; which: string; at: number }
-type Offer = { item: string | null; condom?: true; shown?: Shown[] }
 /** The Dean's latest letter, shown rather than offered. */
 const letter = 'letter'
 const isCondom = (key: string | null) => key === 'classic' || key === 'premium'
-const offer = sceneField<Offer>(id, {
-  empty: { item: null },
-  // Saves from before the condom mark hold the item alone.
-  normalize(value) {
-    const { item, condom, shown } = value && typeof value === 'object' ? value as Partial<Offer> : { item: value } as { item: unknown; condom?: true; shown?: Shown[] }
-    return {
-      item: typeof item === 'string' && (item === letter || products.some(p => p.id === item)) ? item : null,
-      ...(condom === true ? { condom } : {}),
-      ...(Array.isArray(shown) && shown.every(one => typeof one?.who === 'string' && typeof one.which === 'string' && Number.isSafeInteger(one.at)) ? { shown } : {})
-    }
-  }
-})
 export function clearOffer() {
   const { item, ...rest } = offer.read()
   if (item) offer.set({ ...rest, item: null })
@@ -75,7 +61,7 @@ export const items: ScenePlay = {
     const { item } = offer.use()
     const selected = item === letter ? null : item
     const shown = visible && view?.active && view.present.length && !view.created && !view.replay &&
-      !view.quiz && !view.scripted && !view.activity && !view.ending && !view.resolved
+      !view.quiz && !view.scripted && !view.activity && !atHearing() && !view.ending && !view.resolved
     return <Seat label="Items" state={!shown ? 'gone' : view.atTurn ? 'shown' : 'dim'} onClick={open} badge={selected ? 1 : undefined}>
       <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M4 8h16l1 13H3L4 8ZM8 11V6a4 4 0 0 1 8 0v5" />
