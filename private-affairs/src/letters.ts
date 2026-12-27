@@ -125,7 +125,7 @@ function answerAlone(carrier: string, date: number) {
 /** What the office has written, as somebody who has read it would put it. */
 export function gist(carrier: string, letter: Letter, date: number, season: Season): string | undefined {
   const { until, hearing, late, closed, verdict } = relationships.read().cases[carrier]
-  if (verdict) return `the hearing was ${hearing! < 0 ? 'last semester' : `on ${longDate(hearing!, season)}`}, and the Dean decided that she has to leave the university. Her last day is not set yet`
+  if (verdict) return `the hearing was ${hearing! < 0 ? 'last semester' : `on ${longDate(hearing!, season)}`}, and the Dean decided that she has to leave the university. ${has(relationships.read().away, carrier) ? `Her last day ${relationships.read().away[carrier].last < date ? 'was' : 'is'} ${relationships.read().away[carrier].last < 0 ? 'last semester' : longDate(relationships.read().away[carrier].last, season)}` : 'Her last day is not set yet'}`
   if (closed || (hearing !== undefined && date > hearing)) return undefined
   if (letter.kind === 'warning' && date > until) return 'the time it gave to register the pregnancy has passed, and nothing more has been heard'
   return letter.kind === 'warning'

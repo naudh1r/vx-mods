@@ -13,6 +13,8 @@ import { LetterOpener, LetterPanel } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
 import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
+import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
+import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
@@ -59,14 +61,14 @@ function protectionLines(character: Character, info: CharInfo | undefined, query
 const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time)
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time)
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props))
 }
 
 registerHooks(id, {
@@ -82,7 +84,7 @@ registerHooks(id, {
   },
   sceneStaging,
   exercisedStats,
-  slotExpels,
+  slotExpels: ctx => slotExpels!(ctx) ?? goesToo(ctx),
   gameOverWords,
   fileFeedPost,
   sceneCall: sendOffer,
@@ -101,10 +103,11 @@ registerHooks(id, {
   settleSceneStats,
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel },
+  landingTool: GoodbyeTool,
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   stuffCards,
-  requests: { dm: dmRequest, ledger: ledgerRequest, scene: sceneRequest, 'slot-intro': introRequest },
+  requests: { dm: dmRequest, ledger: (request, ctx) => askNow(ledgerRequest(request, ctx)), scene: sceneRequest, 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -121,6 +124,7 @@ registerHooks(id, {
           : []
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
+        lines.push(...goodbyeLines())
         if (cast.length && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
@@ -134,13 +138,15 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date)))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         lines.push(...clinicLines(query, state.bg))
         return lines
       }
     },
     'slot-reach-outs': reachOutPrompt,
-    dm: { lines: ({ character, info, state }) => protectionLines(character, info, '', state.date, state.readerPronouns) }
+    'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
+    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...awayLines(character, state.date)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

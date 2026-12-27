@@ -2,6 +2,7 @@ import { character, characterInfo, clock, formatNumericGameDate, freeForInvitati
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { latest, longDate } from './letters'
+import { lastDayOf } from './away'
 import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
 import { heardOf } from './rumors'
@@ -120,7 +121,7 @@ const calledIn = (carriers: readonly string[]) => carriers.filter(carrier => car
 const blamed = (notes: Hearing['notes']) => notes.findLast(note => note.blame)?.blame
 
 /**
- * Whether whoever was called in goes as well once the reader does. That nobody registered stands
+ * Whether whoever was called in has to go, with the reader or without. That nobody registered stands
  * against her as it is: her giving him no straight answer, or the reader putting it all on her,
  * tips it, and the reader taking it on themselves speaks for her. The last word on each counts.
  */
@@ -130,6 +131,9 @@ export function herGoes({ carriers, notes }: Hearing): boolean {
   const blame = blamed(notes)
   return Number(hers === 'evasive') + (blame === 'her' ? 1 : blame === 'self' ? -1 : 0) > 0
 }
+
+/** Of those called in, whoever has to leave while the reader stays. */
+const onlyHers = (hearing: Hearing): string[] => !expels(hearing) && herGoes(hearing) ? calledIn(hearing.carriers) : []
 
 const asks: Record<Question, string> = {
   knew: 'whether the reader knew of the pregnancy, and since when',
@@ -217,9 +221,10 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
   } else if (decide) {
     turn.push(`The Dean has heard enough. He first answers what the reader has just said, then gives his decision in his own words, with the reason he sees for it: ${out
       ? `the reader is expelled from Venus University, today, and that is final.${hers}`
+      : onlyHers(hearing).length ? `the reader stays, with the hearing on their record, but ${her} ${many ? 'are' : 'is'} expelled from Venus University, and that is final. He says why it is her and not the reader. She has three days to pack and leave.`
       : `${called.length ? `both the reader and ${her} stay` : 'the reader stays'}, the pregnancy is registered here and now, and that it came to a hearing goes on their record.`} Nothing said in this reply changes it. Set end_scene to true once it is said and taken in.`)
   } else if (closing) {
-    turn.push(`The hearing is over. ${out ? `The Dean has expelled the reader.${!called.length ? '' : herGoes(hearing) ? ` He has expelled ${her} as well.` : ` ${her} ${many ? 'stay' : 'stays'}.`}` : 'The Dean has let the reader stay, with the pregnancy registered and the hearing on their record.'} Nothing here takes that back or adds to it.`)
+    turn.push(`The hearing is over. ${out ? `The Dean has expelled the reader.${!called.length ? '' : herGoes(hearing) ? ` He has expelled ${her} as well.` : ` ${her} ${many ? 'stay' : 'stays'}.`}` : onlyHers(hearing).length ? `The Dean has let the reader stay, and has expelled ${her}, who has three days to pack and leave.` : 'The Dean has let the reader stay, with the pregnancy registered and the hearing on their record.'} Nothing here takes that back or adds to it.`)
   } else {
     fields[answerField] = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['question', 'answer'],
       properties: { question: { type: 'string', enum: questions }, answer: { type: 'string', enum: marks } } } }
@@ -310,7 +315,14 @@ function aloneStays(carrier: string, date: number): boolean {
   return seededRand(`${id}:hearing:v1:${gameFacts().playthroughId}:${relationships.read().term}:${carrier}:${date}`)() < staysAlone
 }
 
-const status = (text: string, polarity: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], polarity } })
+const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
+
+/** Her last day, for the nth to be told to leave today. */
+function lastDay(date: number, nth: number): string {
+  const free: number[] = []
+  for (let day = lastDayOf(date); free.length < nth; day++) if (!Object.values(relationships.read().away).some(one => one.last === day)) free.push(day)
+  return `Her last day is ${longDate(free[nth - 1], clock()!.season)}.`
+}
 
 /** What the closing report says of a hearing held this morning. */
 export function hearingReport(ctx: SlotReport): SceneLine[] {
@@ -325,10 +337,13 @@ export function hearingReport(ctx: SlotReport): SceneLine[] {
   return [
     ...(hearing ? [expels(hearing) ? status(!called.length ? 'The Dean has expelled you.' : herGoes(hearing) ? `The Dean has expelled you and ${called.map(nameOf).join(' and ')}.`
       : `The Dean has expelled you. ${called.map(nameOf).join(' and ')} can stay, and the pregnancy is registered.`, 'negative')
+      : onlyHers(hearing).length ? status(`The Dean let you stay, but ${called.map(nameOf).join(' and ')} has to leave VU. ${lastDay(date, 1)}`, 'negative')
       : status('The Dean let you stay. The pregnancy is registered, and the hearing goes on your record.', 'positive')]
       : absent.length ? [status(`You didn’t go to your hearing. The Dean decided without you, and you’re expelled.${calledIn(absent).map(carrier => ` ${nameOf(carrier)} went in alone, and ${aloneStays(carrier, date) ? 'can stay' : 'is expelled too'}.`).join('')}`, 'negative')] : []),
     ...alone.map(carrier => aloneStays(carrier, date) ? status(`${nameOf(carrier)} had her hearing this morning. The Dean let her stay.`, 'positive')
-      : status(`${nameOf(carrier)} had her hearing this morning. The Dean decided she has to leave VU.`, 'negative'))
+      : status(`${nameOf(carrier)} had her hearing this morning. The Dean decided she has to leave VU. ${lastDay(date, alone.filter(one => !aloneStays(one, date)).indexOf(carrier) + 1)}`, 'negative')),
+    ...(time === 0 ? heldOn(date, false).filter(carrier => !has(state.told, carrier) && characterInfo(carrier)?.nameKnown && !aloneStays(carrier, date)) : [])
+      .map(carrier => status(`${nameOf(carrier)} has to leave VU. Nobody seems to know why.`))
   ]
 }
 
@@ -355,6 +370,7 @@ export function settleHearings(ctx: SlotSettled) {
   const hearing = atHearing()
   const state = relationships.read()
   const kept = hearing && !expels(hearing) ? hearing.carriers : []
+  const leaves = hearing ? onlyHers(hearing) : []
   const alone = heldOn(date, false)
   const absent = missed(ctx)
   if (!hearing && !alone.length && !absent.length) return
@@ -363,7 +379,7 @@ export function settleHearings(ctx: SlotSettled) {
   const record = { ...state.record }
   for (const carrier of [...kept, ...alone]) {
     if (!has(state.pregnancies, carrier)) continue
-    if (kept.includes(carrier) || aloneStays(carrier, date)) {
+    if (kept.includes(carrier) ? carrier === reader || !leaves.includes(carrier) : aloneStays(carrier, date)) {
       decisions[carrier] = { what: 'register', along: daysAlong(state, carrier, date) ?? 0, known: carrier === reader || has(state.told, carrier) }
       record[carrier] = true
       delete cases[carrier]

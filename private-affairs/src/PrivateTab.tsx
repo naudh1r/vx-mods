@@ -2,6 +2,7 @@ import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { expecting, shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps } from '@vx/modkit/renderer'
+import { awayStanding } from './away'
 import { id } from './mod'
 import { knownBy } from './rumors'
 import { condomLabels, knownPreference, labels, relationships } from './preferences'
@@ -18,7 +19,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const decision = state.decisions[charId]
   const standing = decision?.known ? standings[decision.what]
     : decision?.was ? standings[decision.was] : 'Undecided'
-  const leaving = state.cases[charId]?.verdict === 'out' ? 'Has to leave VU' : undefined
+  const away = now ? awayStanding(charId, now.date, state) : undefined
   const ending = state.endings[charId]
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
   // Hers to say: until she has, the tab stands as it did.
@@ -46,8 +47,13 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {pregnant && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {pregnant.week}</strong>
-        <span>Told you on {state.told[charId]} · {leaving ?? standing}{talk}</span>
+        <span>Told you on {state.told[charId]}{away ? '' : ` · ${standing}`}{talk}</span>
         {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
+      </div>}
+      {away && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Leaving VU</h4>
+        <strong>Expelled</strong>
+        <span>{away}</span>
       </div>}
       {before && now && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>

@@ -1,3 +1,4 @@
+import { settleAway } from './away'
 import { settleHearings } from './hearing'
 import { atHearing } from './stage'
 import { settleVisit } from './clinic'
@@ -255,6 +256,7 @@ export const slotSettled: ModHooks['slotSettled'] = ctx => {
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
   settleHearings(ctx)
+  settleAway(ctx)
   // After what she said in the scene, which comes before anything she settles alone.
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
   spreadRumors(ctx)

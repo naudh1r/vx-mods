@@ -1,3 +1,4 @@
+import { awayNews, awayNote } from './away'
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { daysAlong, slotOf } from './conception'
@@ -203,13 +204,18 @@ export const reachOut: ModHooks['reachOut'] = ({ date, time, ledger, canText }) 
   // The scene just finished may have told him, and has not settled yet.
   if (ledger && [toldField, newsField].some(field => (ledger as unknown as Record<string, unknown>)[field] === true)) return undefined
   const state = relationships.read()
-  for (const charId of rosterIds()) {
+  for (const charId of rosterIds({ alumni: true })) {
     const npc = character(charId)
     const news = hasNews(charId, state)
     if (!npc || !(news || readyToTell(npc, characterInfo(charId), date, state)) || !canText(charId)) continue
     if (Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < quietSlots) continue
     texting = { charId, kind: news ? 'news' : 'told' }
     return { charId, about: news ? newsOf(charId, state) : `telling the reader that she found out she is pregnant, in week ${expecting(charId, date, state)!.week}, and that the reader is the father` }
+  }
+  for (const charId of Object.keys(state.away)) {
+    const about = awayNews(charId, date, time, state)
+    if (!about || !canText(charId) || (Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < 2)) continue
+    return { charId, about }
   }
   // Then whoever took hearing it from somebody else hard, unless it has just been talked of.
   if (talkedOver(ledger)) return undefined
@@ -241,6 +247,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, character: np
     if (news) applyDecisions(charId, { news: true }, '', now.date)
     return wait()
   }
+  if (awayNews(charId, now.date, now.time, relationships.read())) wait()
   if (expecting(charId, now.date)?.stage !== 'knows') return
   // The opening may come off a save, so its own words say whether she was asked to tell him. One
   // from before the field had her name in it counts for whoever was ready to.
@@ -255,6 +262,7 @@ const textingField = () => texting && ownField(texting.charId, fieldOf(texting.k
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
+    if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return awayNote(npc, date)
     if (npc.charId === texting?.charId) return texting.kind === 'heard' ? [`  For ${ownField(npc.charId, heardField)}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage

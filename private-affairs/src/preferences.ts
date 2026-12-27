@@ -128,6 +128,8 @@ export type State = {
   cases: Record<string, Case>
   /** Who has registered only after a letter, for good. */
   record: Record<string, true>
+  /** Who has been expelled while the reader stayed. */
+  away: Record<string, Away>
   /** How the playthrough ends once this slot is over, never on a save that goes on. */
   fate?: Fate
   /** The reader has been at a hearing before, and the day of it while its semester lasts. */
@@ -220,9 +222,14 @@ export type Case = { letters: Letter[]; until: number; late?: true; hearing?: nu
 /**
  * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, `apart`
  * being both expelled with the reader having put it on her, who had
- * come to speak for them, and on a missed one whether somebody called in as well was expelled too.
+ * come to speak for them, `with` being the reader giving up their seat for somebody expelled, and on a missed one whether somebody called in as well was expelled too.
  */
-export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' | 'father'; who: string[]; by?: string; gone?: true }
+export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' | 'father' | 'with'; who: string[]; by?: string; gone?: true }
+/**
+ * Somebody expelled while the reader stayed. `last` is their last day at VU, `stand` how the reader has
+ * left it with them, `missed` being that they never said goodbye, and `visit` the next day they come by.
+ */
+export type Away = { last: number; stand?: 'money' | 'heart' | 'over' | 'missed'; visit?: number }
 export type How = 'father' | 'secret' | 'knew'
 
 const flag = (v: unknown) => v === undefined || v === true
@@ -248,6 +255,12 @@ function openCase(v: unknown): v is Case {
   const { letters, until, hearing, answered, late, closed, verdict } = v as Case
   return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag) && (verdict === undefined || verdict === 'out')
     && (hearing !== undefined || letters.every(({ kind }) => kind !== 'notice'))
+}
+
+function awayFrom(v: unknown): v is Away {
+  if (!v || typeof v !== 'object') return false
+  const { last, stand, visit } = v as Away
+  return Number.isSafeInteger(last) && optional(visit) && (stand === undefined || ['money', 'heart', 'over', 'missed'].includes(stand))
 }
 
 /** What a reply let him know, to be filed once he can read it. */
@@ -320,7 +333,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -344,6 +357,7 @@ export const relationships = saveField<State>(id, {
       rumors: entries(data.rumors, rumor),
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
       record: entries(data.record, (v): v is true => v === true),
+      away: entries(data.away, awayFrom),
       sat: data.sat && typeof data.sat === 'object' ? { ...(Number.isSafeInteger(data.sat.on) ? { on: data.sat.on } : {}) } : undefined,
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
       appointment: data.appointment === true && carries ? true : undefined,
@@ -389,6 +403,8 @@ export const relationships = saveField<State>(id, {
     // The office starts over with the semester, but for whom it has told to leave.
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),
+    // Whoever has left is only heard of over the break, and comes by again once it is over.
+    away: Object.fromEntries(Object.entries(state.away).map(([key, { visit: _visit, ...one }]) => [key, { ...one, last: one.last - back }])),
     sat: state.sat && {},
     fate: undefined,
     held: {},

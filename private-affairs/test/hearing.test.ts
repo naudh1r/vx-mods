@@ -16,10 +16,11 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
   const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
   const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { leaveCampus } = await import('@game/src/renderer/mods/records')
   const { formatNumericGameDate, formatShortGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const game = () => useGameStore.getState()
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
-  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, formatShortGameDate, gameFacts, useGameFacts: gameFacts, openPanel: () => true,
+  return { registerHooks, leaveCampus, saveField, recordField, sceneField, formatNumericGameDate, formatShortGameDate, gameFacts, useGameFacts: gameFacts, openPanel: () => true,
     clock: () => ({ date: game().date, time: game().time, season: 'spring' }), addMemory: () => undefined, scene: () => null, freeForInvitation: (one: string) => free.who.includes(one),
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
     conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),

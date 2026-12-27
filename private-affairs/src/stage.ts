@@ -26,7 +26,12 @@ export type Note = { at: number; mood: Mood; turn?: true; read?: true; last?: tr
 /** A hearing being played: over whose pregnancies, whom the reader has brought to speak for them, and what has been said. */
 export type Hearing = { carriers: string[]; with?: string; notes: Note[] }
 
-export type Stage = { item: string | null; condom?: true; shown?: Shown[]; hearing?: Hearing }
+export const choices = ['with', 'money', 'heart', 'over'] as const
+export type Choice = typeof choices[number]
+/** Somebody expelled being seen off, and what the reader has decided to do about it. */
+export type Goodbye = { who: string; choice: Choice }
+
+export type Stage = { item: string | null; condom?: true; shown?: Shown[]; hearing?: Hearing; goodbye?: Goodbye }
 
 const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 
@@ -47,16 +52,20 @@ export const stage = sceneField<Stage>(id, {
   empty: { item: null },
   // Saves from before the condom mark hold the item alone.
   normalize(value) {
-    const { item, condom, shown, hearing } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
+    const { item, condom, shown, hearing, goodbye } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
     const held = hearingOf(hearing)
+    const { who, choice } = (goodbye && typeof goodbye === 'object' ? goodbye : {}) as Partial<Goodbye>
     return {
       item: typeof item === 'string' ? item : null,
       ...(condom === true ? { condom } : {}),
       ...(Array.isArray(shown) && shown.every(s => typeof s?.who === 'string' && typeof s.which === 'string' && Number.isSafeInteger(s.at)) ? { shown } : {}),
-      ...(held ? { hearing: held } : {})
+      ...(held ? { hearing: held } : {}),
+      ...(typeof who === 'string' && one(choices, choice) ? { goodbye: { who, choice } } : {})
     }
   }
 })
 
+/** The goodbye being played, if the scene is one. */
+export const atGoodbye = () => stage.read().goodbye
 /** The hearing being played, if the scene is one. */
 export const atHearing = () => stage.read().hearing

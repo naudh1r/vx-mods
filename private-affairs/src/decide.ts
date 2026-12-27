@@ -1,3 +1,4 @@
+import { awayLine } from './away'
 import { botSays, character, characterInfo, clock, gameFacts } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
@@ -102,6 +103,8 @@ function lateFor(carrier: string): boolean {
 export function decisionLine(npc: Character, along: number, where: 'scene' | 'group' | 'dm'): string {
   const { charId } = npc
   const state = relationships.read()
+  // Registering is nothing to somebody the university has done with.
+  if (has(state.away, charId)) return awayLine(npc, clock()?.date ?? 0, state) ?? ''
   const written = letterOf(charId)
   const bounds = written ? `The Office of the Dean of Students has written to her: ${written}. ${where === 'group' ? 'She says nothing of that here. ' : ''}Do not bring in a birth, or a hearing taking place.`
     : 'Do not bring in a birth or the university finding out.'
@@ -217,7 +220,7 @@ export function askDecisions(request: StructuredRequest, npc: Character, date: n
   if (hasNews(charId, state) || fresh === 'news') {
     fields[newsField] = { type: 'boolean' }
     rules.push(`For ${newsField}, return true only if, in ${where}, ${name} has told the reader what she decided about the pregnancy. Otherwise return false.`)
-  } else if (at && (at.stage === 'told' || (!dm && at.stage === 'knows'))) {
+  } else if (at && !has(state.away, charId) && (at.stage === 'told' || (!dm && at.stage === 'knows'))) {
     const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
     const open = !decision ? raised || decideTopic.test(text) : decision.what === 'hide' ? changeTopic.test(text) : false
     const ways = openTo(at.along, lateFor(charId))
@@ -317,6 +320,7 @@ export function settleDecisions(date: number, label: string) {
     const at = npc && expecting(charId, date, state)
     if (!npc || !at || (at.stage !== 'told' && at.stage !== 'knows')) continue
     const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
+    if (has(state.away, charId) && !decision) continue
     if (decision) {
       if (decision.what === 'end' && at.along > decision.along) finish(charId, label, date)
       continue

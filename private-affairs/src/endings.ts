@@ -2,7 +2,7 @@ import { character, scene, type ModHooks } from '@vx/modkit/renderer'
 import { genderOf, PRONOUNS, READER_SPEAKER, type StructuredRequest } from '@vx/modkit/shared'
 import { fateOf, heldOn } from './hearing'
 import { relationships, type Fate } from './preferences'
-import { atHearing } from './stage'
+import { atGoodbye, atHearing } from './stage'
 
 /** The words a playthrough ends on once the Dean has expelled the reader. */
 
@@ -97,6 +97,21 @@ const scenes: Record<Fate['kind'], Scene> = {
       ]
     }
   },
+  with: {
+    title: 'Nobody made you',
+    over: names => `${names} was expelled. You gave up your seat at VU to go with her.`,
+    lines({ who: [one] }) {
+      const { them, they, their } = PRONOUNS[genderOf(character(one))]
+      return [
+        'You tell the housing office you won’t need the room anymore. They ask if you’re sure, twice.',
+        `${nameOf(one)} takes the lighter suitcase out of your hand, then gives it back. ${PRONOUNS[genderOf(character(one))].They} can’t decide whether to hug you or yell at you.`,
+        `"You have class tomorrow," is what ${they} settles on. You tell ${them} you don’t.`,
+        'No campus security this time. You walk out of the gates because you want to.',
+        'Two seats go back into the draw tonight. Somewhere two strangers will scream and call home, the way you both once did.',
+        `The tram hums over the last bridge, and ${nameOf(one)} falls asleep with ${their} head on your shoulder.`
+      ]
+    }
+  },
   father: {
     title: 'Two tickets',
     over: names => `You were expelled. ${names} gave up a seat at VU to go with you.`,
@@ -120,12 +135,14 @@ const told: Record<Fate['kind'], (names: string) => string> = {
   behind: names => `The reader has been expelled at the hearing. ${names} was let stay, and stays behind.`,
   missed: names => `The reader never went to the hearing and was expelled without being heard, by a letter from the Dean this afternoon.${names ? ` ${names} went in alone and sat beside the empty chair. That the reader never came is the heart of this goodbye: say so plainly in one line, let ${names} answer it in their own way, and do not let it be forgiven in passing.` : ''}`,
   alone: () => 'The reader, who is pregnant, has been expelled at the hearing and leaves Veridan alone.',
+  with: names => `${names} was expelled over her pregnancy a few days ago. The reader was let stay, and has just given up their seat to leave with her tonight. They have said what they had to say at the tram stop.`,
   father: names => `The reader, who is pregnant, has been expelled at the hearing. ${names}, the father, was not, and leaves with the reader all the same.`
 }
 
 /** Has the opening nobody will play write the reader's goodbye instead. */
 export function farewellRequest(request: StructuredRequest, date: number, time: number): StructuredRequest | undefined {
-  const fate = time === 1 ? fateOf(atHearing(), atHearing() ? [] : heldOn(date, true), date) : undefined
+  const goodbye = atGoodbye()
+  const fate: Fate | undefined = goodbye?.choice === 'with' ? { kind: 'with', who: [goodbye.who] } : time === 1 ? fateOf(atHearing(), atHearing() ? [] : heldOn(date, true), date) : undefined
   const { properties, required } = request.schema.schema
   if (!fate || !properties || typeof properties !== 'object' || !Array.isArray(required)) return undefined
   const names = listed(fate.who)
@@ -135,8 +152,8 @@ export function farewellRequest(request: StructuredRequest, date: number, time: 
     ...request,
     user: [request.user, '',
       'THE LAST EVENING',
-      `Forget the evening above: the story ends here. ${told[kind](names)}${kind === 'missed' && gone ? ` ${names} was expelled too.` : ''}${by ? ` ${nameOf(by)} had come to the hearing to speak for the reader.` : ''}`,
-      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done. Every student got in by a lottery draw held once a year, so this seat goes to a stranger in next year's and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
+      `Forget the part of the day above: the story ends here. ${told[kind](names)}${kind === 'missed' && gone ? ` ${names} was expelled too.` : ''}${by ? ` ${nameOf(by)} had come to the hearing to speak for the reader.` : ''}`,
+      `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: ${kind === 'with' ? 'giving up the room, leaving the gates without being made to, and the Loop tram out of Veridan with her' : 'packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan'}. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done. Every student got in by a lottery draw held once a year, so this seat goes to a stranger in next year's and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
       ...(said.length ? [`In the Dean's office the reader said, in this order: ${said.map(line => `"${line}"`).join(' ')}`] : []),
       ...(names ? [`How ${names} and the reader part follows from how the reader has treated her in all of this, and from who she is. Somebody who was stood by may be close. Somebody who was lied about, blamed or left to it is hurt, cold or angry, and shows it: no hand held, no leaning on the reader and no quiet forgiveness that was not earned.`] : []),
       'Nobody brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.',

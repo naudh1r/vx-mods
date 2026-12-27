@@ -422,12 +422,30 @@ letter. Spending the morning on anything else is not going, and that means expul
   at a second hearing, and whoever came along makes up for one. Anything never answered is dodged. Otherwise the pregnancy is
   registered there and the hearing stays on the record.
 - **Whoever was called in too.** The Dean decides about her apart. If the player is expelled, she can stay, unless she gave him no
-  straight answer or the player put it all on her; taking the blame speaks for her. If the player stays, so does she.
+  straight answer or the player put it all on her; taking the blame speaks for her. If the player stays, she goes on the same terms: see part 2A.
 - **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if
-  she has told of the pregnancy. One who has to leave stays on campus for now: her leaving is not implemented.
+  she has told of the pregnancy. One who has to leave gets part 2A as well.
 
 Scene posts made of a hearing are kept off the feed, and an opening is told that it is private. No hearing falls in midterm
 week. An expulsion ends the playthrough on words of its own: leaving with her, each alone where the player blamed her, leaving her
 behind, never having come, going alone, or with the father who came along and loves her. The call the game sends for the evening nobody
 will see writes that goodbye instead, and authored lines stand in where it does not. The hearing asks for no call of its own.
 The pictures are `src/dean/`, by naudh1r.
+
+## Part 2A · Somebody has to leave
+
+An NPC can be expelled while the player stays: called in with him and put on her or left without a straight answer, or at a
+hearing of her own. She never studies at VU again.
+
+- **Three days.** She has no more classes or shifts and packs in her dorm room. Her place on the roster is free for a transfer student.
+- **The last evening.** A window opens by itself: go with her, help her with money, just be there for her, or let her go. It
+  opens again from the tram button on the landing. Each is said to her in a scene at the tram stop that takes the evening.
+  Going with her ends the game with a goodbye of its own. Spending the evening on anything else leaves her without one, and she
+  remembers it. Nobody asks for a goodbye over somebody who never told the player and is no lover.
+- **Afterwards.** She has moved away as a graduate has: she texts and posts, her memories stay, and everybody's prompts know how
+  she left. What she does now comes from the goodbye. Somebody promised support texts the next day and comes by for a Saturday
+  every two to three weeks. Somebody let go is no longer a partner and never texts first.
+- **Saves.** It is kept on the save alone. An earlier save of the same semester still has her in class. In the next semester she
+  is among the graduates.
+
+Money is only promised for now: nothing is taken from the player yet. No model call is added. It needs the game's `leaveCampus`.
