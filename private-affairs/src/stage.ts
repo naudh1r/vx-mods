@@ -15,9 +15,9 @@ export type Mood = typeof moods[number]
 /**
  * What one reply of a hearing left behind: the line it starts at, how the Dean looks through it and
  * what it made of the reader's answers. `turn` is a reply to something the reader said, `read` one
- * that did say what it made of them.
+ * that did say what it made of them, `last` one in which he asked for their last word.
  */
-export type Note = { at: number; mood: Mood; turn?: true; read?: true; answers: { question: Question; mark: Mark }[] }
+export type Note = { at: number; mood: Mood; turn?: true; read?: true; last?: true; answers: { question: Question; mark: Mark }[] }
 /** A hearing being played: over whose pregnancies, whom the reader has brought to speak for them, and what has been said. */
 export type Hearing = { carriers: string[]; with?: string; notes: Note[] }
 

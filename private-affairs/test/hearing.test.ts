@@ -47,8 +47,8 @@ function start(own: boolean, called = true, more: Partial<State> = {}) {
 const ctx = () => ({ before: { ...game(), sceneLog: [], pendingLines: [] }, ledger: {} as never, closingCast: [] })
 const sit = (carrier: string, by?: string) => stage.set({ item: null, hearing: { carriers: [carrier], ...(by ? { with: by } : {}), notes: [] } })
 let at = 0
-const say = (answers: [string, Mark][] | undefined, spot = 'continue') => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot, cast: [] } as never,
-  reply: { deanMood: 'angry', ...(answers ? { hearingAnswers: answers.map(([question, answer]) => ({ question, answer })) } : {}) } })
+const say = (answers: [string, Mark][] | undefined, spot = 'continue', last = false) => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot, cast: [] } as never,
+  reply: { deanMood: 'angry', ...(last ? { hearingLastWord: true } : {}), ...(answers ? { hearingAnswers: answers.map(([question, answer]) => ({ question, answer })) } : {}) } })
 const out = () => slotExpels({ ...ctx(), caught: false })
 const honest: [string, Mark][] = [['knew', 'honest'], ['why', 'honest'], ['hush', 'honest']]
 
@@ -141,12 +141,17 @@ it('asks for marks only while he still listens, and lets the scene end only once
   expect([has(['end_scene']), sceneStaging()]).toEqual([['end_scene'], null])
   sit(carrier)
   expect(has(['end_scene'])).toEqual([])
-  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers'])
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers', 'hearingLastWord'])
   const line = ask(['summary', 'end_scene']).schema.schema.properties.lines.items
   expect(line.properties.speaker.enum).toContain(sceneStaging()!.voices![0].name)
   expect(line.required).toEqual(['speaker', 'bg', 'text'])
   say(honest)
   expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])
+  // Asked for a last word, there is no second round of it.
+  sit(carrier)
+  say([['knew', 'honest'], ['why', 'honest']], 'continue', true)
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])
+  expect(out()).toBe(false)
   sit(carrier)
   for (let i = 0; i < 8; i++) say([])
   expect(has(['summary', 'end_scene'])).toEqual(['summary', 'end_scene'])

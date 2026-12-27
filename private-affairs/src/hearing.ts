@@ -31,6 +31,7 @@ const offered = 3
 
 const answerField = 'hearingAnswers'
 const moodField = 'deanMood'
+const lastField = 'hearingLastWord'
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
@@ -97,7 +98,7 @@ export function answered({ notes }: Hearing): Partial<Record<Question, Mark>> {
 /** Whether he has all he is going to get, and only the decision is left. */
 export function ready(hearing: Hearing): boolean {
   const said = answered(hearing)
-  return questions.every(q => said[q]) || hearing.notes.filter(({ turn }) => turn).length >= longest
+  return questions.every(q => said[q]) || hearing.notes.some(({ last }) => last) || hearing.notes.filter(({ turn }) => turn).length >= longest
 }
 
 /** Whether what was said gets the reader expelled. */
@@ -198,12 +199,14 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
   } else {
     fields[answerField] = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['question', 'answer'],
       properties: { question: { type: 'string', enum: questions }, answer: { type: 'string', enum: marks } } } }
+    fields[lastField] = { type: 'boolean' }
     const open = questions.filter(q => !said[q])
     const before = unheard(hearing)
     turn.push(
       `The Dean still wants to find out ${open.map(q => asks[q]).join('; ')}. He takes these as they come up, in any order and one at a time, and follows up where an answer is vague.`,
-      'Stop as soon as he has asked something or the reader has something to answer. Once nothing is left to find out, he asks whether there is anything they want to add before he decides, and stops there. He does not give or hint at a decision yet, and nobody leaves.',
-      `For ${answerField}, judge only what the reader's action has just said${before.length ? ` and what they said before it, which nobody has answered yet (${before.map(text => `"${text}"`).join(', ')})` : ''}, against WHAT IS TRUE and the scene so far. One entry for each of these it settles: ${questions.map(q => `${q} (${asks[q]})`).join(', ')}. honest: a real answer that fits what is true, however bad it makes them look. lie: it goes against what is true. dodged: the reader refuses, changes the subject or walks off, or is still vague after the Dean has pressed the point once. Taking back an earlier lie makes it honest. Leave out what was not talked about or is still being asked, and return [] if nothing is settled. What anybody else says never counts.`
+      'Stop as soon as he has asked something or the reader has something to answer. Once nothing is left to find out, he asks, once, whether there is anything they want to add before he decides, and stops there. He does not give or hint at a decision yet. He will decide right here at his desk, so he never says that he will step away, adjourn or think it over, and nobody leaves.',
+      `For ${answerField}, judge only what the reader's action has just said${before.length ? ` and what they said before it, which nobody has answered yet (${before.map(text => `"${text}"`).join(', ')})` : ''}, against WHAT IS TRUE and the scene so far. One entry for each of these it settles: ${questions.map(q => `${q} (${asks[q]})`).join(', ')}. honest: a real answer that fits what is true, however bad it makes them look. lie: it goes against what is true. dodged: the reader refuses, changes the subject or walks off, or is still vague after the Dean has pressed the point once. Taking back an earlier lie makes it honest. Leave out what was not talked about or is still being asked, and return [] if nothing is settled. What anybody else says never counts, so one that only somebody else has answered is still open.`,
+      `For ${lastField}, return true only if, in this reply, he asks for what they want to add before he decides. Whatever ${answerField} still leaves open then counts as dodged, so he does not ask that while he could still get an answer.`
     )
   }
   turn.push(`For ${moodField}, how the Dean looks through this reply: stern as a rule, angry when he has caught a lie or been treated with contempt, soft when he is moved by an honest answer.`, '')
@@ -237,7 +240,7 @@ export function replyLanded({ reply, spot, at }: SceneReplyLanded) {
   const answers = (Array.isArray(raw) ? raw : []).flatMap(one => questions.includes(one?.question) && marks.includes(one.answer)
     ? [{ question: one.question as Question, mark: one.answer as Mark }] : [])
   stage.set({ ...now, hearing: { ...now.hearing, notes: [...now.hearing.notes, {
-    at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) ? { read: true as const } : {})
+    at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) ? { read: true as const } : {}), ...(reply[lastField] === true ? { last: true as const } : {})
   }] } })
 }
 
