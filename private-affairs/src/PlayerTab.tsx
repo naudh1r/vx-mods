@@ -1,3 +1,4 @@
+import { PillStatus } from './PillStatus'
 import { PlayerCycle } from './CycleTracker'
 import { useCharacter, useCharacterInfo, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
 import { id } from './mod'
@@ -17,10 +18,12 @@ function Encounter({ charId, date }: { charId: string; date: string }) {
 }
 
 function PlayerPanel({ itemCount }: ProfileTabProps) {
-  const { last } = relationships.use()
+  const { last, classic, premium } = relationships.use()
   return (
     <>
+      <PillStatus itemCount={itemCount} />
       <PlayerCycle />
+      <div className="vu-bb-section">Open packs · {classic} classic · {premium} premium remaining</div>
       <div className="vu-bb-section">Velvet · Packages owned</div>
       <div className="vu-bb-tallies">
         {velvet.items.map(item => (

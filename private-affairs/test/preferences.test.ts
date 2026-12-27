@@ -1,3 +1,6 @@
+import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { bunnybotSays } from '@vx/modkit/renderer'
+import { npcPills, pillField, remaining } from '../src/pills'
 import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
 import { moodIndexOf, MOOD_CYCLE_LENGTH } from '@game/src/renderer/prompts/moods'
 import { createElement } from 'react'
@@ -24,13 +27,14 @@ import '../src/renderer'
 vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
   const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import("@game/packages/modkit/src/renderer/sceneField")
   const character = (key: string) => game().characters[key]
   const characterInfo = (key: string) => game().charInfo[key]
   const scene = () => ({ cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
-  return { gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  return { sceneField, rosterIds: () => game().chars, useSceneActive: () => false, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -334,7 +338,7 @@ it.each(['he', 'she', 'they'] as const)('shows live Velvet package counts on the
       return key === ids[0] ? 7 : 0
     }
   }))
-  expect(seen).toEqual(ids)
+  expect(seen.slice(0,ids.length)).toEqual(ids)
   expect(html.includes('Cycle tracker')).toBe(playerPronouns === 'she')
   expect(html).not.toContain('%')
   expect(html).toContain('Classic Condoms')
@@ -438,4 +442,189 @@ it('checks the NPC speaker at scene settlement before sharing a cycle', () => {
   const saved = { ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'scene' }
   game().loadSave(saved, playthroughRecord(), { [npc.charId]: npc })
   expect(relationships.read().sharedCycles[npc.charId]).toBe(true)
+})
+
+function freshRun(playerPronouns: 'he' | 'she' | 'they' = 'she') {
+  const record = playthroughRecord({ playerPronouns })
+  const itemId = 'mod:private-affairs:pills'
+  const save = { ...game().toGameSave(), date: 2, time: 0, playthroughId: 'health',
+    inventory: [{ itemId, count: 2 }], ex: {} }
+  game().loadSave(JSON.parse(JSON.stringify(save)), record, {})
+  gameEntered()
+  return { record, start: () => packageOffer(itemId, () => true) }
+}
+
+it.each(['he', 'they'] as const)('offers no pills for %s', pronouns => {
+  expect(freshRun(pronouns).start()).toBeNull()
+})
+
+it('starts one pack, saves it, reminds once, refills overnight and expires without inventory', () => {
+  const { record, start } = freshRun()
+  const button = start()!
+  expect(button.use()).toBe(true)
+  expect(button.use()).toBe(false)
+  expect(start()).toBeNull()
+  expect(remaining(2)).toBe(28)
+  expect(game().inventory[0].count).toBe(1)
+  const save = { ...game().toGameSave(), playthroughId: 'health' }
+  game().loadSave(JSON.parse(JSON.stringify(save)), record, {})
+  expect(remaining(3)).toBe(27)
+  const end = (date: number, time: 0 | 1 = 1) => {
+    useGameStore.setState({ date, time })
+    slotSettled({ before: game(), ledger: null, closingCast: [] }, spendPackage)
+  }
+  vi.mocked(bunnybotSays).mockClear()
+  end(26)
+  end(26)
+  expect(bunnybotSays).toHaveBeenCalledTimes(1)
+  end(29, 0)
+  expect(remaining(29)).toBe(1)
+  end(29)
+  end(29)
+  expect(remaining(30)).toBe(28)
+  expect(game().inventory).toHaveLength(0)
+  end(57)
+  expect(remaining(58)).toBe(0)
+  expect(start()).toBeNull()
+})
+
+it('separates NPC pill use, disclosure and preference, ignoring hypothetical and fabricated replies', () => {
+  freshRun('he')
+  const info = charInfo()
+  info.flags.benefits = true
+  const { npc, state } = setup(info)
+  const charId = npc.charId
+  useGameStore.setState({ chars: [charId], characters: { [charId]: npc }, charInfo: state.charInfo })
+  gameEntered()
+  const initial = npcPills(npc)
+  expect(typeof relationships.read().pills[charId]).toBe('boolean')
+  expect(npcPills({ ...npc, gender: 'male' })).toBe(false)
+  const dm = (text: string) => buildTextingPrompt(npc, info, undefined, text, { ...state, readerPronouns: 'he' }, 'READER')
+  expect(dm('Hello').user).toContain(initial ? 'is taking birth control pills' : 'is not taking birth control pills')
+  expect(dm('Hello').user).not.toContain(pillField)
+  expect(dm('Are you taking pills?').schema.schema.required).toContain(pillField)
+  const say = (action: string, text: string, quote = text) => afterDmReply({
+    charId, character: npc, reply: { messages: [text], ...{ [pillField]: { action, quote } } }
+  })
+  say('start', 'Maybe I will start pills tomorrow.')
+  say('stop', 'No.', 'I stopped taking pills.')
+  expect(relationships.read().sharedPills[charId]).toBeUndefined()
+  say(initial ? 'active' : 'inactive', initial ? 'I take the pill.' : 'I am not on the pill.')
+  expect(relationships.read().sharedPills[charId]).toBe(true)
+  say('stop', 'I stopped taking the pill.')
+  expect(npcPills(npc)).toBe(false)
+  say('start', 'I started taking birth control pills today.')
+  expect(npcPills(npc)).toBe(true)
+  expect(currentPreference(npc)).toBe('condoms')
+  expect(game().inventory[0].count).toBe(2)
+})
+
+function encounter(player: 'he' | 'she' | 'they' = 'she', male = true) {
+  const { record } = freshRun(player)
+  const info = charInfo()
+  info.flags.hadSex = true
+  const { npc, state } = setup(info, male ? 'male' : undefined)
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const inventory = [{ itemId: 'mod:private-affairs:classic', count: 1 }]
+  useGameStore.setState({ chars: [npc.charId], characters: { partner: npc }, charInfo: state.charInfo, inventory })
+  gameEntered()
+  const run = (condom: string, text: string, kind = 'vaginal', speaker = '', date = 2, sex = true) => {
+    const row = { partner: key, kind, condom, actLine: text, condomLine: text }
+    const ledger = { privateAffairsEncounters: [row, row], acts: sex ? [{ kind: 'sex' as const, chars: [key], inPublic: false }] : [] }
+    const before = { ...game(), date, sceneLog: [{ speaker, text }], pendingLines: [] }
+    slotSettled({ before, closingCast: [npc], ledger }, spendPackage)
+    return relationships.read().outcomes.partner
+  }
+  return { run, record, npc, state }
+}
+
+const classic = 'They used the reader’s classic condom during intercourse.'
+const bare = 'They had vaginal intercourse without a condom.'
+
+it('extends the existing ledger and supplies the actual available units to a scene', () => {
+  const { ledger, npc, state } = discussion()
+  expect(ledger().schema.schema.required).toContain('privateAffairsEncounters')
+  const prompt = buildScenePrompt([npc], 'Condoms?', { ...state, itemCounts: { 'mod:private-affairs:premium': 2 } }, 'SETTING', 'READER')
+  expect(prompt.user).toContain('premium 6')
+})
+
+it('charges surviving reader use once, saves two loose units and runs out after three', () => {
+  const { run, record } = encounter()
+  expect(run('classic', classic, 'vaginal', '', 2, false)).toBeUndefined()
+  expect(run('classic', classic)).toMatchObject({ condom: 'classic', percent: 0 })
+  run('classic', classic)
+  expect(game().inventory).toHaveLength(0)
+  expect(relationships.read().classic).toBe(2)
+  game().loadSave(JSON.parse(JSON.stringify(game().toGameSave())), record, {})
+  expect(relationships.read().classic).toBe(2)
+  expect(run('reader', classic, 'vaginal', '', 3).condom).toBe('classic')
+  expect(run('classic', classic, 'vaginal', '', 4).condom).toBe('classic')
+  expect(run('classic', classic, 'vaginal', '', 5).percent).toBeNull()
+})
+
+it.each([
+  ['classic', classic, READER_SPEAKER], ['classic', 'They refused to use a classic condom.', ''],
+  ['classic', 'Could we use a classic condom?', ''], ['premium', 'They used the reader’s premium condom.', ''],
+  ['classic', 'They discussed a classic condom.', ''], ['none', 'They kissed.', '']
+])('ignores uncertain or unavailable %s evidence %s from %s', (source, text, speaker) => {
+  const { run } = encounter()
+  expect(run(source, text, 'vaginal', speaker).percent).toBeNull()
+  expect(game().inventory[0].count).toBe(1)
+})
+
+it('keeps NPC supplies independent and distinguishes other encounters from exposure', () => {
+  const { run } = encounter()
+  expect(run('partner', 'They used the partner’s own condom.').percent).toBe(0)
+  expect(game().inventory[0].count).toBe(1)
+  expect(run('none', bare, 'nonpenetrative', '', 3).percent).toBe(0)
+  expect(run('none', bare, 'other', '', 4).percent).toBe(0)
+  expect(run('none', bare, 'unclear', '', 5).percent).toBeNull()
+})
+
+it('uses the applicable cycle only without active contraception', () => {
+  const { run } = encounter()
+  expect(run('none', bare).percent).toBe(cycleAt(2, relationships.read().offset!).percent)
+  relationships.set({ ...relationships.read(), until: 7 })
+  expect(run('none', bare, 'vaginal', '', 3).percent).toBe(0)
+  const other = encounter('he', false)
+  relationships.set({ ...relationships.read(), pills: { partner: false } })
+  expect(other.run('none', bare).percent).toBeGreaterThan(0)
+  relationships.set({ ...relationships.read(), pills: { partner: true } })
+  expect(other.run('none', bare, 'vaginal', '', 3).percent).toBe(0)
+  expect(relationships.read().sharedPills.partner).toBeUndefined()
+  expect(encounter('he').run('none', bare).percent).toBe(0)
+  expect(encounter('they').run('none', bare).percent).toBeNull()
+})
+
+it('spends a personal bottle on confirmed use only, independently of the sex milestone', () => {
+  const { npc } = encounter()
+  const quote = 'They applied the reader’s massage oil.'
+  const inventory = [{ itemId: 'mod:private-affairs:oil', count: 2 }]
+  useGameStore.setState({ inventory })
+  const row = { item: 'oil', quote }
+  const ledger = { acts: [], privateAffairsItems: [row, row] }
+  const pay = (speaker: string, date: number) => slotSettled({
+    before: { ...game(), date, sceneLog: [{ speaker, text: quote }] }, closingCast: [npc], ledger
+  }, spendPackage)
+  pay(READER_SPEAKER, 2)
+  expect(game().inventory[0].count).toBe(2)
+  pay('', 3)
+  pay('', 3)
+  expect(game().inventory[0].count).toBe(1)
+  expect(relationships.read().last.partner).toBeUndefined()
+})
+
+it('rejects cut evidence, group misattribution and duplicate settlement', () => {
+  const { npc } = encounter()
+  const other = character({ firstName: 'Una', lastName: 'West', charId: 'other' })
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const line = 'Una and the reader used the reader’s classic condom.'
+  const row = { partner: key, kind: 'other', condom: 'classic', actLine: line, condomLine: line }
+  const ledger = { acts: [{ kind: 'sex' as const, chars: [key], inPublic: false }], privateAffairsEncounters: [row] }
+  const before = { ...game(), sceneLog: [{ speaker: '', text: line }] }
+  slotSettled({ before, closingCast: [npc, other], ledger }, spendPackage)
+  slotSettled({ before: { ...before, date: 3, sceneLog: [] }, closingCast: [npc], ledger }, spendPackage)
+  expect(relationships.read().outcomes.partner.condom).toBe('unclear')
+  expect(relationships.read().outcomes.other).toBeUndefined()
+  expect(game().inventory[0].count).toBe(1)
 })

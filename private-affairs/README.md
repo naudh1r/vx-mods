@@ -1,9 +1,9 @@
 # Private Affairs
 
-By naudh1r. Local shopping and character preference prototype for Venus University 0.9.4.
+By naudh1r. Standalone development mod for Venus University 0.9.4.
 
-Requires a game build with the `shopVendor` and `profileTab` hooks. Use the
-fork's `main-next` integration including `hooks/player-profile-tab` and the
+Requires a game build with `shopVendor`, `profileTab` and `inventoryAction`. Use the
+fork's `main-next` integration including `hooks/inventory-actions` and the
 editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
@@ -14,8 +14,7 @@ My stuff. The store has 13 products. Items are personal and cannot be
 given as gifts. Turning the mod off hides the tab and owned items. Enabling
 it again restores access to the saved quantities.
 
-There are no item actions, contraception effects, pregnancy rolls or additional AI
-requests in this prototype. The icons use the game's emoji rendering.
+Phase 3 tracks contraception without pregnancy rolls or extra AI requests. The icons use the game's emoji rendering.
 
 ## Menstrual care
 
@@ -32,8 +31,7 @@ Switch back to Profile to see Bio and Stats.
 
 Each Velvet tile reads the number of packages owned from the game inventory,
 including zero. Each condom pack contains three. Buying a pill pack does
-not activate birth control. This dashboard is read-only and has no separate
-inventory save. The encounter section uses the same latest recorded dates
+not activate birth control. The mod saves loose units left in open packs separately. The encounter section uses the same latest recorded dates
 as the NPC tabs, with names hidden until known.
 
 ## Protection preference
@@ -112,7 +110,7 @@ Last recorded encounter shows the game date (month/day) from the latest
 scene ledger naming that NPC in a sex act while the mod was enabled.
 Group encounters can record dates for multiple participants. Older saves
 without a recorded date show **Date unknown**. The mod does not scan old
-messages, infer pregnancy or track active contraception.
+messages or infer pregnancy.
 
 ## Phase 3A.0 · Cycle tracker
 
@@ -147,6 +145,58 @@ can misinterpret a statement. Discovery is independent of protection preference.
 
 These are game balance indicators only. This phase makes no pregnancy
 rolls and changes no moods, stats, affection, schedules or period events.
+
+## Phase 3A · Pill packs
+
+On the landing, open BunnyShop → My stuff → Birth Control Pills → Start pack.
+VU players classified as female can start a pack while inactive. It consumes
+one pack and covers 28 game days including today. These are fictional game
+rules. An evening check attempts a Bunnybot reminder with three days left.
+At expiry the game opens a spare automatically if available. Stop pills →
+Discard pack on the player profile ends coverage without returning the pack.
+Disabled days still count. There are no catch-up deductions over missed
+refills or semester breaks.
+
+Female NPCs manage their own supplies independently. Initial use is seeded
+by playthrough and NPC, with chances of 80% for pills, 30% for flexible,
+10% for condoms and 5% for unprotected. Preference edits do not toggle use.
+A matching voluntary first-person statement can reveal, start or stop use
+in eligible DMs and one-on-one scenes. Scene changes apply after the current
+encounter. The contact tab hides use until disclosed.
+
+## Phase 3B · Scene items
+
+On a story turn with a partner, choose **Items** on the scene rail. Choose
+an owned product to offer with the next action. Reopen and select the same
+item to cancel. A landed reply or transcript cut clears the pending choice.
+Free-text use can also count. No selection, offer or refusal by itself spends
+anything. The picker shows starting stock until settlement.
+
+Each classic or premium pack yields three units. The first confirmed use opens
+the pack. Further uses spend loose units before opening another of that type.
+For unspecified reader stock the mod prefers an open pack, then classic.
+A partner can supply a condom independently. No NPC inventory is simulated.
+One confirmed personal bottle of each of massage oil and lubricant can be
+spent per scene. The blindfold and vibrator are reusable.
+
+## Phase 3C · Encounter ledger
+
+The existing scene ledger asks for evidence per partner. Only the final
+transcript matters. The mod requires a sex act in the game ledger for that
+participant and the game's milestone, even for strangers. It checks narration
+or partner lines, ignores reader claims and repeated evidence, and guards
+against duplicate settlement of a slot. A bottle can be used independently
+of the milestone. Replays and created scenes do not spend inventory.
+
+Only the latest result per partner is retained. The contact tab shows condom
+use separately from preferences. The mod stores a fictional cycle-based
+exposure estimate privately for explicit vaginal intercourse without a condom
+between male and female characters. Active pills or confirmed condom use
+give zero exposure in this model. Unknown exposure stays unresolved. No
+pregnancy roll, test result, emergency dose, expulsion or other consequence
+is implemented. Evidence uses English terms and model classification.
+Ambiguous speakers, indirect wording, split lines and translation can cause
+missed or misclassified events. No raw evidence is copied into the mod save.
 
 ## Local checks
 

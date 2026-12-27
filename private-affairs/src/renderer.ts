@@ -1,8 +1,11 @@
+import { items, offerLine, clearOffer } from './Items'
+import { supply } from './encounters'
+import { initializePills, inventoryAction, pillContext } from './pills'
 import { cycleContext, cycleTopic, npcCycle } from './cycle'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
-import type { Character, CharInfo } from '@vx/modkit/shared'
+import type { Character, CharInfo, ReaderPronouns } from '@vx/modkit/shared'
 import { registerHooks } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
@@ -17,10 +20,11 @@ const preferences: Record<Preference, string> = {
   flexible: 'is flexible about protection'
 }
 
-function protectionLines(character: Character, info?: CharInfo, query = '', date = 0): string[] {
+function protectionLines(character: Character, info: CharInfo | undefined, query: string, date: number, reader: ReaderPronouns): string[] {
   if (!involved(info) && !intimate.test(query)) return []
   const cycle = info?.flags.hadSex && cycleTopic.test(query) && npcCycle(character, info, date)
   return [
+    pillContext(character, date, reader),
     ...(cycle ? [cycleContext(character, cycle)] : []),
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`
   ]
@@ -28,18 +32,28 @@ function protectionLines(character: Character, info?: CharInfo, query = '', date
 
 registerHooks(id, {
   contactTab: privateTab,
-  gameEntered: initializeCycle,
+  scenePlay: items,
+  sceneReplyLanded: clearOffer,
+  sceneCut: clearOffer,
+  inventoryAction,
+  gameEntered: () => { initializeCycle(); initializePills() },
   profileTab: playerTab,
   requests: { dm: dmRequest, ledger: ledgerRequest },
   afterDmReply,
   slotSettled,
   prompts: {
     scene: {
-      lines: ({ cast, state, query }) => cast.length === 1
-        ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date)
-        : []
+      lines: ({ cast, state, query }) => {
+        const lines = cast.length === 1
+          ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date, state.readerPronouns)
+          : []
+        const offer = offerLine(state.itemCounts)
+        if (cast.length && offer) lines.push(offer)
+        if (cast.length && (lines.length || intimate.test(query))) lines.push(supply(state.itemCounts))
+        return lines
+      }
     },
-    dm: { lines: ({ character, info }) => protectionLines(character, info) }
+    dm: { lines: ({ character, info, state }) => protectionLines(character, info, '', state.date, state.readerPronouns) }
   },
   shopVendor: velvet,
   editorField: preferenceField,

@@ -19,7 +19,7 @@ export function CycleTracker({ cycle }: { cycle: ReturnType<typeof cycleAt> }) {
         <div><dt>Phase</dt><dd>{cycle.phase}</dd></div>
         <div><dt>Estimated ovulation</dt><dd>{when(cycle.ovulation)}</dd></div>
         <div><dt>Next period</dt><dd>{when(cycle.period)}</dd></div>
-        <div><dt>Risk if unprotected</dt><dd>{cycle.likelihood}</dd></div>
+        <div><dt>Risk without protection</dt><dd>{cycle.likelihood}</dd></div>
       </dl>
     </section>
   )

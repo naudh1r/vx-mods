@@ -47,7 +47,35 @@ export function writeBaseline(value: unknown): Partial<Character> {
 }
 
 // A disclosure can reveal a default without freezing it as a relationship override.
+export const condomLabels = {
+  classic: 'Classic condom · Your supply', premium: 'Premium condom · Your supply',
+  partner: 'Condom · Partner’s supply', unknown_source: 'Condom used · Supplier unknown',
+  none: 'No condom used', unclear: 'Condom use unconfirmed'
+}
+
+export type Outcome = {
+  kind: 'vaginal' | 'other' | 'nonpenetrative' | 'unclear'
+  condom: keyof typeof condomLabels
+  percent: number | null
+}
+
+function outcome(v: unknown): v is Outcome {
+  if (!v || typeof v !== 'object') return false
+  const { kind, condom, percent } = v as Outcome
+  return ['vaginal', 'other', 'nonpenetrative', 'unclear'].includes(kind)
+    && typeof condom === 'string' && Object.hasOwn(condomLabels, condom)
+    && (percent === null || (Number.isInteger(percent) && percent >= 0 && percent <= 100))
+}
+
 type State = {
+  classic: number
+  premium: number
+  outcomes: Record<string, Outcome>
+  slot?: string
+  until?: number
+  reminded?: number
+  pills: Record<string, boolean>
+  sharedPills: Record<string, true>
   offset?: number
   sharedCycles: Record<string, true>
   overrides: Record<string, Preference>
@@ -66,10 +94,18 @@ function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string,
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> : {}
     return {
+      classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
+      premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
+      outcomes: entries(data.outcomes, outcome),
+      slot: typeof data.slot === 'string' ? data.slot : undefined,
+      until: Number.isSafeInteger(data.until) ? data.until : undefined,
+      reminded: Number.isSafeInteger(data.reminded) ? data.reminded : undefined,
+      pills: entries(data.pills, (v): v is boolean => typeof v === 'boolean'),
+      sharedPills: entries(data.sharedPills, (v): v is true => v === true),
       offset: Number.isInteger(data.offset) ? indexOf(0, data.offset!) : undefined,
       sharedCycles: entries(data.sharedCycles, (v): v is true => v === true),
       overrides: entries(data.overrides, valid),
@@ -77,8 +113,13 @@ export const relationships = saveField<State>(id, {
       last: entries(data.last, (v): v is string => typeof v === 'string' && /^\d{1,2}\/\d{1,2}$/.test(v))
     }
   },
-  carry: (state, { back }) => state.offset === undefined
-    ? state : { ...state, offset: indexOf(back, state.offset) }
+  carry: (state, { back }) => ({
+    ...state,
+    slot: undefined,
+    until: state.until !== undefined && state.until > back ? state.until - back : undefined,
+    reminded: undefined,
+    offset: state.offset === undefined ? undefined : indexOf(back, state.offset)
+  })
 })
 
 export function currentPreference(character: Character): Preference {
