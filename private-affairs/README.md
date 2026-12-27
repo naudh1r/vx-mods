@@ -116,9 +116,10 @@ messages or infer pregnancy.
 ## Student Health
 
 A bot contact in Bunnyboard's Chats. It introduces itself once, at the end of an evening, and
-answers from its buttons with fixed text: contraception, and for female players the current pill
-pack. It sends the pill reminder. The buttons are off during a scene. No AI request is made
-and none carries the chat.
+answers from its buttons with fixed text: contraception, and when the player's active pill pack runs
+out, from the start date the player gives in the question. It is an official office, so it never
+names Velvet or BunnyShop and knows only what it is told. The buttons are off during a scene. No
+AI request is made and none carries the chat.
 
 ## My protection
 
@@ -184,7 +185,7 @@ rolls and changes no moods, stats, affection, schedules or period events.
 On the landing, open BunnyShop → My stuff → Birth Control Pills → Start pack.
 VU players classified as female can start a pack while inactive. It consumes
 one pack and covers 28 game days including today. These are fictional game
-rules. Student Health sends a reminder in the evening with three days left.
+rules. BunnyBot sends a reminder in the evening with three days left.
 At expiry the game opens a spare automatically if available. Stop pills →
 Discard pack on the player profile ends coverage without returning the pack.
 Disabled days still count. There are no catch-up deductions over missed

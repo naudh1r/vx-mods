@@ -1,5 +1,5 @@
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
-import { botSays } from '@vx/modkit/renderer'
+import { bunnybotSays } from '@vx/modkit/renderer'
 import { npcPills, pillField, remaining } from '../src/pills'
 import { habitLine } from '../src/habit'
 import { PeriodStatus } from '../src/LandingStatus'
@@ -36,7 +36,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
-  return { useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  return { useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -476,10 +476,10 @@ it('starts one pack, saves it, reminds once, refills overnight and expires witho
     useGameStore.setState({ date, time })
     slotSettled({ before: game(), ledger: null, closingCast: [] }, spendPackage)
   }
-  vi.mocked(botSays).mockClear()
+  vi.mocked(bunnybotSays).mockClear()
   end(26)
   end(26)
-  expect(vi.mocked(botSays).mock.calls.filter(([, lines]) => lines[0].includes('three days left'))).toHaveLength(1)
+  expect(bunnybotSays).toHaveBeenCalledTimes(1)
   end(29, 0)
   expect(remaining(29)).toBe(1)
   end(29)
