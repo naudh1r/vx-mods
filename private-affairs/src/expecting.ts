@@ -223,9 +223,10 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
 }
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */
-export const noPeriod: ModHooks['noPeriod'] = ({ charId }) => {
+export const noPeriod: ModHooks['noPeriod'] = ({ charId, date }) => {
   if (Object.hasOwn(relationships.read().pregnancies, charId)) return true
-  const now = clock()
   const npc = character(charId)
-  return !!now && !!npc && shownCycle(npc, characterInfo(charId), now.date)?.late !== undefined
+  // A game from before the hook passed the day asks about today.
+  const day = date ?? clock()?.date
+  return !!npc && day !== undefined && shownCycle(npc, characterInfo(charId), day)?.late !== undefined
 }

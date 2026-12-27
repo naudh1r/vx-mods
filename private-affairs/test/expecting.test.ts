@@ -80,7 +80,7 @@ it('keeps the timeline across a new semester', () => {
 
 it('shows no more than a late period, and says nothing outright, until she has told him', () => {
   pregnant()
-  expect(noPeriod('ann')).toBe(true)
+  expect(noPeriod('ann', since)).toBe(true)
   // Sleeping with him changes nothing about her days.
   for (let date = 0; date < 90; date++) expect(shownCycle(ann, charInfo(), date)).toEqual(shownCycle(ann, lover(), date))
   expect(shownCycle(ann, lover(), since + 15)).toMatchObject({ day: 30 })
@@ -93,6 +93,13 @@ it('shows no more than a late period, and says nothing outright, until she has t
   expect(askExpecting(request, ann, lover(), knows, 'What is wrong?', { slot: 0 }).schema.schema.required).toContain(toldField)
   expect(expectingSaid(ann, { [toldField]: true }, since + 5)).toEqual({})
   expect(expectingSaid(ann, { [toldField]: true }, knows)).toEqual({ told: true })
+})
+
+it('answers for the day asked about, a late one of anybody’s included', () => {
+  const late = Array.from({ length: 1000 }, (_, day) => day).find(day => !!shownCycle(ann, lover(), day)?.late)!
+  useGameStore.setState({ date: late - 5 })
+  expect(noPeriod('ann', late)).toBe(true)
+  expect(noPeriod('ann', late + 10)).toBe(false)
 })
 
 it('finds out the day after she agrees to get checked, late or not', () => {
