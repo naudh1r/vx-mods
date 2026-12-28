@@ -142,7 +142,7 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   if (turn % 2 === 0) {
     const out = `${name}'s visit comes to its end, and she and the reader step back out to the waiting room, still on the ${clinic.name} background.${swaps ? ` ${names[1 - at]} is waiting there: put "show:${key(1 - at)}" on that line.` : ''}`
     return at < checks.length - 1 ? `${out} They are all together again: ${names[at + 1]} wants to know how it went, and ${name} tells her in her own way. Nobody is called in yet. ${stop}`
-      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.`
+      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.${clock()?.time === 1 ? ` The evening is still ahead: any of them may ask the others and the reader over to her place, if she really would. ${stop}` : ''}`
   }
   const outside = listed(names.filter((_, other) => other !== at))
   return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
@@ -155,7 +155,7 @@ export const isTrip = (cast: readonly string[], date: number): boolean => waitin
 export function goesOn<T extends StructuredRequest>(request: T, cast: readonly string[], date: number): T {
   const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
   const checks = checkedUp(cast, date).length
-  if (checks < 2 || turnsIn() >= 2 * checks || !properties || !('end_scene' in properties)) return request
+  if (checks < 2 || turnsIn() >= 2 * checks + (clock()?.time === 1 ? 1 : 0) || !properties || !('end_scene' in properties)) return request
   const { end_scene: _end, ...rest } = properties
   return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
 }
@@ -178,7 +178,7 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const checked = checks.length === 1 ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. The doctor is ${doctorOf(checkedUp(cast, date)[0])}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the practice, that part is over.`] : []
   return [where, ...checked, time === 0
     ? `${many ? 'They have' : 'The two have'} the ${checks.length ? 'rest of the ' : ''}morning together: ${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}.`
-    : `It is Saturday evening. The reader has come out for it, and ${checks.length ? 'from the practice they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]
+    : `It is Saturday evening. The reader has come out for it${many ? `, and it goes on at one of their places: ${names} each have a room of their own, and whoever asks the others over has them in hers. Whether the others come along is up to each of them. Show it on the background of the room of whoever it is` : `, and ${checks.length ? 'from the practice they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room`}, if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]
 }
 
 /** Has the bookkeeping of a visit's scene plan nothing with whoever it is to, as with a graduate. */
@@ -225,8 +225,8 @@ export function tripBlock(date: number, time: number, ledger?: object | null): s
   const names = listed(who.map(nameOf))
   // After Hours has the reader wake up wherever its bookkeeping says they stayed.
   const stayed = (ledger as { stayedOverWith?: unknown } | null | undefined)?.stayedOverWith
-  const over = !time && typeof stayed === 'string' && who.some(charId => keyOf(charId) === stayed)
-  return over ? `STILL OUT OF TOWN\nThe reader spent the night at ${names}'s, out of town and not on campus. The way back is the first tram to Veridan.\n\n`
+  const host = time ? undefined : who.find(charId => typeof stayed === 'string' && keyOf(charId) === stayed)
+  return host ? `STILL OUT OF TOWN\nThe reader spent the night at ${nameOf(host)}'s, out of town and not on campus. The way back is the first tram to Veridan.\n\n`
     : `BACK FROM OUT OF TOWN\n${time ? `The reader has spent the morning out of town with ${names} and taken the tram back` : `The reader spent last evening out of town with ${names} and took the last tram back`}. The narration has them on campus, on their own.\n\n`
 }
 
