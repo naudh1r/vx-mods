@@ -186,11 +186,11 @@ export const aboutWhom = (carrier: string) => carrier === reader ? 'About you' :
 
 /** What a letter comes down to, in a line. */
 export function inShort({ carrier, letter, own }: Mail, season: Season): string {
-  if (!letter.read) return 'New'
-  if (!stands({ carrier, own })) return 'Settled'
-  return letter.kind === 'warning' ? `Register by ${longDate(own.until, season)}`
-    : letter.kind === 'test' ? own.test!.refused ? 'You gave no sample' : own.test!.given === undefined ? `Give your sample by ${longDate(own.test!.by, season)}` : `Result on ${longDate(resultOn(own.test!.given, season), season)}`
-    : letter.kind === 'result' ? `Second hearing on ${longDate(own.test!.hearing!, season)}` : `Hearing on ${longDate(own.hearing!, season)}`
+  if (!letter.read) return 'You haven’t opened it yet.'
+  if (!stands({ carrier, own })) return 'This has been settled.'
+  return letter.kind === 'warning' ? `Register by ${longDate(own.until, season)}.`
+    : letter.kind === 'test' ? own.test!.refused ? 'You gave no sample.' : own.test!.given === undefined ? `Give your sample by ${longDate(own.test!.by, season)}.` : `The result comes on ${longDate(resultOn(own.test!.given, season), season)}.`
+    : letter.kind === 'result' ? `Second hearing on ${longDate(own.test!.hearing!, season)} at 10:00 a.m.` : `Hearing on ${longDate(own.hearing!, season)} at 10:00 a.m.`
 }
 
 /** What a letter says, a paragraph each. It never says whose pregnancy it is. */

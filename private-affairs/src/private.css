@@ -250,6 +250,4 @@
 @keyframes pa-dean-in { from { opacity: 0; } }
 
 .vu-landing-tool:has(.pa-mail-new) { position: relative; }
-/* The mark takes the room the game's own do, so the button stands as tall as those beside it. */
-.pa-mail { display: grid; place-items: center; height: 20px; font: 24px/1 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; letter-spacing: 0; }
 .pa-mail-new { top: -14px; left: -14px; padding: 1px 8px; font-size: 12px; }

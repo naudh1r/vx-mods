@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { formatNumericGameDate, interludeNow, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { motion } from 'motion/react'
+import { formatNumericGameDate, gestures, interludeNow, lift, openPanel, panelUnderTab, press, TitleTab, useClock, useGameFacts, useModalShell, veilIn, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
 import { aboutWhom, inShort, letterBy, lettersOf, longDate, mail, mailPanel, openLetter, paragraphs, stands } from './letters'
@@ -49,21 +50,36 @@ export function LetterOpener({ sceneMode, cinematic, covered, uiHidden, blocked,
   return null
 }
 
-/** Whose letter to open, where there are several. The names stand here alone, as only the reader sees them. */
+/** The letters the reader holds, drawn as the game draws what is in My stuff. The names stand here alone, as only the reader sees them. */
 export function MailPanel({ theme, onClose }: GameModalProps) {
   const now = useClock()
   const state = relationships.use()
-  const { host, overlayProps } = useModalShell(onClose)
+  const { host, overlayProps, primaryProps } = useModalShell(onClose, 'panel')
   if (!host || !now) return null
-  return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
-    <section className="pa-items vu-paper pa-hearing" role="dialog" aria-modal="true" aria-label="Letters from the Dean">
-      <h2>Letters from the Dean</h2>
-      {mail(now.date, state).map(one => <button key={one.carrier} type="button" className="vu-btn vu-btn--quiet" onClick={() => { onClose(); setTimeout(() => { openLetter(one.carrier, one.at) }, 0) }}>
-        <span>{aboutWhom(one.carrier)}</span><small>{inShort(one, now.season)}</small>
-      </button>)}
-      <button type="button" className="vu-btn vu-btn--primary vu-paper" onClick={onClose}>Close</button>
-    </section>
-  </div>, host)
+  const letters = mail(now.date, state)
+  return createPortal(<motion.div className="vu-veil" data-theme={theme} variants={veilIn} initial="hidden" animate="shown" exit="gone" {...overlayProps}>
+    <motion.div className="vu-inv vu-paper pa-mail" role="dialog" aria-modal="true" aria-label="Letters" variants={panelUnderTab} {...primaryProps}>
+      <TitleTab>Letters</TitleTab>
+      <p className="vu-inv-count">{letters.length} {letters.length === 1 ? 'LETTER' : 'LETTERS'}</p>
+      <div className="vu-inv-grid">
+        {letters.map(one => <div key={one.carrier} className="vu-item vu-paper">
+          <span className="vu-item-pocket" aria-hidden="true">✉️</span>
+          <div className="vu-item-body">
+            <span className="vu-item-name">Letter from the Dean</span>
+            <p className="vu-item-desc">{aboutWhom(one.carrier)}. {inShort(one, now.season)}</p>
+            <div className="vu-item-foot"><div className="vu-item-answers">
+              <span className="vu-item-from">Came {formatNumericGameDate(one.letter.on, now.season)}</span>
+              <motion.button type="button" className="vu-btn vu-btn--primary vu-paper vu-item-btn" aria-label={`Read the letter ${aboutWhom(one.carrier).toLowerCase()}`} {...gestures(false, lift, press)}
+                onClick={() => { onClose(); setTimeout(() => { openLetter(one.carrier, one.at) }, 0) }}>Read</motion.button>
+            </div></div>
+          </div>
+        </div>)}
+      </div>
+      <div className="vu-foot">
+        <motion.button type="button" className="vu-btn vu-btn--primary vu-btn--panel vu-paper" {...gestures(false, lift, press)} onClick={onClose}>Close</motion.button>
+      </div>
+    </motion.div>
+  </motion.div>, host)
 }
 
 /** The envelope on the landing, with how many letters have not been opened. */
@@ -73,8 +89,8 @@ export function MailTool({ Tool, visible }: ScreenSlotProps['landingTool']) {
   const letters = now ? mail(now.date, state) : []
   if (!visible || !letters.length || interludeNow()) return null
   const fresh = letters.filter(({ letter }) => !letter.read).length
-  return <Tool label={`Letters from the Dean${fresh ? `, ${fresh} new` : ''}`} onClick={() => { if (letters.length > 1) openPanel(mailPanel); else openLetter(letters[0].carrier, letters[0].at) }}>
-    <span className="pa-mail" aria-hidden="true">✉️</span>
+  return <Tool label={`Letters from the Dean${fresh ? `, ${fresh} new` : ''}`} onClick={() => { openPanel(mailPanel) }}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
     {fresh > 0 && <span className="vu-tile-badge pa-mail-new">{fresh}</span>}
   </Tool>
 }
