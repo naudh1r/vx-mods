@@ -465,7 +465,8 @@ No model call is added. It needs the game's `leaveCampus`.
   scene without an answer. An evening out always lasts until Sunday. Her room stands behind the evening's opening, where she has a
   picture of one, and Sunday's opening begins there. A check-up opens in the Student Health picture, standing in for a practice out there,
   with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up learn of each other in the
-  waiting room, then the player goes in with one while the other waits outside, and the player says whose
+  waiting room, then the player goes in with one while the other waits outside, and
+  the doctor has something to say about seeing the player twice, and the player says whose
   place they stay at.
 - **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
   Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she

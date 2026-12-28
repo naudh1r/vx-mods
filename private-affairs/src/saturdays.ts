@@ -189,9 +189,9 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   const key = (at: number) => keyOf(checks[at])
   const swaps = checks.length === 2
   const before = now > 0 ? `${names[now - 1]}'s visit comes to its end, and she and the reader step back out to the waiting room. ` : ''
-  if (now === checks.length) return `${before}${swaps ? `${names[0]} has been waiting there: put "show:${key(0)}" on that line. ` : ''}Everybody is done at the practice, and they leave it together.`
+  if (now === checks.length) return `${before}${swaps ? `${names[0]} has been waiting there: put "show:${key(0)}" on that line. ` : ''}${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.`
   const outside = listed(names.filter((_, at) => at !== now))
-  return `${before}The doctor calls ${names[now]} in. Only ${names[now]} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put ${now ? `"show:${key(now)}" and ` : ''}"hide:${key(1 - now)}" on that line, although she comes back` : ''}. ${doctor} ${visit(names[now])} ${well} ${stop}`
+  return `${before}The doctor calls ${names[now]} in. Only ${names[now]} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put ${now ? `"show:${key(now)}" and ` : ''}"hide:${key(1 - now)}" on that line, although she comes back` : ''}. ${doctor} ${now ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(names[now])} ${well} ${stop}`
 }
 
 /** Whether a scene is a Saturday away. */
