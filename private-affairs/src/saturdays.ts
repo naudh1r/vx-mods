@@ -121,6 +121,12 @@ const doctorOf = (charId: string) => doctors[Math.floor(seededRand(`${id}:doctor
 const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
 const visit = (name: string) => `Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her.`
 const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
+/** Whether they come by a plan they share, which takes a yes from each. */
+const agreed = (checks: readonly string[]) => {
+  const now = clock()
+  const plan = now && readerCommitment(now.date, now.time)
+  return !!plan && plan.kind === 'plan' && checks.every(charId => plan.with.includes(charId))
+}
 /**
  * What the reply about to be written plays of a check-up two of them share: the waiting room, then the
  * reader in with one after the other while the rest wait outside, and everybody together in between. Undefined once it is over. Whoever is
@@ -132,7 +138,7 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   const all = listed(names)
   const doctor = `The doctor is ${doctorOf(checks[0])}. Doctors have no character key, so narration tells what they do and quotes what they say.`
   const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
-  if (turn === 0) return `This reply plays in the small waiting room of an ordinary doctor's practice out there, on the ${clinic.name} background, which stands in for it here. ${all} each have a check-up for the pregnancy today, and this is where they learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
+  if (turn === 0) return `This reply plays in the small waiting room of an ordinary doctor's practice out there, on the ${clinic.name} background, which stands in for it here. ${all} each have a check-up for the pregnancy today, and the reader is the father of ${names.length > 2 ? 'all of them' : 'both'}. ${agreed(checks) ? 'They said yes to coming together, so none of this is news to them, but it is the first time they sit in one room over it' : 'Whoever the reader has not told of the others learns it right here'}. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
   if (turn > 2 * checks.length) return undefined
   const key = (at: number) => keyOf(checks[at])
   const swaps = checks.length === 2
@@ -283,7 +289,7 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
   const there = waiting(date).filter(charId => cast.includes(charId))
   const checks = checkedUp(cast, date)
   for (const charId of there) put(charId, { stand: 'heart', misses: 0, met: date })
-  if (checks.length > 1) learnOfEach(checks, date)
+  if (checks.length > 1 || (checks.length && cast.length > 1)) learnOfEach(checks, cast, date)
   if (time !== 1) return
   for (const charId of waiting(date)) {
     const { stand, misses = 0, met, asked } = relationships.read().away[charId]
@@ -304,14 +310,14 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
   }
 }
 
-/** Two who have shared a waiting room know of each other. */
-function learnOfEach(checks: readonly string[], date: number) {
+/** Whoever sat in the waiting room, brought along by the reader or there for a check-up, knows of every pregnancy seen to. */
+function learnOfEach(checks: readonly string[], cast: readonly string[], date: number) {
   const state = relationships.read()
   const rumors = { ...state.rumors }
   for (const carrier of checks) {
     const held = Object.hasOwn(rumors, carrier) && !rumors[carrier].over ? rumors[carrier] : undefined
     const who = { ...held?.who }
-    for (const one of checks) if (one !== carrier) who[one] = { ...(Object.hasOwn(who, one) ? who[one] : { on: date, said: 0, from: reader }), father: true, seen: true }
+    for (const one of cast) if (one !== carrier) who[one] = { ...(Object.hasOwn(who, one) ? who[one] : { on: date, said: 0, from: reader }), father: true, seen: true }
     rumors[carrier] = { ...held, who }
   }
   relationships.set({ ...state, rumors })

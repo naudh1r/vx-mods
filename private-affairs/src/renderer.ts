@@ -154,7 +154,7 @@ registerHooks(id, {
         // Two at the same check-up have nothing left to keep from each other.
         const open = away && checkedUp(cast.map(one => one.charId), state.date).length > 1
         if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 && !open ? 'group' : 'scene', cast.map(one => one.charId))))
-        if (!state.createdScene) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
+        if (!state.createdScene && !open) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))

@@ -181,6 +181,11 @@ it('has two of them ask at once, and be seen one after the other or together', (
   const ends = [4, 5].map(turns => { playing.turns = turns; return 'end_scene' in (modRequest('scene', { cast, state: { date: saturday, time: 0 }, query: '' } as never, { user: '', schema: { schema: { properties: { end_scene: {} }, required: ['end_scene'] } } } as never).schema.schema.properties as object) })
   expect(ends).toEqual([false, true])
   playing.turns = 1
+  // Agreed to by both, it is no news to either.
+  const news = () => tripLines(['ann', 'bea'], saturday, 0).join().includes('none of this is news')
+  const alone = news()
+  plan(saturday, 0, 'ann', 'bea')
+  expect([alone, news()]).toEqual([false, true])
   expect(moves).toEqual([null, ['hide:bea_vale'], ['show:bea_vale'], ['hide:ann_vale'], ['show:ann_vale'], null])
   over()
   expect([state().rumors.ann.who.bea?.father, state().rumors.bea.who.ann?.father]).toEqual([true, true])
