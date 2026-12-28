@@ -1,15 +1,16 @@
-import { character, characterInfo, clock, formatNumericGameDate, formatShortGameDate, gameFacts, openPanel, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
+import { character, characterInfo, formatShortGameDate, gameFacts, openPanel, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Season } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { hasNews, mayEnd } from './decide'
 import { id } from './mod'
 import { relationships, type Case, type Letter, type State } from './preferences'
-import { calledFor, stepTest, testGist, testParagraphs } from './proof'
+import { calledFor, resultOn, stepTest, testGist, testParagraphs } from './proof'
 import { isOut } from './rumors'
 
 /** What the Dean's office does about a pregnancy campus talks of and nobody has registered. */
 
 export const letterPanel = 'private-affairs-letter'
+export const mailPanel = 'private-affairs-mail'
 
 /** Days a letter gives to register, and days from the notice to the hearing. */
 const grace = 7
@@ -148,9 +149,9 @@ export function gist(carrier: string, letter: Letter, date: number, season: Seas
     : `it was not registered in time, and there is a hearing in the Dean's office on ${longDate(hearing!, season)} at 10 in the morning, which may end in expulsion`
 }
 
-/** Every letter the reader has been sent, the newest last. */
+/** Every letter the reader has been sent and still has a use for, the newest last. */
 export function lettersOf(date: number, state: State = relationships.read()): { carrier: string; at: number; letter: Letter; own: Case }[] {
-  return Object.entries(state.cases).flatMap(([carrier, own]) =>
+  return Object.entries(state.cases).flatMap(([carrier, own]) => own.verdict ? [] :
     own.letters.flatMap((letter, at) => letter.reader && letter.on <= date ? [{ carrier, at, letter, own }] : []))
     .sort((a, b) => a.letter.on - b.letter.on)
 }
@@ -174,21 +175,22 @@ export function openLetter(carrier: string, at: number) {
   if (openPanel(letterPanel, letterId(carrier, at))) markRead(carrier, at)
 }
 
-export const stuffCards: ModHooks['stuffCards'] = () => {
-  const now = clock()
-  if (!now) return []
-  return lettersOf(now.date).map(({ carrier, at, letter, own }) => ({
-    id: letterId(carrier, at).replace(/\W/g, '_'),
-    name: 'Letter from the Dean',
-    emoji: '✉️',
-    description: !letter.read ? 'From the Office of the Dean of Students. You haven’t opened it yet.'
-      : !stands({ carrier, own }) ? 'This has been settled.'
-      : letter.kind === 'warning' ? `Register by ${longDate(own.until, now.season)}.` : letter.kind === 'test' ? `Give your sample by ${longDate(own.test!.by, now.season)}.`
-      : `${letter.kind === 'result' ? 'Second hearing' : 'Hearing'} on ${longDate(letter.kind === 'result' ? own.test!.hearing! : own.hearing!, now.season)} at 10:00 a.m.`,
-    from: `Came ${formatNumericGameDate(letter.on, now.season)}`,
-    word: 'Read',
-    onUse: () => { openLetter(carrier, at) }
-  }))
+type Mail = { carrier: string; at: number; letter: Letter; own: Case }
+/** The newest letter over each pregnancy, the latest first: what the envelope on the landing holds. */
+export function mail(date: number, state: State = relationships.read()): Mail[] {
+  return Object.values(Object.fromEntries(lettersOf(date, state).map(one => [one.carrier, one]))).sort((a, b) => b.letter.on - a.letter.on)
+}
+
+/** Whom a letter is about, which the letter itself leaves out as it may be shown around. */
+export const aboutWhom = (carrier: string) => carrier === reader ? 'About you' : `About ${character(carrier)?.firstName ?? 'somebody'}`
+
+/** What a letter comes down to, in a line. */
+export function inShort({ carrier, letter, own }: Mail, season: Season): string {
+  if (!letter.read) return 'New'
+  if (!stands({ carrier, own })) return 'Settled'
+  return letter.kind === 'warning' ? `Register by ${longDate(own.until, season)}`
+    : letter.kind === 'test' ? own.test!.refused ? 'You gave no sample' : own.test!.given === undefined ? `Give your sample by ${longDate(own.test!.by, season)}` : `Result on ${longDate(resultOn(own.test!.given, season), season)}`
+    : letter.kind === 'result' ? `Second hearing on ${longDate(own.test!.hearing!, season)}` : `Hearing on ${longDate(own.hearing!, season)}`
 }
 
 /** What a letter says, a paragraph each. It never says whose pregnancy it is. */

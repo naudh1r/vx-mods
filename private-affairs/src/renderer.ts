@@ -10,8 +10,8 @@ import { acceptsWithout, habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext, remaining } from './pills'
 import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
-import { letterBlock, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
-import { LetterOpener, LetterPanel } from './LetterPanel'
+import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
+import { LetterOpener, LetterPanel, MailPanel, MailTool } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
 import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
 import { DeanAtDesk, HearingPanel } from './HearingPanel'
@@ -118,11 +118,10 @@ registerHooks(id, {
   settleSceneStats,
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
-  landingTool: GoodbyeTool,
+  landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(MailTool, props)),
   hangoutCheck,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
-  stuffCards,
   requests: { dm: (request, ctx) => askPlace(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
     ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : seenFirst(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time), 'slot-intro': introRequest },
   afterDmReply,

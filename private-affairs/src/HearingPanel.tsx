@@ -14,7 +14,7 @@ export function HearingPanel({ theme, onClose }: GameModalProps) {
   const go = (by?: string) => {
     onClose()
     // The landing only gives way to a scene once this window is down.
-    setTimeout(() => { attend(by).catch(() => { showError({ code: 'HEARING_START', message: 'The hearing could not start just now. Try again from the letter in My stuff.' }) }) }, 0)
+    setTimeout(() => { attend(by).catch(() => { showError({ code: 'HEARING_START', message: 'The hearing could not start just now. Try again in a moment.' }) }) }, 0)
   }
   return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
     <section className="pa-items vu-paper pa-hearing" role="dialog" aria-modal="true" aria-label="Your hearing">

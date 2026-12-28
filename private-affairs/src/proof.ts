@@ -20,7 +20,7 @@ export function sampleBy(date: number, season: Season): number {
   return day
 }
 
-const resultOn = (given: number, season: Season) => officeDay(given + wait, season)
+export const resultOn = (given: number, season: Season) => officeDay(given + wait, season)
 
 /** Whether a hearing on `date` can still wait for a test: over one pregnancy, the reader's doing, and in time for the end of classes. */
 export function mayTest(carriers: readonly string[], date: number, state: State = relationships.read()): boolean {

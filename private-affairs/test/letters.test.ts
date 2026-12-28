@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { setHookRules, slotSettled, stuffCards } from '@game/src/renderer/mods/hooks'
+import { setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { reader } from '../src/conception'
 import { decisionLine, finish, openTo, readerLines } from '../src/decide'
-import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mayRegisterLate, officeDay, stands } from '../src/letters'
+import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mail, mayRegisterLate, officeDay, openLetter, stands } from '../src/letters'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import '../src/renderer'
@@ -46,6 +46,9 @@ const end = (date: number) => {
   slotSettled({ before: { ...game(), sceneLog: [], pendingLines: [] }, ledger: null, closingCast: [] }, spendPackage)
 }
 const through = (from: number, to: number) => { for (let date = from; date <= to; date++) end(date) }
+const held = (date = game().date) => mail(date).map(({ letter }) => [letter.kind, letter.read])
+/** Reads the newest letter there is. */
+const read = () => { const [{ carrier, at }] = mail(game().date); openLetter(carrier, at) }
 
 beforeEach(() => setHookRules({ isOn: name => name === id, order: () => 0 }))
 
@@ -61,23 +64,22 @@ it('writes once campus talks, again when the week is up, and lets a letter be re
   const [on, until] = [59, 66]
   expect(state().cases[reader]).toMatchObject({ until, letters: [{ kind: 'warning', on, reader: true }] })
   useGameStore.setState({ date: 58, time: 0 })
-  expect(stuffCards()).toEqual([])
+  expect(held()).toEqual([])
   const asked = (date: number, time: 0 | 1) => letterBlock(date, time).includes('Dean')
   expect([asked(58, 0), asked(on, 0), asked(on, 1), asked(60, 0)]).toEqual([false, true, false, false])
   // Past week 8, open again until the letter's day.
   expect([on, until, until + 1].map(date => mayRegisterLate(reader, date))).toEqual([true, true, false])
   useGameStore.setState({ date: on, time: 0 })
-  const [card] = stuffCards()
-  expect(card.description).toContain('haven’t opened')
+  expect(held()).toEqual([['warning', undefined]])
   expect(letterLine(on, 'spring')).toBe('')
-  card.onUse()
-  expect(stuffCards()[0].description).toContain('Register by')
+  read()
+  expect(held()).toEqual([['warning', true]])
   expect(letterLine(on, 'spring')).toContain('Office of the Dean')
   expect(letterLine(on, 'spring')).not.toContain('Ann')
   through(58, until)
   expect(state().cases[reader]).toMatchObject({ hearing: 73, letters: [{ kind: 'warning' }, { kind: 'notice', on: 70 }] })
   through(until + 1, 80)
-  expect(lettersOf(80)).toHaveLength(2)
+  expect([lettersOf(80).length, held(80)]).toEqual([2, [['notice', undefined]]])
 })
 
 it('drops the case once she registers, for the record, or ends it', () => {
@@ -151,7 +153,7 @@ it('tells a scene of a letter only as far as it is known', () => {
   set({ confided: { ann: '2/20' } })
   through(57, 59)
   expect(readerLines(ann, 59, 'I am pregnant.', 'scene')[0]).not.toContain('has written')
-  stuffCards()[0].onUse()
+  read()
   expect(readerLines(ann, 59, 'I am pregnant.', 'scene')[0]).toContain('has written to the reader')
 })
 
@@ -194,7 +196,7 @@ it('calls nothing late that comes in time, and quotes only an opened letter', ()
   yours()
   set({ pregnancies: { [reader]: { since: 25, paused: 0, by: 'ann' } }, confided: { ann: '2/20' } })
   through(57, 59)
-  stuffCards()[0].onUse()
+  read()
   expect(state().cases[reader].late).toBeUndefined()
   expect(letterLine(59, 'spring')).not.toContain('record')
   set({ decisions: { [reader]: { what: 'register', along: 34, known: true } } })
@@ -203,11 +205,11 @@ it('calls nothing late that comes in time, and quotes only an opened letter', ()
   yours()
   set({ confided: { ann: '2/20' } })
   through(57, 59)
-  stuffCards()[0].onUse()
+  read()
   through(60, 70)
   const line = () => readerLines(ann, 70, 'I am pregnant.', 'scene')[0]
   expect(line()).not.toContain('10 in the morning')
-  stuffCards()[1].onUse()
+  read()
   expect(line()).toContain('10 in the morning')
 })
 
