@@ -305,9 +305,10 @@ export function airRumors() {
   if (due.length) relationships.set({ ...state, rumors: { ...state.rumors, ...Object.fromEntries(due.map(carrier => [carrier, { ...state.rumors[carrier], aired: true }])) } })
 }
 
-/** The names the reader knows have heard of it. */
-export function knownBy(carrier: string, state: State): string[] {
+/** Whom the reader knows to have heard of it. */
+export function knowers(carrier: string, state: State): string[] {
   const rumor = has(state.rumors, carrier) ? state.rumors[carrier].who : {}
   const all = [...(carrier === reader ? Object.keys(state.confided) : []), ...Object.keys(rumor).filter(one => rumor[one].seen)]
-  return [...new Set(all)].flatMap(one => character(one)?.firstName ?? [])
+  return [...new Set(all)].filter(one => !!character(one))
 }
+export const knownBy = (carrier: string, state: State): string[] => knowers(carrier, state).map(one => character(one)!.firstName)

@@ -10,7 +10,7 @@ import { relationships, type Away, type State } from './preferences'
 /** Saturdays with somebody who had to leave: asking for one, the visit, and what staying away comes to. */
 
 /** The semester's last Saturday. */
-const lastSaturday = 117
+export const lastSaturday = 117
 /** Saturdays missed in a row, and days without a text from the reader, after which they give up. */
 export const givesUp = 3
 const silence = 21

@@ -289,3 +289,25 @@
 .pa-reply-note { position: absolute; left: 11cqw; right: 11cqw; bottom: 13cqh; margin: 0; font: 600 1.75cqh/1.4 var(--font-body); }
 .pa-reply-answers { position: absolute; left: 11cqw; bottom: 5.5cqh; display: flex; gap: 20px; }
 .pa-reply-answers .vu-btn { padding: 10px 24px 10px 18px; font-size: 17px; }
+
+.pa-expecting-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pa-expecting-top em {
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: var(--vu-highlight);
+  color: var(--vu-accent);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* From the first day to the last, with a mark where each trimester ends. */
+.pa-term { position: relative; height: 12px; margin: 14px 0 8px; border-radius: 999px; background: var(--vu-recessed); overflow: hidden; }
+.pa-term > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--vu-accent); }
+.pa-term > i { position: absolute; top: 0; bottom: 0; width: 2.5px; background: var(--vu-surface); }
+.pa-expecting .pa-due { margin: 0 0 16px; color: var(--vu-text-body); font: 600 16px/1.4 var(--font-body); text-align: right; }
+.pa-expecting dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 22px; align-items: center; margin: 0; }
+.pa-expecting dt { color: var(--vu-text-muted); font: 700 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.pa-expecting dd { margin: 0; color: var(--vu-text); font: 500 16px/1.5 var(--font-body); }
+.pa-faces { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.pa-contact .pa-face { display: inline-flex; align-items: center; gap: 9px; color: var(--vu-text); }
+.pa-contact .pa-face .vu-arch { width: 30px; height: 36px; }

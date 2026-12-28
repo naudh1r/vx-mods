@@ -8,9 +8,9 @@ import { calledFor, sampleDue } from './proof'
 
 /** Check-ups at Student Health of whoever carries the reader's child and is still at the university. */
 
-const checkEvery = 28
+export const checkEvery = 28
 // From when the finals fill everybody's mornings.
-const lastMorning = 112
+export const lastMorning = 112
 const springBreak = [47, 55] as const
 
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'

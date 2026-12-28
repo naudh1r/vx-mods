@@ -341,7 +341,7 @@ never counts, and one written again without the news takes it back.
 The model is told only what she knows herself. In a group it is told nothing the player does not know,
 unless somebody brings pregnancy up. Where nothing
 has happened and pregnancy comes up, it is told not to invent one. Until she tells, the contact tab
-shows nothing. Then it reads **Pregnant** with the week, in place of the tracker.
+shows nothing. Then it opens on how far along she is, when the baby is due after nine real months, her check-ups, any DNA test and who is known to have heard, in place of the tracker.
 Every pregnancy, and every chance still waiting, pauses over breaks between semesters.
 
 ## Phase 4B, part 3 · Decisions
