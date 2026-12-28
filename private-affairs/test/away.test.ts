@@ -118,6 +118,9 @@ it('asks for Saturday on a Friday evening, and spends it away until the tram bac
   // Her first text away may fall on the Friday morning, and only the evening's asks for Saturday.
   const asks = (time: 0 | 1) => { texts(saturday - 1, time); return reachOutPrompt.lines!({ character: cast[0], info: game().charInfo.ann, date: saturday - 1 }).join().includes('does ask the reader') }
   expect([asks(0), asks(1), asks(0)]).toEqual([false, true, false])
+  // Nor is anything settled by then, whatever is said of it.
+  const plans = (time: 0 | 1) => { at(saturday - 1, time); return planLines(['ann_vale']).join().includes('never counts') }
+  expect([plans(0), plans(1)]).toEqual([true, false])
   // Only that Saturday can be planned with her.
   expect([saturday - 1, saturday, saturday + 1].map(date => charAwayNow('ann', date))).toEqual([true, false, true])
   at(saturday - 1, 1)

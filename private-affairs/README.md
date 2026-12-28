@@ -455,7 +455,8 @@ No model call is added. It needs the game's `leaveCampus`.
 - **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at
   once if need be, whatever the game's own roll says. While she is pregnant it is for a check-up every fourth week, brought
   forward by up to two weeks to fall together with another's. The other weeks it is something small of her own.
-- **Agreeing.** The player answers by text, morning or evening. The game's own bookkeeping of the evening's texts puts it on the
+- **Agreeing.** Nothing is settled before that text: until Friday evening she does not bring the next visit up, and puts it off if the
+  player does. The player answers by text, morning or evening. The game's own bookkeeping of the evening's texts puts it on the
   calendar, and from then on it is a plan like any other, with her reminder and its button on the landing. Told that they are
   to come together, two of them share one plan. No answer makes no plan.
 - **Going.** The scene is out of town: nobody from campus is run into. As a day out gets dark she asks whether the player stays the

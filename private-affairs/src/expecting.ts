@@ -301,7 +301,8 @@ const textingField = () => texting && (texting.carrier ? heardOver(texting.charI
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
-      ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. Nothing is settled yet.`] : [])]
+      ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. Nothing is settled yet.`]
+        : [`  ${npc.firstName} says nothing of when the reader is coming to see her next.`])]
     if (npc.charId === texting?.charId) return texting.kind === 'blames' || texting.kind === 'last' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage
