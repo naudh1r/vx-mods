@@ -1,10 +1,14 @@
 import { genderOf, readerGenderOf, type Character, type ReaderPronouns } from '@vx/modkit/shared'
+import { grudge } from './fallout'
 import { id } from './mod'
 import { npcPills } from './pills'
 import { currentPreference, relationships } from './preferences'
 
 /** Whether a partner would go without a condom. One who relies on pills needs somebody on them. */
 export function acceptsWithout(npc: Character, readerOnPills: boolean, reader: ReaderPronouns): boolean {
+  // Nobody goes without for a reader they have just heard that of.
+  const own = grudge(npc.charId)
+  if (own && !own.talked) return false
   const preference = currentPreference(npc)
   if (preference === 'unprotected' || preference === 'flexible') return true
   if (preference !== 'pills') return false

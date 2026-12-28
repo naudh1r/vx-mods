@@ -2,7 +2,8 @@ import { character, characterInfo, clock, formatNumericGameDate, freeForInvitati
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { latest, longDate } from './letters'
-import { lastDays } from './away'
+import { knew, lastDays } from './away'
+import { abandoned } from './fallout'
 import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
 import { heardOf } from './rumors'
@@ -111,7 +112,7 @@ export function expels(hearing: Hearing, state: State = relationships.read()): b
   if (turns.length && !turns.some(({ read }) => read)) return false
   const said = answered(hearing)
   const bad = questions.filter(q => (said[q] ?? 'dodged') !== 'honest').length - (hearing.with ? 1 : 0)
-  return bad >= (state.sat ? enoughAgain : enough)
+  return bad >= (state.sat || abandoned(state).length ? enoughAgain : enough)
 }
 
 /** Who was called in along with the reader. */
@@ -189,6 +190,7 @@ function briefing(hearing: Hearing, cast: readonly Character[], date: number, st
     '',
     'WHAT IS TRUE',
     ...truths(carriers, date, state),
+    ...abandoned(state).map(her => `The Dean remembers ${nameOf(her)}, who was expelled not long ago${knew(her, state) ? ' over a pregnancy that was the reader\'s' : ' for reasons of her own, which he does not go into'}, and has heard that the reader left her on her own since. He has less patience with the reader for it.`),
     `The Dean has not been told any of this. He knows only that there is a pregnancy, ${carriers.includes(reader) ? '' : 'that the reader has been named as the father, '}that it was not registered and that campus talks of it. Never have him or the narration give the rest away.`,
     ''
   ]

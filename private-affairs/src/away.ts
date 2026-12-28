@@ -1,9 +1,10 @@
-import { addMemory, character, characterInfo, clock, formatNumericGameDate, gameFacts, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { genderOf, globalSlotOf, PRONOUNS, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
+import { addMemory, character, characterInfo, clock, formatNumericGameDate, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { genderOf, globalSlotOf, PRONOUNS, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { expecting } from './expecting'
 import { longDate } from './letters'
 import { id } from './mod'
-import { relationships, semesterDays, type Away, type State } from './preferences'
+import { relationships, type Away, type State } from './preferences'
+import { missedNews, settleSaturday } from './saturdays'
 import { atGoodbye, stage, type Choice } from './stage'
 
 /** Somebody the Dean has expelled while the reader stays: their last days, the goodbye and what is left of it. */
@@ -12,9 +13,6 @@ export const goodbyePanel = 'private-affairs-goodbye'
 
 /** How many days somebody has to pack. */
 const packing = 3
-/** A visit is on a Saturday, this many days after the last at the soonest. */
-const between = 10
-const saturday = 5
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
@@ -25,12 +23,12 @@ const listed = (names: readonly string[]) => names.length < 2 ? names.join('') :
 const awayOf = (charId: string, state: State): Away | undefined => has(state.away, charId) ? state.away[charId] : undefined
 
 /** Whether the reader has heard from her of the pregnancy, which may be over by now. */
-const knew = (charId: string, state: State) => has(state.told, charId) || (has(state.endings, charId) && state.endings[charId].knew)
-/** Whether they still write to the reader and come by. */
-const close = ({ stand }: Away) => stand === 'money' || stand === 'heart' || stand === 'seen'
+export const knew = (charId: string, state: State) => has(state.told, charId) || (has(state.endings, charId) && state.endings[charId].knew)
+/** Whether they still write to the reader, and would have them come out. */
+const close = ({ stand }: Away) => stand === 'heart' || stand === 'seen'
 
 /** Whether somebody means enough to the reader, and knows it, for a goodbye. */
-function partsWith(charId: string, state: State): boolean {
+export function partsWith(charId: string, state: State = relationships.read()): boolean {
   const flags = characterInfo(charId)?.flags
   return !!flags && !flags.blocked && characterInfo(charId)?.nameKnown === true && (knew(charId, state) || flags.isLover)
 }
@@ -43,8 +41,7 @@ export function leavingNow(state: State = relationships.read()): string | undefi
 
 const says: Record<Choice, string> = {
   with: 'I’m not staying here without you. I’m coming with you, tonight.',
-  money: 'I’m staying at VU, but I’ll send you money every week to help you out.',
-  heart: 'I can’t send you money, but I’ll be there for you, whatever comes.',
+  heart: 'I’m staying at VU, but every Saturday I’ll be on that tram. You’re not doing this alone.',
   over: 'I can’t do this. I have to let you go.'
 }
 
@@ -56,8 +53,7 @@ export async function seeOff(charId: string, choice: Choice) {
 
 const settledAs: Record<Choice, (name: string) => string> = {
   with: name => `The reader gives up their seat at the university and leaves with ${name} tonight. She may argue, but she lets them. The scene ends with both of them on the tram.`,
-  money: name => `The reader stays, and has promised to help ${name} with money every week.`,
-  heart: name => `The reader stays, has no money to send, and has promised to be there for ${name} and keep in touch.`,
+  heart: name => `The reader stays, and has promised to come out to see ${name} every Saturday and to be there for her.`,
   over: name => `The reader stays and is letting ${name} go: whatever was between them ends tonight. She takes it in her own way, and does not beg.`
 }
 
@@ -110,7 +106,7 @@ export function awayReport(ctx: SlotReport): SceneLine[] {
   const name = goodbye && nameOf(goodbye.who)
   return [
     ...(goodbye ? [goodbye.choice === 'with' ? status(`You gave up your seat at VU and left with ${name}.`)
-      : status(`${name} took the last tram out of Veridan tonight.${goodbye.choice === 'over' ? ' You let her go.' : ' You promised to stay in touch.'}`, goodbye.choice === 'over' ? 'negative' : 'positive')] : []),
+      : status(`${name} took the last tram out of Veridan tonight.${goodbye.choice === 'over' ? ' You let her go.' : ' You promised to come on Saturday.'}`, goodbye.choice === 'over' ? 'negative' : 'positive')] : []),
     ...unseen(ctx, state).filter(charId => characterInfo(charId)?.nameKnown).map(charId =>
       beside(ctx, charId) ? status(`${nameOf(charId)} took the last tram out of Veridan tonight, straight from being with you.`)
         : partsWith(charId, state) ? status(`${nameOf(charId)} left Veridan tonight. You never said goodbye.`, 'negative') : status(`${nameOf(charId)} has left VU for good.`))
@@ -134,15 +130,7 @@ function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]): boo
   return done.ok
 }
 
-/** The next Saturday they come by, or undefined where the semester has none left. */
-function nextVisit(charId: string, date: number, term: number): number | undefined {
-  let on = date + between
-  while (on % 7 !== saturday) on++
-  if (seededRand(`${id}:visit:v1:${gameFacts().playthroughId}:${term}:${charId}:${date}`)() < 0.5) on += 7
-  return on < semesterDays - 7 ? on : undefined
-}
-
-/** After every slot: who has to leave starts packing, who left tonight is gone, and who still comes by has a day for it. */
+/** After every slot: who has to leave starts packing, and who left tonight is gone. */
 export function settleAway(ctx: SlotSettled) {
   const { before, ledger } = ctx
   if (!ordinary(ctx)) return
@@ -160,15 +148,16 @@ export function settleAway(ctx: SlotSettled) {
       relationships.set({ ...state, away: { ...state.away, [carrier]: { last } } })
     }
   }
+  settleSaturday(ctx)
   if (time !== 1) return
   if (goodbye) {
     const { who, choice } = goodbye as { who: string; choice: Exclude<Choice, 'with'> }
     const now = nowOf(ledger)
     if (awayOf(who, relationships.read())) {
-      put(who, { stand: choice })
+      put(who, { stand: choice, ...(choice === 'over' ? { left: date } : {}) })
       if (now || choice === 'over') change(who, { ...(now ? { now } : {}), ...(choice === 'over' ? { parted: true, quiet: true } : {}) })
       addMemory(id, who, { date, ...(choice === 'over' ? { type: 'disliked' as const, desc: 'the reader let her go on the night she had to leave' }
-        : { type: 'liked' as const, desc: `the reader came to the tram stop and promised to ${choice === 'money' ? 'help her out every week' : 'be there for her'}` }) })
+        : { type: 'liked' as const, desc: 'the reader came to the tram stop and promised to come out to see her every Saturday' }) })
     }
   }
   for (const charId of unseen(ctx, relationships.read())) {
@@ -177,16 +166,20 @@ export function settleAway(ctx: SlotSettled) {
       put(charId, { stand: 'seen' })
       continue
     }
-    put(charId, { stand: 'missed' })
+    put(charId, { stand: 'missed', left: date })
     addMemory(id, charId, { date, type: 'hated', desc: 'the reader never came to say goodbye on the night she had to leave' })
   }
-  for (const [charId, one] of Object.entries(relationships.read().away)) {
-    const { last, visit } = one
-    if (date < last || (visit !== undefined && date < visit) || !close(one) || characterInfo(charId)?.flags.blocked) continue
-    const next = nextVisit(charId, Math.max(date, last), relationships.read().term)
-    if (next !== undefined && !change(charId, { here: { from: next, to: next, why: `${nameOf(charId)} has moved away from Veridan and is back only for today, to see the reader. She takes the last tram home tonight.` } })) continue
-    put(charId, { visit: next ?? semesterDays })
+  for (const [charId, { word, left }] of Object.entries(relationships.read().away)) {
+    // Whoever gave up and never got a last text through is gone all the same.
+    if (word !== undefined && left !== undefined && date >= word) finishWith(charId)
   }
+}
+/** Her last word is said: a relationship ends with it, and she writes no more. */
+export function finishWith(charId: string) {
+  const { word, ...away } = relationships.read().away[charId]
+  if (word === undefined) return
+  change(charId, { parted: true, quiet: true })
+  relationships.set({ ...relationships.read(), away: { ...relationships.read().away, [charId]: away } })
 }
 function put(charId: string, more: Partial<Away>) {
   const state = relationships.read()
@@ -194,9 +187,8 @@ function put(charId: string, more: Partial<Away>) {
 }
 
 const standsAs: Record<NonNullable<Away['stand']>, string> = {
-  money: 'The reader has promised to help her with money every week.',
-  heart: 'The reader has no money to send, and has promised to be there for her.',
-  over: 'The reader let her go the night she left, and she expects nothing of them.',
+  heart: 'The reader has promised to come out to see her every Saturday and to be there for her.',
+  over: 'The reader has let her go, and she expects nothing of them.',
   seen: 'She spent her last evening with the reader. Nothing was promised, and she would like to stay in touch.',
   missed: 'The reader never came to say goodbye, and she has not forgotten it.'
 }
@@ -227,14 +219,15 @@ export const awayNote = (npc: Character, date: number, state: State = relationsh
 export const partingWith = (charId: string): boolean => { const goodbye = atGoodbye(); return goodbye?.who === charId && goodbye.choice === 'over' }
 
 /** What somebody who has left texts the reader about by themself, if this is a day for it. */
-export function awayNews(charId: string, date: number, time: number, state: State): string | undefined {
+export function awayNews(charId: string, date: number, state: State): string | undefined {
   const away = awayOf(charId, state)
   // The morning after is written while the last evening is still being settled.
   const goodbye = atGoodbye()
   const tonight = !away || away.stand ? undefined : goodbye?.who === charId ? goodbye.choice : !goodbye && scene()?.cast.includes(charId) && partsWith(charId, state) ? 'seen' : undefined
+  if (away?.word !== undefined) return `${characterInfo(charId)?.flags.isLover ? 'ending things with the reader for good' : 'telling the reader that this is the last they hear from her'}, as they stopped coming and stopped writing`
   if (!away || !close(tonight && tonight !== 'with' ? { ...away, stand: tonight } : away)) return undefined
   if (date === away.last + 1) return 'letting the reader know that she got there last night, and what it is like so far'
-  return away.visit === date && time === 0 ? 'telling the reader that she is in Veridan just for today, and that she wants to see them' : undefined
+  return missedNews(charId, date, state)
 }
 
 /** What an opening is told of whoever leaves, or left last night. */
@@ -258,7 +251,7 @@ export function awayStanding(charId: string, date: number, state: State): string
   return date <= away.last && !away.stand ? `Leaves ${day}` : `Left ${day}${away.stand ? ` · ${standing[away.stand]}` : ''}`
 }
 const standing: Record<NonNullable<Away['stand']>, string> = {
-  money: 'You promised to help her with money', heart: 'You promised to be there for her', over: 'You let her go', seen: 'You were with her until her tram', missed: 'You never said goodbye'
+  heart: 'You promised her your Saturdays', over: 'You let her go', seen: 'You were with her until her tram', missed: 'You never said goodbye'
 }
 
 /** Leaving with somebody ends the reader's time at the university as well. */

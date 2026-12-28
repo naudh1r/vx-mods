@@ -439,14 +439,30 @@ An NPC can be expelled while the player stays: called in with him and put on her
 hearing of her own. She never studies at VU again.
 
 - **Three days.** She has no more classes or shifts and packs in her dorm room. Her place on the roster is free for a transfer student.
-- **The last evening.** A window opens by itself: go with her, help her with money, just be there for her, or let her go. It
+- **The last evening.** A window opens by itself: go with her, be there for her, or let her go. It
   opens again from the tram button on the landing. Each is said to her in a scene at the tram stop that takes the evening.
   Going with her ends the game with a goodbye of its own. Spending the evening on anything else leaves her without one, and she
   remembers it, unless it is spent with her. Nobody asks for a goodbye over somebody who never told the player and is no lover.
 - **Afterwards.** She has moved away as a graduate has: she texts and posts, her memories stay, and everybody's prompts know how
-  she left. What she does now comes from the goodbye. Somebody promised support texts the next day and comes by for a Saturday
-  every two to three weeks. Somebody let go is no longer a partner and never texts first.
+  she left. What she does now comes from the goodbye. Somebody let go is no longer a partner and never texts first.
 - **Saves.** It is kept on the save alone. An earlier save of the same semester still has her in class. In the next semester she
   is among the graduates.
 
-Money is only promised for now: nothing is taken from the player yet. No model call is added. It needs the game's `leaveCampus`.
+No model call is added. It needs the game's `leaveCampus`.
+
+## Part 2B · Saturdays, and what leaving her costs
+
+- **Saturdays.** On a Saturday morning a window offers the tram out to whoever the player has promised to be there for, one of
+  them a week. It warns of a shift or a plan that day. The day is a scene out with her where she lives now. In the evening the player stays the night, a scene in
+  her own room, or takes the last tram and has the evening on campus. Until then nobody on campus asks the player out, no meet-up comes of a text, and
+  whoever is texted knows only that the player is out of town. Her room stands
+  behind the evening's window, where she has a picture of one, and Sunday's opening begins there. A day out that never opens as a scene is no Saturday kept.
+- **Staying away.** After one missed Saturday she texts to ask, after two she says she will not ask again. After three in a
+  row with no text from the player in three weeks she gives up: she says so by text, and a relationship ends with it.
+- **Leaving her on her own** is letting her go, never saying goodbye, or having her give up. Her friends hear within four days, and
+  whoever knows on campus that the player is the father within a week. They remember it, and insist on a condom until they
+  have had it out. The Dean remembers too: one bad answer at a hearing is enough.
+- **A partner among them** texts to confront the player. What the player answers decides: the model plays whether they stay, and a breakup
+  counts as any other does. An open relationship makes no difference to it.
+
+No model call is added here either.

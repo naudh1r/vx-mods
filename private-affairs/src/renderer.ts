@@ -14,6 +14,9 @@ import { farewellRequest, gameOverWords } from './endings'
 import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
+import { askFallout, falloutLines } from './fallout'
+import { HerRoom, SaturdayOpener, SaturdayPanel, SaturdayTool } from './SaturdayPanel'
+import { askTrip, hangoutCheck, mendAway, openingLook, readerBooked, saturdayPanel, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -26,7 +29,7 @@ import { privateTab } from './PrivateTab'
 import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled, withCast } from './decisions'
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
-import { clock, registerHooks, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
@@ -58,17 +61,23 @@ function protectionLines(character: Character, info: CharInfo | undefined, query
   ]
 }
 
+/** Whoever the scene being closed has alone with the reader. */
+function aloneWith() {
+  const view = scene()
+  return view && !view.created && !view.replay && view.cast?.length === 1 ? character(view.cast[0]) ?? undefined : undefined
+}
+
 const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time)
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time)
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(HerRoom, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props), createElement(SaturdayOpener, props))
 }
 
 registerHooks(id, {
@@ -95,6 +104,7 @@ registerHooks(id, {
     forgetTexting()
     const now = clock()
     if (now) mendPregnancies(now.season)
+    mendAway()
   },
   profileTab: playerTab,
   botContact: studentHealth,
@@ -103,11 +113,15 @@ registerHooks(id, {
   settleSceneStats,
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
-  landingTool: GoodbyeTool,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
+  landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(SaturdayTool, props)),
+  openingLook,
+  hangoutCheck,
+  readerBooked,
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel, [saturdayPanel]: SaturdayPanel },
   landingStatus: BodyStatus,
   stuffCards,
-  requests: { dm: dmRequest, ledger: (request, ctx) => askNow(ledgerRequest(request, ctx)), scene: sceneRequest, 'slot-intro': introRequest },
+  requests: { dm: (request, ctx) => askFallout(dmRequest(request, ctx), ctx.character, true),
+    ledger: (request, ctx) => askTrip(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: sceneRequest, 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -124,7 +138,8 @@ registerHooks(id, {
           : []
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
-        lines.push(...goodbyeLines())
+        lines.push(...goodbyeLines(), ...tripLines())
+        if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
         if (cast.length && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
@@ -146,7 +161,7 @@ registerHooks(id, {
     },
     'slot-reach-outs': reachOutPrompt,
     'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
-    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...awayLines(character, state.date)] }
+    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

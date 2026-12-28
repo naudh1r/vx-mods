@@ -1,4 +1,5 @@
 import { settleAway } from './away'
+import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
 import { atHearing } from './stage'
 import { settleVisit } from './clinic'
@@ -156,20 +157,21 @@ function choiceSaid(npc: Character, response: object, lines: readonly string[]):
 }
 
 /** What the reader told of their own, which anybody may hear. */
-const own = ({ readerTold, readerOver, others, how }: Effects): Effects =>
-  ({ ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}) })
+const own = ({ readerTold, readerOver, others, how, talked }: Effects): Effects =>
+  ({ ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}) })
 
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
   const pills = pillsSaid(npc, response, lines)
   const choice = choiceSaid(npc, response, lines)
   const { told, check } = expectingSaid(npc, response, date)
+  const talked = talkedOut(response) ? { talked: true as const } : {}
   const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response) }
   // Anybody may be told of the reader's own pregnancy.
-  if (!involved(characterInfo(npc.charId))) return own(settled)
+  if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
   return {
     ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }),
-    ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...settled
+    ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...talked, ...settled
   }
 }
 
@@ -183,13 +185,14 @@ function apply(npc: Character, effects: Effects, date: string, today: number) {
       ...(pills === undefined ? {} : { pills: { ...state.pills, [charId]: pills }, sharedPills: { ...state.sharedPills, [charId]: true } }) })
   }
   if (choice) disclose(npc, choice)
+  if (effects.talked) settleTalk(charId)
   applyExpecting(charId, effects, date, today)
   applyDecisions(charId, effects, date, today)
   applyRumors(charId, effects, today)
 }
 
 // What a reply may have let the reader know of her for good, which writing it again takes back.
-const lasting = ['pills', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups'] as const
+const lasting = ['pills', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups', 'blamed'] as const
 function snapshot(charId: string): Omit<Rewrite, 'to'> {
   const state = relationships.read()
   return Object.fromEntries(lasting.flatMap(key => Object.hasOwn(state[key], charId) ? [[key, state[key][charId]]] : []))
@@ -289,6 +292,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   if (lateNight || before.replaying || before.createdScene) return
   settleHearings(ctx)
   settleAway(ctx)
+  settleFallout(ctx)
   // After what she said in the scene, which comes before anything she settles alone.
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
   spreadRumors(ctx)
@@ -334,6 +338,8 @@ function settleSlot(ctx: SlotSettled) {
     return
   }
   const npc = closingCast[0]
+  // Whoever was alone with the reader has said it there, or let it be.
+  confronted(npc.charId)
   const key = charKeyOf(npc.firstName, npc.lastName)
   const transcript = sceneLines(before)
   const lines = transcript.filter(line => line.speaker === key)
