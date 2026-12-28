@@ -1,4 +1,4 @@
-import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, openPanel, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { latest, longDate } from './letters'
@@ -54,6 +54,13 @@ export function heldOn(date: number, called: boolean, state: State = relationshi
 export function dueNow(state: State = relationships.read()): string[] {
   const now = clock()
   return now?.time === 0 ? heldOn(now.date, true, state) : []
+}
+
+/** The way to the hearing on the landing of its morning, which opens the window that asks who comes along. */
+export function hearingRow({ date, time }: { date: number; time: number }): RelaxRow[] {
+  const state = relationships.read()
+  const carriers = time === 0 ? heldOn(date, true, state) : []
+  return carriers.length ? [{ label: `Go to your ${again(carriers, date, state) ? 'second hearing' : 'hearing'}`, due: 'HEARING', opens: true, onPick: () => { openPanel(hearingPanel) } }] : []
 }
 
 export type Companion = { npc: Character; note?: string; free: boolean }

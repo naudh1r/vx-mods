@@ -13,8 +13,8 @@ import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPer
 import { letterBlock, letterLine, letterPanel, shownLetter, stuffCards } from './letters'
 import { LetterOpener, LetterPanel } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
-import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
-import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
+import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
+import { DeanAtDesk, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
 import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, justThere, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
@@ -81,7 +81,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props))
 }
 
 registerHooks(id, {
@@ -113,7 +113,7 @@ registerHooks(id, {
   },
   profileTab: playerTab,
   botContact: studentHealth,
-  relaxRows,
+  relaxRows: ctx => [...hearingRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats,
   panelLayer: NoticeOpener,

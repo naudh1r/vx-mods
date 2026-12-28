@@ -351,7 +351,7 @@ unregistered, at the risk of a letter from the Dean.
 
 **The player's own.** Once she knows, Student Health's chat offers *What are my options?*, *Register* and
 *End the pregnancy*, the last two after a second yes. Somebody who finds out later than week 8 may still
-register for a week. Registering asks for a check-up every two weeks, which takes a morning and stands in red above the day's plans;
+register for a week. Registering asks for a check-up every two weeks, which takes a morning and stands above the day's plans;
 the landing reads **CHECK-UP DUE**, Student Health texts once for each, and five weeks without one closes
 the registration. Ending it is a visit that stands there too, on any morning after booking and before week 10 is out, and can be cancelled
 before. The player tells the father, or anybody else, in their own words in a scene or a DM. The profile lists who knows.
@@ -411,8 +411,8 @@ says whose pregnancy it is. The paper is `src/letter/letter.webp`, by naudh1r.
 
 ## Phase 4C, part 2 · The hearing
 
-On the morning of a hearing a window opens by itself: go alone, bring somebody, or not now. It opens again from the
-letter. Spending the morning on anything else is not going, and that means expulsion.
+On the morning of a hearing *Go to your hearing* stands above the day's plans. It opens a window: go alone, bring somebody, or not
+now. The letter opens it too. Spending the morning on anything else is not going, and that means expulsion.
 
 - **Who may come.** One of up to three contacts who know of the pregnancy and like the player. Somebody close skips class or
   work for it, anybody else who is busy is greyed out. When the player is called in as the father, she always comes too.
@@ -427,7 +427,7 @@ letter. Spending the morning on anything else is not going, and that means expul
 - **Denying it.** A player called in as the father may say that they are not. She backs them, contradicts them or says nothing, and the
   Dean offers a DNA test, which takes a yes from both. With both, nothing is decided about the player that day and the pregnancy is
   registered; a denial left standing counts as one bad answer, turning the test down as two, and hers to refuse as none. There are
-  three weekday mornings to give a sample at Student Health, in red above the day's plans, with a window on the last, and letting them pass is refusing. The result
+  three weekday mornings to give a sample at Student Health, from the top of the day's plans, with a window on the last, and letting them pass is refusing. The result
   comes a week later by letter and calls a second hearing, over the denial alone. Until it comes, *Tell the truth* on the Dean's
   letter calls it all off. She remembers being denied unless she had backed it. No test is offered where the result would come after
   the last day of classes, or to a player who carries; a denial is then a lie like any other.
