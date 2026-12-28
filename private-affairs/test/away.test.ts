@@ -4,20 +4,20 @@ import { afterReachOut, gameOverWords, hangoutCheck, modReachOut, openingLook, r
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { castableIds, charAwayNow } from '@game/src/renderer/stores/timetable'
-import type { GameSave } from '@shared/types'
+import { READER_SPEAKER, type GameSave } from '@shared/types'
 import { reader } from '../src/conception'
 import { leavingNow } from '../src/away'
 import { reachOutPrompt } from '../src/expecting'
 import { settleTalk } from '../src/fallout'
 import { acceptsWithout } from '../src/habit'
-import { checkedUp, dropTrip, planLines, setOut, stayIn, stayingAt } from '../src/saturdays'
+import { checkedUp, dropTrip, planLines, setOut, stayIn, stayingAt, tripLines } from '../src/saturdays'
 import { id } from '../src/mod'
 import { changePreference, relationships } from '../src/preferences'
 import { stage, type Choice } from '../src/stage'
 import '../src/renderer'
 
 const remembered = vi.hoisted(() => [] as [string, string][])
-const playing = vi.hoisted(() => ({ cast: [] as readonly string[] }))
+const playing = vi.hoisted(() => ({ cast: [] as readonly string[], turns: 1 }))
 const staged = vi.hoisted(() => ({ fail: false, cast: [] as readonly string[] }))
 vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
@@ -30,7 +30,7 @@ vi.mock('@vx/modkit/renderer', async () => {
     startStagedScene: async (_: string, cast: readonly string[], _action: string, initialize: () => void) => { if (staged.fail) throw Error('no'); staged.cast = cast; initialize() },
     // The game's own, but for the switch it asks first.
     leaveCampus: (_id: string, key: string, leaving: object) => { game().leaveCampus(key, leaving); return { ok: true, data: null } },
-    clock: () => ({ date: game().date, time: game().time, season: 'spring' }), scene: () => playing.cast.length ? { cast: playing.cast, created: false, replay: false } : null,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }), scene: () => playing.cast.length ? { cast: playing.cast, created: false, replay: false, lines: Array.from({ length: playing.turns }, () => ({ speaker: READER_SPEAKER, text: '' })) } : null,
     readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
     addMemory: (_id: string, key: string, memory: { type: string }) => { remembered.push([key, memory.type]) },
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
@@ -183,6 +183,10 @@ it('has two of them ask at once, and be seen one after the other or together', (
   load(before)
   plays(saturday, 0, 'ann', 'bea')
   expect(checkedUp(['ann', 'bea'], saturday, 0)).toEqual(['ann', 'bea'])
+  // In with one after the other, and nobody hidden for longer than a turn.
+  const moves = [1, 2, 3, 4, 5].map(turns => { playing.turns = turns; return tripLines(['ann', 'bea'], saturday, 0).join().match(/(?:show|hide):\w+/g) })
+  playing.turns = 1
+  expect(moves).toEqual([null, ['hide:bea_vale'], ['show:bea_vale', 'hide:ann_vale'], ['show:ann_vale'], null])
   over('bea_vale')
   at(saturday, 1)
   expect([stayingAt(), state().rumors.ann.who.bea?.father, state().rumors.bea.who.ann?.father]).toEqual(['bea', true, true])

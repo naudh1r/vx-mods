@@ -1,5 +1,5 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, startStagedScene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
-import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { charKeyOf, READER_SPEAKER, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { clinic } from './clinic'
 import { expecting } from './expecting'
 import { id } from './mod'
@@ -170,6 +170,30 @@ const doctors = ['Dr. Halloran, a brisk, kind woman in her fifties', 'Dr. Okonjo
 /** Whoever sees somebody through their check-ups, the same one every time. */
 const doctorOf = (charId: string) => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFacts().playthroughId}:${charId}`)() * doctors.length)]
 
+const visit = (name: string) => `Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her.`
+const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
+/**
+ * What the reply about to be written plays of a check-up two of them share: the waiting room, then the
+ * reader in with one after the other while the rest wait outside. Undefined once it is over. Whoever is
+ * hidden comes back a turn later, as the game has somebody hidden for two leave the scene for good.
+ */
+function sharedVisit(checks: readonly string[]): string | undefined {
+  const turn = Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
+  const names = checks.map(nameOf)
+  const all = listed(names)
+  const doctor = `The doctor is ${doctorOf(checks[0])}. Doctors have no character key, so narration tells what they do and quotes what they say.`
+  const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
+  if (turn === 0) return `This reply plays in the small waiting room of an ordinary doctor's practice out there, on the ${clinic.name} background, which stands in for it here. ${all} each have a check-up for the pregnancy today, and this is where they learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
+  if (turn > checks.length + 1) return undefined
+  const now = turn - 1
+  const key = (at: number) => keyOf(checks[at])
+  const swaps = checks.length === 2
+  const before = now > 0 ? `${names[now - 1]}'s visit comes to its end, and she and the reader step back out to the waiting room. ` : ''
+  if (now === checks.length) return `${before}${swaps ? `${names[0]} has been waiting there: put "show:${key(0)}" on that line. ` : ''}Everybody is done at the practice, and they leave it together.`
+  const outside = listed(names.filter((_, at) => at !== now))
+  return `${before}The doctor calls ${names[now]} in. Only ${names[now]} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put ${now ? `"show:${key(now)}" and ` : ''}"hide:${key(1 - now)}" on that line, although she comes back` : ''}. ${doctor} ${visit(names[now])} ${well} ${stop}`
+}
+
 /** Whether a scene is a Saturday away. */
 export const isTrip = (cast: readonly string[], date: number): boolean => waiting(date).some(charId => cast.includes(charId))
 
@@ -183,8 +207,9 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const many = who.length > 1
   const checks = checkedUp(cast, date, time).map(nameOf)
   const where = `This scene is not in Veridan. The reader has taken the tram out to where ${many ? `${names} live now, near enough to each other for one day` : `${name} lives now`}: keep to what is known of that, and otherwise let it be a modest, ordinary place that fits ${many ? 'their backgrounds' : 'her background'}. None of Veridan's streets, shops or buildings are there, Student Health included, so name none of them and take only backgrounds that could be anywhere. Nobody else from campus is there, comes by or is run into, whatever the reader's action says.`
-  const checked = checks.length ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${listed(checks)} ${checks.length > 1 ? 'each have' : 'has'} a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. ${checks.length > 1 ? 'One doctor sees them, one after the other' : 'The doctor'}: ${doctorOf(checkedUp(cast, date, time)[0])}. Doctors have no character key, so narration tells what they do and quotes what they say. Put the reader in the middle of the visit: have the doctor ask ${checks.length > 1 ? 'each of them' : checks[0]} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her. All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy. Once SCENE SO FAR has them out of the practice, that part is over.${checks.length > 1
-    ? ` Unless SCENE SO FAR has them past it, this is where ${listed(checks)} learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would.` : ''}`] : []
+  const shared = checks.length > 1 ? sharedVisit(checkedUp(cast, date, time)) : undefined
+  if (shared) return [where, shared]
+  const checked = checks.length === 1 ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. The doctor is ${doctorOf(checkedUp(cast, date, time)[0])}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the practice, that part is over.`] : []
   if (time === 0) return [where, ...checked, `${many ? 'They have' : 'The two have'} the whole Saturday: ${checks.length ? 'once that is done, ' : ''}${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}. Let the day go by at an easy pace, over several replies.`,
     `As it gets dark, ${many ? 'one of them brings' : `${name} brings`} up that the last tram to Veridan leaves at nine, and asks whether the reader is taking it or staying the evening${many ? `, and at whose place, ${listed(who.map(nameOf)).replace(' and ', "'s or ")}'s` : ' at her place'}. ${many ? 'They ask' : 'She asks'} it once, in ${many ? 'their' : 'her'} own way, and that reply stops there: the answer is the reader's alone, so nobody assumes it and nothing plays past it. Do not end the scene before the reader has answered. Once they have, it ends soon: with a goodbye at the tram stop if they go back, or with the walk to the place they are staying at. The evening itself is a scene of its own, so do not play it.`]
   const day = state.trip?.date === date && state.trip.from === 0 && !state.trip.home
