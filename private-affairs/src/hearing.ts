@@ -1,6 +1,7 @@
 import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, openPanel, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
+import { pregnantTopic } from './decide'
 import { latest, longDate } from './letters'
 import { knew, lastDays } from './away'
 import { abandoned } from './fallout'
@@ -515,11 +516,28 @@ export function settleHearings(ctx: SlotSettled) {
   }
 }
 
-/** Keeps a post made of the hearing itself off the feed. */
+/** What a post or a comment under it says of a hearing that only those in the room may know. */
+const spills = /\b(?:hearings?|deans?|tribunals?|expel\w*|expulsions?|disciplin\w*|reprimand\w*|patern\w*|father\w*|dads?|child|bab(?:y|ies)|dna|swabs?|tests?|clinics?|student health|check-?ups?)\b/i
+const tells = (text: unknown) => typeof text === 'string' && (spills.test(text) || pregnantTopic.test(text))
+
+/** Keeps a post made of the hearing off the feed where it gives away what was said there, and anything under it that does. */
 export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
   const now = clock()
   const { reply } = filing
-  if (now?.time === 1 && relationships.read().sat?.on === now.date && (reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)) filing.held = true
+  if (now?.time === 1 && relationships.read().sat?.on === now.date && (reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)) {
+    const { comments } = filing.post
+    const written = Array.isArray(reply.comments) ? reply.comments as { text?: unknown }[] : []
+    // Not dressed as comments yet, they answer each other by number and cannot be cut one by one.
+    if (tells(filing.post.text) || (!comments && written.some(one => tells(one?.text)))) filing.held = true
+    else if (comments) {
+      const cut = new Set<string>()
+      filing.post = { ...filing.post, comments: comments.filter(one => {
+        const out = tells(one.text) || [...cut].some(gone => JSON.stringify(one.ex ?? {}).includes(gone))
+        if (out) cut.add(one.id)
+        return !out
+      }) }
+    }
+  }
 }
 
 /** Whether an opening still reads a recap of the morning of `on`: the game gives it the last three slots. */

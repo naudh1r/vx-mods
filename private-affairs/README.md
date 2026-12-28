@@ -442,7 +442,7 @@ now. The letter opens it too. Spending the morning on anything else is not going
 - **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if
   she has told of the pregnancy. One who has to leave gets part 2A as well.
 
-Scene posts made of a hearing are kept off the feed, and an opening is told that it is private. No hearing falls in midterm
+A scene post made of a hearing is kept off the feed where its words give it away, as is any comment that does, and an opening is told that it is private. No hearing falls in midterm
 week. An expulsion ends the playthrough on words of its own: leaving with her, each alone where the player blamed her, leaving her
 behind, never having come, going alone, or with the father who came along and loves her. The call the game sends for the evening nobody
 will see writes that goodbye instead, and authored lines stand in where it does not. The hearing asks for no call of its own.
