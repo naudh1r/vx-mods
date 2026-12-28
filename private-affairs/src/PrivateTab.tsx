@@ -6,6 +6,9 @@ import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type Con
 import { awayStanding } from './away'
 import { writtenOut } from './dates'
 import { id } from './mod'
+import { npcCovered } from './pills'
+import { reasonLabel } from './pillReasons'
+import { longDate } from './letters'
 import { condomLabels, knownPreference, labels, relationships } from './preferences'
 import './private.css'
 
@@ -23,6 +26,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
   // Hers to say: until she has, the tab stands as it did.
   const before = ending?.knew && !ending.known ? ending.before : undefined
+  const pills = npc && now && state.sharedPills[charId] === true ? { taking: state.pills[charId] === true, covered: npcCovered(npc, now.date, state), why: reasonLabel(state.pillsWhy[charId]) } : undefined
+  const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
@@ -41,7 +46,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
       </div>
       {npc && genderOf(npc) === "female" && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Birth control pills</h4>
-        <strong>{state.sharedPills[charId] !== true ? "Not shared" : state.pills[charId] ? "Active" : "Inactive"}</strong>
+        <strong>{!pills ? 'Not shared' : pills.covered === pills.taking ? pills.taking ? 'Active' : 'Inactive' : pills.taking ? 'Just started' : 'Just stopped'}</strong>
+        {pillNote && <span>{pillNote}</span>}
       </div>}
       {away && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Leaving VU</h4>

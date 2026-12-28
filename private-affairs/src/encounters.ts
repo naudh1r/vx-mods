@@ -4,7 +4,7 @@ import { acceptsWithout } from './habit'
 import { expose, reader, slotOf } from './conception'
 import { offeredCondom } from './Items'
 import { relationships, type Outcome } from './preferences'
-import { remaining, npcPills } from './pills'
+import { npcCovered, readerCovered } from './pills'
 import { cycleAt, npcCycle } from './cycle'
 import { id } from './mod'
 
@@ -86,10 +86,10 @@ function exposure({ before }: Judged, npc: Character, kind: Outcome['kind'], con
   if (kind !== 'vaginal' || condom === 'unclear') return null
   if (player === 'female' && partner === 'male') {
     const { offset } = relationships.read()
-    return remaining(before.date) ? 0 : offset === undefined ? null : cycleAt(before.date, offset).percent
+    return readerCovered(before.date) ? 0 : offset === undefined ? null : cycleAt(before.date, offset).percent
   }
   if (player === 'male' && partner === 'female') {
-    return npcPills(npc) ? 0 : npcCycle(npc, characterInfo(npc.charId), before.date)?.percent ?? null
+    return npcCovered(npc, before.date) ? 0 : npcCycle(npc, characterInfo(npc.charId), before.date)?.percent ?? null
   }
   return null
 }
@@ -230,7 +230,7 @@ function byHabit(ctx: Judged, npc: Character, found: Outcome): Outcome {
     || !genders.includes('male') || !genders.includes('female')) return found
   let condom: Outcome['condom'] | undefined = 'none'
   if (habit === 'condoms') condom = ctx.spend('reader')
-  else if (offeredCondom() || !acceptsWithout(npc, remaining(ctx.before.date) > 0, ctx.before.playerPronouns)) return found
+  else if (offeredCondom() || !acceptsWithout(npc, ctx.before.date, ctx.before.playerPronouns)) return found
   if (!condom) return found
   const kind = found.kind === 'unclear' ? 'vaginal' : found.kind
   return { kind: found.kind, condom, percent: exposure(ctx, npc, kind, condom), assumed: true }

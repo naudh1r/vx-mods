@@ -1,6 +1,7 @@
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { bunnybotSays } from '@vx/modkit/renderer'
-import { npcPills, pillField, remaining } from '../src/pills'
+import { npcCovered, npcPills, pillField, readerCovered, remaining } from '../src/pills'
+import { turnOf } from '../src/pillReasons'
 import { habitLine } from '../src/habit'
 import { PeriodStatus } from '../src/LandingStatus'
 import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
@@ -479,6 +480,7 @@ it('starts one pack, saves it, reminds once, refills overnight and expires witho
   expect(button.use()).toBe(false)
   expect(start()).toBeNull()
   expect(remaining(2)).toBe(28)
+  expect([2, 4, 5].map(date => readerCovered(date))).toEqual([false, false, true])
   expect(game().inventory[0].count).toBe(1)
   const save = { ...game().toGameSave(), playthroughId: 'health' }
   game().loadSave(JSON.parse(JSON.stringify(save)), record, {})
@@ -499,6 +501,7 @@ it('starts one pack, saves it, reminds once, refills overnight and expires witho
   expect(game().inventory).toHaveLength(0)
   end(57)
   expect(remaining(58)).toBe(0)
+  expect([58, 60, 61].map(date => readerCovered(date))).toEqual([true, true, false])
   expect(start()).toBeNull()
 })
 
@@ -534,8 +537,17 @@ it('separates NPC pill use, disclosure and preference, ignoring hypothetical and
   expect(relationships.read().sharedPills[charId]).toBe(true)
   say('stop', 'I stopped taking the pill.')
   expect(npcPills(npc)).toBe(false)
+  // Taken back before it counted, it is as if she never had.
+  const covered = (date: number) => npcCovered(npc, date)
+  const today = game().date
+  relationships.set({ ...relationships.read(), pills: { [charId]: true }, pillsFrom: {} })
+  say('stop', 'okay i will stop the pills from now on')
+  expect([0, 2, 3].map(more => covered(today + more))).toEqual([true, true, false])
   say('start', 'I started taking birth control pills today.')
-  expect(npcPills(npc)).toBe(true)
+  expect([0, 3].map(more => covered(today + more))).toEqual([true, true])
+  relationships.set({ ...relationships.read(), pills: { [charId]: false }, pillsFrom: {} })
+  say('start', 'I started taking birth control pills today.')
+  expect([npcPills(npc), covered(today), covered(today + 2), covered(today + 3)]).toEqual([true, false, false, true])
   expect(currentPreference(npc)).toBe('condoms')
   expect(game().inventory[0].count).toBe(2)
 })
@@ -802,4 +814,36 @@ it('remembers a condom that went out with a turn, and not one put back before', 
     settle()
     expect(relationships.read().outcomes.partner.condom).toBe(sent ? 'unclear' : 'none')
   }
+})
+
+it('takes her word for a decision on her pills, and no maybe, wish or later day', () => {
+  freshRun('he')
+  const info = charInfo()
+  info.flags.benefits = true
+  const { npc, state } = setup(info)
+  const charId = npc.charId
+  useGameStore.setState({ chars: [charId], characters: { [charId]: npc }, charInfo: state.charInfo })
+  const stops = (text: string) => {
+    relationships.set({ ...relationships.read(), pills: { [charId]: true }, pillsFrom: {} })
+    afterDmReply({ charId, character: npc, reply: { messages: [text], ...{ [pillField]: { action: 'stop', quote: text } } } })
+    return !npcPills(npc)
+  }
+  for (const text of ['okay i am not taking it anymore', 'yes i stopped taking it now as your request', 'i will stop the pills', 'I’ll stop. From now on.', 'I don’t take them anymore, they gave me headaches.', 'no more pills', 'I will not take it again']) expect([text, stops(text)]).toEqual([text, true])
+  for (const text of ['maybe i’ll stop', 'I will not stop.', 'I’ll stop next month', 'i’ll stop after finals', 'I want to stop', 'If you want, I’ll stop.', 'should I stop?', 'I’m not on the pill.', 'I almost stopped once']) expect([text, stops(text)]).toEqual([text, false])
+})
+
+it('has one girl in three think again about the pill by herself in a semester, and leaves it once she has said so', () => {
+  freshRun('he')
+  const info = charInfo()
+  const { npc } = setup(info)
+  const girls = Array.from({ length: 300 }, (_, i) => ({ ...npc, charId: `girl${i}` }))
+  const seen = (one: typeof npc) => Array.from({ length: 123 }, (_, date) => date).filter(date => turnOf(one, info, date))
+  const days = girls.map(seen)
+  const those = days.filter(all => all.length)
+  expect(those.length).toBeGreaterThan(80)
+  expect(those.length).toBeLessThan(120)
+  expect(new Set(those.map(all => all.length))).toEqual(new Set([14]))
+  const at = days.findIndex(all => all.length)
+  relationships.set({ ...relationships.read(), pillsSaid: { [girls[at].charId]: days[at][3] } })
+  expect(turnOf(girls[at], info, days[at][4])).toBeUndefined()
 })

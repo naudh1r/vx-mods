@@ -13,7 +13,8 @@ import { settleShown } from './Items'
 import { settleCases } from './letters'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
-import { advancePills, initializePills, pillField, pillsSaid, pillTopic } from './pills'
+import { advancePills, initializePills, npcPills, pillField, pillsSaid, pillTopic, turned } from './pills'
+import { fits, reasonKeys, whyLine, whyRule, whySaid } from './pillReasons'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid, forgetTexting, shownCycle, stillSaid } from './expecting'
 import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
@@ -91,13 +92,14 @@ function askPills(request: StructuredRequest, npc: Character, source: string) {
   const { properties, required } = schema
   if (!properties || typeof properties !== 'object' || pillField in properties || !Array.isArray(required)) return request
   const decision = {
-    type: 'object', additionalProperties: false, required: ['action', 'quote'],
+    type: 'object', additionalProperties: false, required: ['action', 'quote', 'reason'],
     properties: {
       action: { type: 'string', enum: ['none', 'told', 'start', 'stop'] },
-      quote: { type: 'string' }
+      quote: { type: 'string' },
+      reason: { type: 'string', enum: ['none', ...reasonKeys] }
     }
   }
-  const rule = `For ${pillField}, default to none and empty quote. Return told if, in ${source}, ${npc.firstName} has told the reader whether she takes birth control pills. A plain yes or no to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing, emergency pills or the reader saying it for her does not. Return start or stop only for her own definite action taking effect now, never an intention. For any of the three, copy the one complete line of hers that says so verbatim into quote.`
+  const rule = `For ${pillField}, default to none and empty quote. Return told if, in ${source}, ${npc.firstName} has told the reader whether she takes birth control pills. A plain yes or no to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing, emergency pills or the reader saying it for her does not. Return start or stop only for her own definite decision that holds from now on, a plain promise to do so included, never a maybe, a condition or a later day. For any of the three, copy the one complete line of hers that says so verbatim into quote. ${whyRule}`
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [pillField]: decision }, required: [...required, pillField]
   } } }
@@ -121,7 +123,7 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   if (cycleTopic.test(newMessage) || cycleTopic.test(texts.slice(-12).join('\n'))) {
     request = askCycle(request, character, info, state.date, true)
   }
-  if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills(request, character, 'the new reply')
+  if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills({ ...request, user: [request.user, ...whyLine(character)].join('\n') }, character, 'the new reply')
   const lines = expectingLines(character, info, state.date, lately, 'dm')
   if (lines.length) request = { ...request, user: [request.user, ...lines].join('\n') }
   request = askExpecting(request, character, info, state.date, lately, slot)
@@ -166,6 +168,7 @@ const own = ({ readerTold, readerOver, others, how, fathers, talked }: Effects):
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
   const pills = pillsSaid(npc, response, lines)
+  const why = whySaid(response, lines)
   const choice = choiceSaid(npc, response, lines)
   const { told, check } = expectingSaid(npc, response, date)
   const talked = talkedOut(response) ? { talked: true as const } : {}
@@ -173,19 +176,25 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   // Anybody may be told of the reader's own pregnancy.
   if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
   return {
-    ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }),
+    ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }), ...(why ? { pillsWhy: why } : {}),
     ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...talked, ...settled
   }
 }
 
 function apply(npc: Character, effects: Effects, date: string, today: number) {
   const { charId } = npc
-  const { cycle, pills, choice } = effects
-  if (cycle || pills !== undefined) {
+  const { cycle, pills, pillsWhy, choice } = effects
+  if (cycle || pills !== undefined || pillsWhy) {
     const state = relationships.read()
+    const was = npcPills(npc)
+    const changed = pills !== undefined && pills !== was
+    // A reason she gave for what she did before says nothing of what she does now.
+    const { [charId]: _why, ...whys } = state.pillsWhy
     relationships.set({ ...state,
       ...(cycle ? { sharedCycles: { ...state.sharedCycles, [charId]: true } } : {}),
-      ...(pills === undefined ? {} : { pills: { ...state.pills, [charId]: pills }, sharedPills: { ...state.sharedPills, [charId]: true } }) })
+      ...(pills === undefined ? {} : { pills: { ...state.pills, [charId]: pills }, sharedPills: { ...state.sharedPills, [charId]: true } }),
+      ...(changed ? { pillsFrom: turned(state, charId, was, today) } : {}),
+      ...(changed || pillsWhy ? { pillsSaid: { ...state.pillsSaid, [charId]: today }, pillsWhy: pillsWhy && fits(pillsWhy, pills ?? was) ? { ...whys, [charId]: pillsWhy } : changed ? whys : state.pillsWhy } : {}) })
   }
   if (choice) disclose(npc, choice)
   if (effects.talked) settleTalk(charId)
@@ -195,7 +204,7 @@ function apply(npc: Character, effects: Effects, date: string, today: number) {
 }
 
 // What a reply may have let the reader know of her for good, which writing it again takes back.
-const lasting = ['pills', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups', 'blamed'] as const
+const lasting = ['pills', 'pillsFrom', 'pillsSaid', 'pillsWhy', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups', 'blamed'] as const
 function snapshot(charId: string): Omit<Rewrite, 'to'> {
   const state = relationships.read()
   return Object.fromEntries(lasting.flatMap(key => Object.hasOwn(state[key], charId) ? [[key, state[key][charId]]] : []))

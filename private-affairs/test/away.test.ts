@@ -235,7 +235,7 @@ it('turns a friend of hers who loves the reader on them, until the two have had 
   for (let date = last + 1; date < last + 5; date++) { at(date, 1); settle() }
   expect(state().blamed.bea).toMatchObject({ about: 'ann', friend: true, close: true })
   expect(remembered).toContainEqual(['bea', 'hated'])
-  const bare = () => { changePreference('bea', 'flexible'); return acceptsWithout(cast[1], false, 'he') }
+  const bare = () => { changePreference('bea', 'flexible'); return acceptsWithout(cast[1], day, 'he') }
   expect(bare()).toBe(false)
   expect(texts(last + 6)?.charId).toBe('bea')
   afterReachOut({ charId: 'bea', character: cast[1], reply: { privateAffairsBlames_bea: true } })

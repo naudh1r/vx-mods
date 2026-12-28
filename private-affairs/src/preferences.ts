@@ -177,6 +177,11 @@ export type State = {
   reminded?: number
   pills: Record<string, boolean>
   sharedPills: Record<string, true>
+  /** By who takes them, the reader as `@reader`: the day a start begins to protect or a stop to leave them unprotected. */
+  pillsFrom: Record<string, number>
+  /** The day she last spoke of starting, stopping or why, and what she gave as the reason. */
+  pillsSaid: Record<string, number>
+  pillsWhy: Record<string, string>
   offset?: number
   sharedCycles: Record<string, true>
   overrides: Record<string, Preference>
@@ -197,12 +202,12 @@ export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known
 export type Fresh = { slot: number; to: string; kind?: 'decided' | 'news'; was?: Decision }
 
 /** Of one contact, what stood before the DM that answered `to`; a part left out was not there. */
-export type Rewrite = { to: string; pills?: boolean; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames }
+export type Rewrite = { to: string; pills?: boolean; pillsFrom?: number; pillsSaid?: number; pillsWhy?: string; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames }
 function rewrite(v: unknown): v is Rewrite {
   if (!v || typeof v !== 'object') return false
-  const { to, pills, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed } = v as Rewrite
+  const { to, pills, pillsFrom, pillsSaid, pillsWhy, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed } = v as Rewrite
   return typeof to === 'string' && (pills === undefined || typeof pills === 'boolean') && [sharedPills, sharedCycles].every(one => one === undefined || one === true)
-    && [overrides, disclosed].every(one => one === undefined || valid(one)) && (checkups === undefined || Number.isSafeInteger(checkups)) && (blamed === undefined || blames(blamed))
+    && [overrides, disclosed].every(one => one === undefined || valid(one)) && [checkups, pillsFrom, pillsSaid].every(one => one === undefined || Number.isSafeInteger(one)) && (pillsWhy === undefined || typeof pillsWhy === 'string') && (blamed === undefined || blames(blamed))
 }
 
 const isWhat = (v: unknown): v is What => v === 'register' || v === 'hide' || v === 'end'
@@ -308,7 +313,7 @@ function blames(v: unknown): v is Blames {
 }
 
 /** What a reply let him know, to be filed once he can read it. */
-export type Effects = { cycle?: true; pills?: boolean; choice?: Preference; told?: true; check?: number
+export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
   decision?: What; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
@@ -318,8 +323,8 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, choice, told, check, decision, news, readerTold, readerOver, others, how, fathers, talked } = effects
-  return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean')
+  const { cycle, pills, pillsWhy, choice, told, check, decision, news, readerTold, readerOver, others, how, fathers, talked } = effects
+  return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean') && (pillsWhy === undefined || typeof pillsWhy === 'string')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision))
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
@@ -377,7 +382,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -429,6 +434,9 @@ export const relationships = saveField<State>(id, {
       reminded: Number.isSafeInteger(data.reminded) ? data.reminded : undefined,
       pills: entries(data.pills, (v): v is boolean => typeof v === 'boolean'),
       sharedPills: entries(data.sharedPills, (v): v is true => v === true),
+      pillsFrom: entries(data.pillsFrom, (v): v is number => Number.isSafeInteger(v)),
+      pillsSaid: entries(data.pillsSaid, (v): v is number => Number.isSafeInteger(v)),
+      pillsWhy: entries(data.pillsWhy, (v): v is string => typeof v === 'string'),
       offset: Number.isInteger(data.offset) ? indexOf(0, data.offset!) : undefined,
       sharedCycles: entries(data.sharedCycles, (v): v is true => v === true),
       overrides: entries(data.overrides, valid),
@@ -470,6 +478,8 @@ export const relationships = saveField<State>(id, {
     slot: undefined,
     until: state.until !== undefined && state.until > back ? state.until - back : undefined,
     reminded: undefined,
+    pillsFrom: Object.fromEntries(Object.entries(state.pillsFrom).map(([key, on]) => [key, on - back])),
+    pillsSaid: Object.fromEntries(Object.entries(state.pillsSaid).map(([key, on]) => [key, on - back])),
     offset: state.offset === undefined ? undefined : indexOf(back, state.offset)
     }
   }

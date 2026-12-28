@@ -191,9 +191,10 @@ or schedules. See Pregnancy for periods that come late.
 On the landing, open BunnyShop → My stuff → Birth Control Pills → Start pack.
 VU players classified as female can start a pack while inactive. It consumes
 one pack and covers 28 game days including today. These are fictional game
-rules. BunnyBot sends a reminder in the evening with three days left.
+rules. A pill takes three days to start protecting and still does for three once stopped, for the player and for NPCs alike. One taken back before
+it counted changes nothing, and a refill leaves no gap. BunnyBot sends a reminder in the evening with three days left.
 At expiry the game opens a spare automatically if available. Stop pills →
-Discard pack on the player profile ends coverage without returning the pack.
+Discard pack on the player profile stops them without returning the pack.
 Disabled days still count. There are no catch-up deductions over missed
 refills or semester breaks.
 
@@ -201,8 +202,14 @@ Female NPCs manage their own supplies independently. Initial use is seeded
 by playthrough and NPC, with chances of 80% for pills, 30% for flexible,
 10% for condoms and 5% for unprotected. Preference edits do not toggle use.
 The model says whether she has told of it, in whatever words; starting or stopping
-takes a first-person statement of hers. Both are read in eligible DMs and one-on-one scenes. Scene changes apply after the current
-encounter. The contact tab hides use until disclosed.
+takes words of her own that hold from now on, a plain promise included, and no maybe, wish, condition or later day. Both are read in
+eligible DMs and one-on-one scenes. Scene changes apply after the current encounter. The contact tab hides use until disclosed.
+
+Each girl on the pill has a reason of her own for it, seeded like the rest and told to the model once pills come up. One in three also
+comes to think of starting or stopping by herself on some day of a semester, and one time in six something that has just happened brings
+her to it: a pregnancy of the reader's she has heard of, which has a devoted girl wish it were hers, a condom that broke, a period three
+days late or more, getting together or breaking up. For two weeks scenes alone with her and DMs carry one line about it, and what she does is the
+model's. Speaking of it settles it, and leaves her alone for two weeks. The tab shows the reason she gave, never the seeded one.
 
 ## Phase 3B · Scene items
 
@@ -238,7 +245,7 @@ Only one result per partner is retained: the riskiest encounter of the latest
 scene, so a later protected one cannot hide it. The contact tab shows condom
 use separately from preferences. The mod stores a fictional cycle-based
 exposure estimate privately for explicit vaginal intercourse without a condom
-between male and female characters. Active pills or confirmed condom use
+between male and female characters. Pills that protect or confirmed condom use
 give zero exposure in this model. Unknown exposure stays unresolved. What it
 leads to is under Pregnancy. Evidence uses English terms and model classification.
 The checks catch common contradictions, not every wrong label. Vague wording

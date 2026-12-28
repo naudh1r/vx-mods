@@ -7,7 +7,8 @@ import { breakLine, supply } from './encounters'
 import { mendPregnancies, reader } from './conception'
 import { readerLines } from './decide'
 import { acceptsWithout, habitLine } from './habit'
-import { initializePills, inventoryAction, pillContext, remaining } from './pills'
+import { initializePills, inventoryAction, pillContext, pillTopic } from './pills'
+import { turnLine, whyLine } from './pillReasons'
 import { cycleContext, cycleTopic } from './cycle'
 import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
 import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
@@ -59,9 +60,10 @@ function protectionLines(character: Character, info: CharInfo | undefined, query
   const cycle = info?.flags.hadSex && quiet && cycleTopic.test(query) && shownCycle(character, info, date)
   return [
     pillContext(character, date, pronouns),
+    ...(pillTopic.test(query) ? whyLine(character) : []),
     ...(cycle ? [cycleContext(character, cycle)] : []),
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`,
-    ...(intimate.test(query) && pair && !acceptsWithout(character, remaining(date) > 0, pronouns) ? [bareLine(character)] : [])
+    ...(intimate.test(query) && pair && !acceptsWithout(character, date, pronouns) ? [bareLine(character)] : [])
   ]
 }
 
@@ -139,6 +141,7 @@ registerHooks(id, {
         const lines = cast.length === 1
           ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date, state.readerPronouns)
           : []
+        if (cast.length === 1 && !state.createdScene && involved(state.charInfo[cast[0].charId])) lines.push(...turnLine(cast[0], state.charInfo[cast[0].charId], state.date))
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
         lines.push(...goodbyeLines())
@@ -172,7 +175,7 @@ registerHooks(id, {
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => [...planLines(charKeys), ...checkUpPlans(charKeys)] },
     'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
-    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time), ...checkUpNote(character.charId, state.date, state.time)] }
+    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time), ...checkUpNote(character.charId, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

@@ -8,7 +8,7 @@ import { rumorsSaid, unaired } from './rumors'
 import { awayReport } from './away'
 import { hearingReport } from './hearing'
 import { id } from './mod'
-import { npcPills, pillsSaid, remaining } from './pills'
+import { npcCovered, npcPills, pillsSaid, readerCovered, remaining } from './pills'
 import { relationships } from './preferences'
 
 type Tone = 'gain' | 'loss'
@@ -30,7 +30,7 @@ const pools = {
       'No condom, but {name} is on the pill. Nothing to worry about.'
     ]
   },
-  /** What she said in this scene, which holds from the next one on. */
+  /** What she has only just started or stopped, or said in this very scene that she would. */
   change: {
     started: ['No condom, and {name} has only just started the pill. She could still get pregnant...'],
     stopped: ['No condom, but the pill still covered {name} this time. She has stopped taking it...']
@@ -44,6 +44,8 @@ const pools = {
     lapsed: [
       'You didn’t use a condom with {name}, and your last pack of pills ran out. You could get pregnant...'
     ],
+    started: ['No condom with {name}, and you’ve only just started the pill. You could still get pregnant...'],
+    stopped: ['No condom with {name}, but the pill still covered you this time. It won’t for long...'],
     on: [
       'You didn’t use a condom with {name}, but you’re on the pill. You should be fine.',
       'No condom with {name}, but you’re on the pill. Nothing to worry about.'
@@ -76,8 +78,10 @@ function wording({ npc, outcome }: Reported, { before, ledger, closingCast }: Sl
   if ((condom !== 'none' && !broke) || !new Set([player, partner]).has('male') || !new Set([player, partner]).has('female')) return undefined
   if (player === 'female') {
     if (state.known && daysAlong(state, reader, before.date) !== undefined) return undefined
-    const covered = remaining(before.date) > 0
+    const covered = readerCovered(before.date)
+    const taking = remaining(before.date) > 0
     if (mishap) return covered ? [mishap.yoursOn, 'gain'] : [mishap.yoursOff, 'loss']
+    if (taking !== covered) return taking ? [pools.yours.started, 'loss'] : [pools.yours.stopped, 'gain']
     return covered ? [pools.yours.on, 'gain'] : [state.until === undefined ? pools.yours.off : pools.yours.lapsed, 'loss']
   }
   if (Object.hasOwn(state.told, npc.charId)) return undefined
@@ -85,8 +89,11 @@ function wording({ npc, outcome }: Reported, { before, ledger, closingCast }: Sl
   const key = charKeyOf(npc.firstName, npc.lastName)
   const said = closingCast.length === 1 && ledger
     ? pillsSaid(npc, ledger, sceneLines(before).filter(line => line.speaker === key).map(line => line.text)) : undefined
-  if (said !== undefined && said !== npcPills(npc) && !mishap) return said ? [pools.change.started, 'loss'] : [pools.change.stopped, 'gain']
-  const pills = state.sharedPills[npc.charId] !== true && said === undefined ? 'unknown' : npcPills(npc) ? 'on' : 'off'
+  const covered = npcCovered(npc, before.date)
+  const taking = said ?? npcPills(npc)
+  const known = state.sharedPills[npc.charId] === true || said !== undefined
+  if (known && taking !== covered && !mishap) return taking ? [pools.change.started, 'loss'] : [pools.change.stopped, 'gain']
+  const pills = !known ? 'unknown' : covered ? 'on' : 'off'
   return [(mishap ?? pools.hers)[pills], pills === 'on' ? 'gain' : 'loss']
 }
 

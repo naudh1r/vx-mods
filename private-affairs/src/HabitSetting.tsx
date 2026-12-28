@@ -1,6 +1,6 @@
 import { scene, useClock, useGameFacts, useSceneActive } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
-import { remaining } from './pills'
+import { readerCovered } from './pills'
 import { habits, relationships, type Habit } from './preferences'
 
 const rest = ' What the scene shows always comes first, and your partner can say no.'
@@ -14,7 +14,8 @@ const choices: Record<Habit, { mark: string; short: string; hint: string }> = {
 export function HabitSetting() {
   const { readerPronouns } = useGameFacts()
   const now = useClock()
-  const { habit, until } = relationships.use()
+  const state = relationships.use()
+  const { habit } = state
   const inScene = useSceneActive()
   const gender = readerGenderOf(readerPronouns)
   function choose(next: Habit) {
@@ -40,8 +41,8 @@ export function HabitSetting() {
           </div>
         ))}
       </div>
-      {habit === 'without' && gender === 'female' && now && !remaining(now.date, until) &&
-        <p><strong>You have no active pill pack, so this can carry a risk.</strong></p>}
+      {habit === 'without' && gender === 'female' && now && !readerCovered(now.date, state) &&
+        <p><strong>The pill doesn’t protect you right now, so this can carry a risk.</strong></p>}
       {habit !== 'ask' && gender === null &&
         <p>With they/them pronouns, only what the scene shows is recorded.</p>}
     </section>

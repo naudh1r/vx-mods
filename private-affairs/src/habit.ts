@@ -1,11 +1,11 @@
 import { genderOf, readerGenderOf, type Character, type ReaderPronouns } from '@vx/modkit/shared'
 import { grudge } from './fallout'
 import { id } from './mod'
-import { npcPills } from './pills'
+import { npcCovered, readerCovered } from './pills'
 import { currentPreference, relationships } from './preferences'
 
-/** Whether a partner would go without a condom. One who relies on pills needs somebody on them. */
-export function acceptsWithout(npc: Character, readerOnPills: boolean, reader: ReaderPronouns): boolean {
+/** Whether a partner would go without a condom. One who relies on pills needs somebody they protect. */
+export function acceptsWithout(npc: Character, date: number, reader: ReaderPronouns): boolean {
   // Nobody goes without for a reader they have just heard that of.
   const own = grudge(npc.charId)
   if (own && !own.talked) return false
@@ -13,7 +13,7 @@ export function acceptsWithout(npc: Character, readerOnPills: boolean, reader: R
   if (preference === 'unprotected' || preference === 'flexible') return true
   if (preference !== 'pills') return false
   // Pills she has not told him of cannot settle what he sees.
-  return genderOf(npc) === 'female' ? npcPills(npc) && relationships.read().sharedPills[npc.charId] === true : readerGenderOf(reader) === 'female' && readerOnPills
+  return genderOf(npc) === 'female' ? npcCovered(npc, date) && relationships.read().sharedPills[npc.charId] === true : readerGenderOf(reader) === 'female' && readerCovered(date)
 }
 
 export function habitLine(cast: readonly Character[], reader: ReaderPronouns, counts: Readonly<Record<string, number>> = {}): string {

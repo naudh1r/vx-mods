@@ -19,7 +19,7 @@ export function introduce(firstName: string) {
 // An official office: it names no shop, and knows only what the reader tells it.
 const contraception = [
   'Condoms are good for one time each, so use a new one every time.',
-  'A pack of birth control pills works for 28 days from the day it is started. Try not to leave a gap before the next one.',
+  'A pack of birth control pills lasts 28 days. It takes three days to start working, so use a condom until then, and try not to leave a gap before the next one.',
   'You can use both. And you never owe anyone sex without protection.',
   'If something goes wrong, emergency contraception works best within a day and can still help for three.'
 ]
