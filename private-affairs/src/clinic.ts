@@ -2,6 +2,7 @@ import { botSays, clock, formatNumericGameDate, gameFacts, type ModBackground, t
 import { readerGenderOf } from '@vx/modkit/shared'
 import day from './clinic/day.webp'
 import dayRain from './clinic/day-rain.webp'
+import exam from './clinic/exam.webp'
 import night from './clinic/night.webp'
 import nightRain from './clinic/night-rain.webp'
 import { daysAlong, reader, slotOf } from './conception'
@@ -14,13 +15,14 @@ import { queasy } from './sickness'
 const pictures = { day, dayRain, night, nightRain }
 
 export const clinic: ModBackground = { name: 'student_health', kind: 'interior', pictures }
+export const clinicExam: ModBackground = { name: 'student_health_exam_room', kind: 'interior', pictures: { day: exam } }
 
 const mentioned = /\b(?:student health|health cent(?:er|re)|clinic|infirmary|nurse|check-?ups?)\b/i
 
 /** What a scene is told of the place once it comes up, or while it stands there. */
 export function clinicLines(query: string, bg: string | null): string[] {
-  if (bg !== clinic.name && !mentioned.test(query)) return []
-  return [`Student Health is VU's small on-campus health center: a calm waiting room with green chairs, a front desk and an exam room behind it. Students go for colds, check-ups, contraception advice and tests. Visits are confidential, and staff never share them with professors or other students. Its background is "${clinic.name}".`]
+  if (bg !== clinic.name && bg !== clinicExam.name && !mentioned.test(query)) return []
+  return [`Student Health is VU's small on-campus health center: a calm waiting room with green chairs, a front desk and an exam room behind it. Students go for colds, check-ups, contraception advice and tests. Visits are confidential, and staff never share them with professors or other students. Its background is "${clinic.name}", and its exam room's "${clinicExam.name}".`]
 }
 
 // A blood test, so it finds one days before a home test is sure to.

@@ -293,7 +293,7 @@ export function finish(carrier: string, date: string, on: number) {
   relationships.set({
     ...state,
     pregnancies: without(state.pregnancies, carrier), told: without(state.told, carrier), toldAt: without(state.toldAt, carrier),
-    decisions: without(state.decisions, carrier), checkups: without(state.checkups, carrier), fresh: without(state.fresh, carrier),
+    decisions: without(state.decisions, carrier), checkups: without(state.checkups, carrier), visits: without(state.visits, carrier), fresh: without(state.fresh, carrier),
     ...(has(state.rumors, carrier) ? { rumors: { ...state.rumors, [carrier]: { ...state.rumors[carrier], over: true } } } : {}),
     endings: { ...state.endings, [carrier]: { how: 'ended', date, knew: own || has(state.told, carrier), known: own, on, ...(own ? { by: state.pregnancies[reader].by } : {}),
       // She says herself when it is done, and until then it looks to the reader as it did.

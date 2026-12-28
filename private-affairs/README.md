@@ -357,7 +357,9 @@ the registration. Ending it is a visit under Relax, on any morning after booking
 before. The player tells the father, or anybody else, in their own words in a scene or a DM. The profile lists who knows.
 
 **An NPC's.** It is hers to decide. What she says in a DM or alone with the player in a scene settles it,
-and one who only means to keep it hidden may still change her mind. Ten days after telling the player she
+and one who only means to keep it hidden may still change her mind. One who has registered and said so asks the player along to a check-up at
+Student Health every four weeks, by text on the evening before a weekday morning both have free. A yes puts it on the calendar, and it plays from
+the waiting room to the exam room and out, with one doctor of its own; without one she goes alone. Ten days after telling the player she
 settles it herself, two weeks after finding out if she has not told (three where she means to and has the player's number), and then says so in person, by DM or
 by texting first. Ending it takes until the next day. One who never told the player shows nothing.
 

@@ -1,6 +1,7 @@
 import { awayNews, awayNote, finishWith, partingWith } from './away'
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
+import { about as along, askedAlong, asksAlong } from './checkups'
 import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
 import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, quietLine, pregnantTopic as topic, settledOn } from './decide'
@@ -191,8 +192,10 @@ export function applyExpecting(charId: string, { told, check }: Pick<Effects, 't
 // A text of hers that left it unsaid is let stand for two days.
 const quietSlots = 4
 let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'last'; carrier?: string } | undefined
-/** Who asks for Saturday in the opening being written. */
+/** Who asks to meet in the opening being written: for Saturday, or for a check-up the morning after. */
 let asking: readonly string[] = []
+/** Who may ask to meet in the opening being written. */
+export const asksNow = () => asking
 /** Whoever is picked next starts afresh. */
 export const forgetTexting = () => { texting = undefined; asking = [] }
 
@@ -217,7 +220,13 @@ export const reachOut: ModHooks['reachOut'] = ctx => {
   const news = one && texting?.charId === one.charId && (texting.kind === 'news' || texting.kind === 'told') && Object.hasOwn(relationships.read().away, one.charId) ? one : undefined
   const asks = out.filter(charId => charId !== news?.charId).map(charId => ({ charId, about: asksFor(charId, date) }))
   asking = asks.map(({ charId }) => charId)
-  if (!asks.length) return one
+  if (!asks.length) {
+    const hers = one ? undefined : asksAlong(date, time)
+    const taken = (ledger as { plans?: { slot?: unknown }[] } | null | undefined)?.plans?.some(plan => plan?.slot === (date + 1) * 2)
+    if (!hers || taken || !canText(hers)) return one
+    asking = [hers]
+    return { charId: hers, about: along }
+  }
   if (!news) texting = undefined
   return news ? [news, ...asks] : asks
 }
@@ -286,7 +295,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     if (reply[ownField(charId, lastField)] === true) finishWith(charId)
     return wait()
   }
-  if (askedOut(charId, now.date, now.time)) return wait()
+  if (askedOut(charId, now.date, now.time) || askedAlong(charId, now.date, now.time)) return wait()
   if (awayNews(charId, now.date, relationships.read())) wait()
   if (expecting(charId, now.date)?.stage !== 'knows') return
   // The opening may come off a save, so its own words say whether she was asked to tell him.
@@ -304,6 +313,7 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
       ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. Nothing is settled yet.`]
         : [`  ${npc.firstName} says nothing of when the reader is coming to see her next.`])]
     if (npc.charId === texting?.charId) return texting.kind === 'blames' || texting.kind === 'last' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
+    if (asking.includes(npc.charId)) return [`  The reader knows ${npc.firstName} is pregnant. Unlike anybody else texting, ${npc.firstName} does ask the reader to come along, to her check-up at Student Health tomorrow morning, and her last text leaves the answer to them. Nothing is settled yet.`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage
     if (stage === 'knows') return [`  ${npc.firstName} has something private on her mind that she is not ready to put in a text. If the reader asked about it, she says they should talk later.`]

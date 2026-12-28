@@ -1,5 +1,6 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, READER_SPEAKER, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
 import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
 import { id } from './mod'
@@ -240,9 +241,9 @@ export function tripBlock(date: number, time: number, ledger?: object | null): s
 }
 
 const noPlans = 'They are not asking to meet up or making plans.'
-/** Lifts the rule that nobody texting first makes plans off whoever asks for Saturday. */
-export function letAsk<T extends StructuredRequest>(request: T, date: number, time: number): T {
-  const names = asksOut(date, time).map(nameOf)
+/** Lifts the rule that nobody texting first makes plans off whoever is asking. */
+export function letAsk<T extends StructuredRequest>(request: T, asking: readonly string[]): T {
+  const names = asking.map(nameOf)
   return names.length ? { ...request, user: request.user.replace(noPlans, `Only ${listed(names)} may ask to meet up, as said beside ${names.length > 1 ? 'their names' : 'her name'}; nobody else asks to or makes plans.`) } : request
 }
 
@@ -268,6 +269,8 @@ const placed = /\b(?:check[ -]?ups?|clinic|hospital|doctor|appointments?|student
 export function askPlace(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
   const next = saturdayFrom(date)
   const shared = sayShared(request, npc, date, time, text)
+  // Her own is on campus, and the talk is of that one.
+  if (checkUpNote(npc.charId, date, time).length) return shared
   const said = { ...shared, user: [shared.user, ...hospitalLines(text, false)].join('\n') }
   const { away } = relationships.read()
   if (!placed.test(text) || (next === date && time === 1 && !visiting().length) || !Object.values(away).some(({ check }) => check === next)) return said
