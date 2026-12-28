@@ -34,11 +34,15 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
       <div className="vu-bb-section">Velvet · Packages owned</div>
       <div className="vu-bb-tallies pa-owned">
         {owned.map(item => (
-          <div className="vu-bb-tally" key={item.id}>
-            <span className="vu-bb-tally-label">
-              {item.name}{item.id === 'classic' || item.id === 'premium' ? ' · 3 per pack' : ''}
-            </span>
-            <span className="vu-bb-tally-value">{count(item.id)}</span>
+          <div className="vu-item vu-paper" key={item.id}>
+            <span className="vu-item-pocket" aria-hidden="true">{item.emoji}</span>
+            <div className="vu-item-body">
+              <span className="vu-item-name">{item.name}</span>
+              <div className="vu-item-foot"><div className="vu-item-answers">
+                <span className="vu-item-count">{`×${count(item.id)}`}</span>
+                {(item.id === 'classic' || item.id === 'premium') && <span className="vu-item-from">3 per pack</span>}
+              </div></div>
+            </div>
           </div>
         ))}
       </div>

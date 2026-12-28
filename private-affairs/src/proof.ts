@@ -93,11 +93,10 @@ const formal = (carrier: string) => `Ms. ${character(carrier)?.lastName ?? 'Doe'
 
 /** What the reader writes back to own up, a paragraph each. */
 export function reply(carrier: string, { test }: Case): string[] {
-  const her = character(carrier)
-  const name = her ? `${her.firstName} ${her.lastName}` : 'her'
+  const her = formal(carrier)
   return [
-    `At the hearing I told you that I am not the father of ${name}’s child. That was a lie. I am the father, and I knew it when I said it.`,
-    test?.backed ? `${her?.firstName ?? 'She'} only backed me up for my sake. Please don’t hold it against her.` : `I said it right in front of ${her?.firstName ?? 'her'}, and she deserved better than that. So did you.`,
+    `At the hearing I told you that I am not the father of ${her}’s child. That was a lie. I am the father, and I knew it when I said it.`,
+    test?.backed ? `${her} only backed me up for my sake. Please don’t hold it against her.` : `I said it right in front of ${her}, and she deserved better than that. So did you.`,
     'There is no need for the test anymore. Whatever this means for me, I would rather you heard it from me than from Student Health.'
   ]
 }

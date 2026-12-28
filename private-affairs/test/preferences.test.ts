@@ -358,9 +358,9 @@ it.each(['he', 'she', 'they'] as const)('shows live Velvet package counts on the
   expect(html.includes('Cycle tracker')).toBe(playerPronouns === 'she')
   expect(html).not.toContain('%')
   expect(html).toContain('Classic Condoms')
-  expect(html).toContain('>7</span>')
+  expect(html).toContain('>×7</span>')
   // Only what the player owns.
-  expect(html).not.toContain('>0</span>')
+  expect(html).not.toContain('>×0</span>')
 })
 
 it('matches every native mood index over two cycles and all game balance bands', () => {

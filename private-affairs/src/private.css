@@ -21,6 +21,13 @@
   font: 16px/1.5 var(--font-body);
 }
 
+/* The card My stuff draws, at the size of the tiles around it. */
+.pa-owned { gap: 22px 26px; margin-bottom: 12px; }
+.pa-owned .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
+.pa-owned .vu-item-pocket { font-size: 44px; }
+.pa-owned .vu-item-name { font-size: 17px; }
+.pa-owned .vu-item-foot { min-height: 0; }
+
 .pa-owned:empty::before {
   content: 'Nothing from Velvet yet.';
 }
@@ -258,7 +265,7 @@
 
 /* The reader's own answer, on the same paper drawn close enough to lose the office's frame, signature and seal. */
 .pa-reply { background-size: 113.6% 128.2%; background-position: 50% 27.3%; }
-.pa-reply .pa-letter-text { inset: 9cqh 11cqw 20cqh; }
+.pa-reply .pa-letter-text { inset: 9cqh 11cqw 20cqh; font: 500 2.05cqh/1.65 var(--font-body); }
 .pa-reply .pa-letter-text .pa-letter-date { margin-bottom: 4cqh; }
 .pa-reply-note { position: absolute; left: 11cqw; right: 11cqw; bottom: 13cqh; margin: 0; font: 600 1.75cqh/1.4 var(--font-body); }
 .pa-reply-answers { position: absolute; left: 11cqw; bottom: 5.5cqh; display: flex; gap: 20px; }
