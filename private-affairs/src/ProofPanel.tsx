@@ -23,7 +23,7 @@ export function ProofPanel({ theme, onClose }: GameModalProps) {
   return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
     <section className="pa-items vu-paper pa-hearing" role="dialog" aria-modal="true" aria-label="Your DNA test">
       <h2>Last morning for your DNA test</h2>
-      <p>Student Health is still waiting for your sample. You can go and give it this morning, under Relax.</p>
+      <p>Student Health is still waiting for your sample. You can still go and give it this morning.</p>
       <button type="button" className="vu-btn vu-btn--quiet" onClick={() => { refuseSample(carrier); close() }}><span>Refuse the test</span><small>The Dean will want to know why</small></button>
       <p className="pa-hearing-warn">If you spend the morning on something else, it counts as refusing.</p>
       <button type="button" className="vu-btn vu-btn--primary vu-paper" onClick={close}>Got it</button>

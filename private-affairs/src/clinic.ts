@@ -56,8 +56,9 @@ export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   const state = relationships.read()
   const why = reasons(date, state)
   const along = daysAlong(state, reader, date)
-  const row = (visitFor: State['visitFor'], label: string, line: string): RelaxRow => ({
+  const row = (visitFor: State['visitFor'], label: string, line: string, due?: string): RelaxRow => ({
     label,
+    ...(due ? { due } : {}),
     line,
     picture: pictures,
     onPick() {
@@ -67,10 +68,10 @@ export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   })
   const tested = sampleDue(date, state)
   return [
-    ...(tested === undefined ? [] : [{ label: 'Give your sample at Student Health', line: sampleLine, picture: clinicExam.pictures,
+    ...(tested === undefined ? [] : [{ label: 'Give your sample at Student Health', due: 'DNA TEST', line: sampleLine, picture: clinicExam.pictures,
       onPick() { const now = clock(); if (now) giveSample(tested, now.date) } }]),
-    ...(state.appointment && along !== undefined && mayEnd(along) ? [row('end', 'Go to your appointment', quietLine)] : []),
-    ...(checkupDue(state, date) ? [row('checkup', 'Go to your check-up', checkupLine)]
+    ...(state.appointment && along !== undefined && mayEnd(along) ? [row('end', 'Go to your appointment', quietLine, 'APPOINTMENT')] : []),
+    ...(checkupDue(state, date) ? [row('checkup', 'Go to your check-up', checkupLine, 'CHECK-UP')]
       : why.queasy || why.late || why.cold ? [row(undefined, 'Go to Student Health', line)] : [])
   ]
 }
