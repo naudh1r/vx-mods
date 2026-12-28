@@ -7,6 +7,7 @@ import { castableIds, charAwayNow } from '@game/src/renderer/stores/timetable'
 import type { GameSave } from '@shared/types'
 import { reader } from '../src/conception'
 import { leavingNow } from '../src/away'
+import { reachOutPrompt } from '../src/expecting'
 import { settleTalk } from '../src/fallout'
 import { acceptsWithout } from '../src/habit'
 import { checkedUp, dropTrip, planLines, setOut, stayIn, stayingAt } from '../src/saturdays'
@@ -114,6 +115,9 @@ it('asks for Saturday on a Friday evening, and spends it away until the tram bac
   goodbye('heart', { privateAffairsNow: 'She is now living with her aunt and working at a bakery.' })
   expect(game().charInfo.ann.pursuing).toBe('living with her aunt and working at a bakery')
   expect([texts(last + 1)?.charId, texts(last + 3)?.charId]).toEqual(['ann', undefined])
+  // Her first text away may fall on the Friday morning, and only the evening's asks for Saturday.
+  const asks = (time: 0 | 1) => { texts(saturday - 1, time); return reachOutPrompt.lines!({ character: cast[0], info: game().charInfo.ann, date: saturday - 1 }).join().includes('does ask the reader') }
+  expect([asks(0), asks(1), asks(0)]).toEqual([false, true, false])
   // Only that Saturday can be planned with her.
   expect([saturday - 1, saturday, saturday + 1].map(date => charAwayNow('ann', date))).toEqual([true, false, true])
   at(saturday - 1, 1)
