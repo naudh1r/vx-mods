@@ -43,7 +43,7 @@ export function GoodbyePanel({ theme, onClose }: GameModalProps) {
 export function GoodbyeOpener({ sceneMode, cinematic, covered, uiHidden, blocked, awaitingInput }: ScreenSlotProps['stageLayer']) {
   useClock()
   const who = leavingNow(relationships.use())
-  const free = !evenedAt() && awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
+  const free = !evenedAt().length && awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
   useEffect(() => {
     if (!free || !who || later.get(currentRun()) === who) return
     const timer = setTimeout(() => { openPanel(goodbyePanel) }, 700)

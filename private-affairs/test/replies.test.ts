@@ -179,7 +179,7 @@ const both = () => {
   const date = firstDay(day => readyToTell(ann, lover(), day)); at(date, 0)
   return date
 }
-const ask = (date: number) => modReachOut({ date, time: 0, ledger: null, canText: () => true })
+const ask = (date: number) => modReachOut({ date, time: 0, ledger: null, canText: () => true })[0]
 it('marks only the girl who was asked to tell him', () => {
   const date = both()
   ask(date)

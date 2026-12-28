@@ -92,12 +92,12 @@ it('settles alone after ten days, then tells him, by text if need be', () => {
   expect(state().decisions.ann.known).toBe(false)
   expect(hasNews('ann')).toBe(true)
   const ledger = null
-  expect(modReachOut({ date: 51, time: 0, ledger, canText: () => true })?.charId).toBe('ann')
+  expect(modReachOut({ date: 51, time: 0, ledger, canText: () => true })[0]?.charId).toBe('ann')
   const [field] = promptRequired('slot-reach-outs')
   at(51)
   afterReachOut({ charId: 'ann', character: ann, reply: { [field]: true } })
   expect(state().decisions.ann.known).toBe(true)
-  expect(modReachOut({ date: 60, time: 0, ledger, canText: () => true })).toBeUndefined()
+  expect(modReachOut({ date: 60, time: 0, ledger, canText: () => true })[0]).toBeUndefined()
 })
 
 it('waits for nobody she cannot reach', () => {

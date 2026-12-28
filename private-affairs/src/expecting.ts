@@ -5,6 +5,7 @@ import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
 import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, quietLine, pregnantTopic as topic, settledOn } from './decide'
 import { confronted, confrontsOver } from './fallout'
+import { asksFor, asksOut, askedOut } from './saturdays'
 import { id } from './mod'
 import { confronts, isOut, markSeen, sharedWith, talkedOver } from './rumors'
 import { relationships, type Effects, type State } from './preferences'
@@ -205,8 +206,21 @@ const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last') => kind ==
 /** Which pregnancy a text was about rides in the field's name, as she may have another to bring up by the time it lands. */
 const heardOver = (charId: string, carrier: string) => `${ownField(charId, heardField)}_about_${carrier.replace(/\W/g, '')}`
 
+/** Everybody who asks about Saturday texts at once; on any other evening one at most has something to say. */
+export const reachOut: ModHooks['reachOut'] = ctx => {
+  const { date, time, ledger, canText } = ctx
+  const one = saysFirst(ctx)
+  const out = asksOut(date, time, ledger).filter(charId => canText(charId) && !readyToTell(character(charId)!, characterInfo(charId), date, relationships.read()))
+  // What one of them has to say of the pregnancy itself comes before any plans.
+  const news = one && texting?.charId === one.charId && (texting.kind === 'news' || texting.kind === 'told') && Object.hasOwn(relationships.read().away, one.charId) ? one : undefined
+  const asks = out.filter(charId => charId !== news?.charId).map(charId => ({ charId, about: asksFor(charId, date) }))
+  if (!asks.length) return one
+  if (!news) texting = undefined
+  return news ? [news, ...asks] : asks
+}
+
 /** Whoever is ready to tell the reader and has not found the moment texts first. */
-export const reachOut: ModHooks['reachOut'] = ({ date, time, ledger, canText }) => {
+function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHooks['reachOut']>>[0]): { charId: string; about: string } | undefined {
   texting = undefined
   // The scene just finished may have told him, and has not settled yet.
   if (ledger && [toldField, newsField].some(field => (ledger as unknown as Record<string, unknown>)[field] === true)) return undefined
@@ -269,6 +283,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     if (reply[ownField(charId, lastField)] === true) finishWith(charId)
     return wait()
   }
+  if (askedOut(charId, now.date, now.time)) return wait()
   if (awayNews(charId, now.date, relationships.read())) wait()
   if (expecting(charId, now.date)?.stage !== 'knows') return
   // The opening may come off a save, so its own words say whether she was asked to tell him.
@@ -282,7 +297,8 @@ const textingField = () => texting && (texting.carrier ? heardOver(texting.charI
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
-    if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return awayNote(npc, date)
+    if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
+      ...(asksOut(date, 1).includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. Nothing is settled yet.`] : [])]
     if (npc.charId === texting?.charId) return texting.kind === 'blames' || texting.kind === 'last' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage

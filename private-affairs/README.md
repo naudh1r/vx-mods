@@ -452,13 +452,18 @@ No model call is added. It needs the game's `leaveCampus`.
 
 ## Part 2B · Saturdays, and what leaving her costs
 
-- **Saturdays.** On a Saturday morning a window offers the tram out to whoever the player has promised to be there for, one of
-  them a week. It warns of a shift or a plan that day. The day is a scene out with her where she lives now. In the evening the player stays the night, a scene in
-  her own room, or takes the last tram and has the evening on campus. Until then nobody on campus asks the player out, no meet-up comes of a text, and
-  whoever is texted knows only that the player is out of town. Her room stands
-  behind the evening's window, where she has a picture of one, and Sunday's opening begins there. A day out that never opens as a scene is no Saturday kept.
-- **Staying away.** After one missed Saturday she texts to ask, after two she says she will not ask again. After three in a
-  row with no text from the player in three weeks she gives up: she says so by text, and a relationship ends with it.
+- **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at
+  once if need be, whatever the game's own roll says. While she is pregnant it is for a check-up every fourth week, brought
+  forward by up to two weeks to fall together with another's. The other weeks it is something small of her own.
+- **Agreeing.** The player answers by text, morning or evening. The game's own bookkeeping of the evening's texts puts it on the
+  calendar, and from then on it is a plan like any other, with her reminder and its button on the landing. Told that they are
+  to come together, two of them share one plan. No answer makes no plan.
+- **Going.** The scene is out of town: nobody from campus is run into. After a day out the evening is a night at her place or the
+  last tram back, which leaves the evening for another plan. An evening out always lasts until Sunday. Her room stands behind
+  the evening's window, where she has a picture of one, and Sunday's opening begins there. Two at the same check-up learn of each other.
+- **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
+  Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she
+  gives up: she says so by text, and a relationship ends with it.
 - **Leaving her on her own** is letting her go, never saying goodbye, or having her give up. Her friends hear within four days, and
   whoever knows on campus that the player is the father within a week. They remember it, and insist on a condom until they
   have had it out. The Dean remembers too: one bad answer at a hearing is enough.

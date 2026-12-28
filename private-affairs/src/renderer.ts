@@ -15,8 +15,8 @@ import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBl
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
-import { HerRoom, SaturdayOpener, SaturdayPanel, SaturdayTool } from './SaturdayPanel'
-import { askTrip, hangoutCheck, mendAway, openingLook, readerBooked, saturdayPanel, tripBlock, tripLines, tripNote } from './saturdays'
+import { HerRoom, SaturdayOpener, SaturdayPanel } from './SaturdayPanel'
+import { askTrip, checkedUp, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, saturdayPanel, setOut, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -67,7 +67,8 @@ function aloneWith() {
   return view && !view.created && !view.replay && view.cast?.length === 1 ? character(view.cast[0]) ?? undefined : undefined
 }
 
-const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (request, { input }) => {
+const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (asked, { input }) => {
+  const request = letAsk(asked, input.date, input.time)
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
   const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time)
@@ -86,6 +87,7 @@ registerHooks(id, {
   sceneReplyLanded(ctx) {
     clearOffer()
     replyLanded(ctx)
+    setOut()
   },
   sceneCut(ctx) {
     cutOffer(ctx)
@@ -103,8 +105,9 @@ registerHooks(id, {
     initializePills()
     forgetTexting()
     const now = clock()
-    if (now) mendPregnancies(now.season)
-    mendAway()
+    if (!now) return
+    mendPregnancies(now.season)
+    keepSaturday(now.date)
   },
   profileTab: playerTab,
   botContact: studentHealth,
@@ -113,7 +116,7 @@ registerHooks(id, {
   settleSceneStats,
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
-  landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(SaturdayTool, props)),
+  landingTool: GoodbyeTool,
   openingLook,
   hangoutCheck,
   readerBooked,
@@ -138,7 +141,9 @@ registerHooks(id, {
           : []
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
-        lines.push(...goodbyeLines(), ...tripLines())
+        lines.push(...goodbyeLines())
+        const away = !state.createdScene && isTrip(cast.map(one => one.charId), state.date)
+        if (away) lines.push(...tripLines(cast.map(one => one.charId), state.date, state.time))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
         if (cast.length && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))
@@ -150,16 +155,19 @@ registerHooks(id, {
         const letter = cast.length && showsLetter() && !state.createdScene ? letterLine(state.date, state.calendar.season) : ''
         if (letter) lines.push(letter)
         const mine = !!letter && shownLetter(state.date)?.carrier === reader
-        if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
+        // Two at the same check-up have nothing left to keep from each other.
+        const open = away && checkedUp(cast.map(one => one.charId), state.date, state.time).length > 1
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 && !open ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
-        lines.push(...clinicLines(query, state.bg))
+        if (!away) lines.push(...clinicLines(query, state.bg))
         return lines
       }
     },
     'slot-reach-outs': reachOutPrompt,
+    'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
     'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
     dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },

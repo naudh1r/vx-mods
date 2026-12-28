@@ -302,9 +302,17 @@ export function cutNotes({ length }: { length: number }) {
 }
 
 const staging = { voices: [{ name: dean, face }], offstage: true }
-export const sceneStaging: ModHooks['sceneStaging'] = () => atHearing() ? staging
-  // Read again from the calendar, his lines still want his name.
-  : scene()?.replay ? { voices: staging.voices } : null
+let looking = false
+export const sceneStaging: ModHooks['sceneStaging'] = () => {
+  if (atHearing()) return staging
+  // The game asks this again while it puts the view of the scene together.
+  if (looking) return null
+  looking = true
+  try {
+    // Read again from the calendar, his lines still want his name.
+    return scene()?.replay ? { voices: staging.voices } : null
+  } finally { looking = false }
+}
 
 /** An hour with the Dean and nobody else trains nothing. */
 export const exercisedStats: ModHooks['exercisedStats'] = (ledger, { solo }) => solo && atHearing() ? undefined : ledger

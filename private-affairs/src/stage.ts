@@ -31,11 +31,8 @@ export type Choice = typeof choices[number]
 /** Somebody expelled being seen off, and what the reader has decided to do about it. */
 export type Goodbye = { who: string; choice: Choice }
 
-/** A Saturday out with somebody who had to leave, and which half of it is being played. */
-export type Trip = { who: string; part: 'day' | 'night' }
-
 /** `condom` is that the reader has offered one, and the line of the scene that did; saves from before the line hold only the first. */
-export type Stage = { item: string | null; condom?: true | number; shown?: Shown[]; hearing?: Hearing; goodbye?: Goodbye; trip?: Trip }
+export type Stage = { item: string | null; condom?: true | number; shown?: Shown[]; hearing?: Hearing; goodbye?: Goodbye }
 
 const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 
@@ -56,24 +53,20 @@ export const stage = sceneField<Stage>(id, {
   empty: { item: null },
   // Saves from before the condom mark hold the item alone.
   normalize(value) {
-    const { item, condom, shown, hearing, goodbye, trip } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
+    const { item, condom, shown, hearing, goodbye } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
     const held = hearingOf(hearing)
-    const out = trip as Partial<Trip> | null | undefined
     const { who, choice } = (goodbye && typeof goodbye === 'object' ? goodbye : {}) as Partial<Goodbye>
     return {
       item: typeof item === 'string' ? item : null,
       ...(condom === true || (typeof condom === 'number' && Number.isSafeInteger(condom)) ? { condom } : {}),
       ...(Array.isArray(shown) && shown.every(s => typeof s?.who === 'string' && typeof s.which === 'string' && Number.isSafeInteger(s.at)) ? { shown } : {}),
       ...(held ? { hearing: held } : {}),
-      ...(typeof who === 'string' && one(choices, choice) ? { goodbye: { who, choice } } : {}),
-      ...(typeof out?.who === 'string' && (out.part === 'day' || out.part === 'night') ? { trip: { who: out.who, part: out.part } } : {})
+      ...(typeof who === 'string' && one(choices, choice) ? { goodbye: { who, choice } } : {})
     }
   }
 })
 
 /** The goodbye being played, if the scene is one. */
 export const atGoodbye = () => stage.read().goodbye
-/** The Saturday out being played, if the scene is of one. */
-export const atTrip = () => stage.read().trip
 /** The hearing being played, if the scene is one. */
 export const atHearing = () => stage.read().hearing

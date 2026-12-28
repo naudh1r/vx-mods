@@ -9,13 +9,14 @@ import { reader } from '../src/conception'
 import { leavingNow } from '../src/away'
 import { settleTalk } from '../src/fallout'
 import { acceptsWithout } from '../src/habit'
-import { dropTrip, evenedAt, goHome, goOut, outNow } from '../src/saturdays'
+import { checkedUp, dropTrip, evenedAt, goHome, planLines, setOut, stayIn } from '../src/saturdays'
 import { id } from '../src/mod'
 import { changePreference, relationships } from '../src/preferences'
 import { stage, type Choice } from '../src/stage'
 import '../src/renderer'
 
 const remembered = vi.hoisted(() => [] as [string, string][])
+const playing = vi.hoisted(() => ({ cast: [] as readonly string[] }))
 const staged = vi.hoisted(() => ({ fail: false, cast: [] as readonly string[] }))
 vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
@@ -28,7 +29,8 @@ vi.mock('@vx/modkit/renderer', async () => {
     startStagedScene: async (_: string, cast: readonly string[], _action: string, initialize: () => void) => { if (staged.fail) throw Error('no'); staged.cast = cast; initialize() },
     // The game's own, but for the switch it asks first.
     leaveCampus: (_id: string, key: string, leaving: object) => { game().leaveCampus(key, leaving); return { ok: true, data: null } },
-    clock: () => ({ date: game().date, time: game().time, season: 'spring' }), scene: () => null, freeForInvitation: () => true,
+    clock: () => ({ date: game().date, time: game().time, season: 'spring' }), scene: () => playing.cast.length ? { cast: playing.cast, created: false, replay: false } : null,
+    readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
     addMemory: (_id: string, key: string, memory: { type: string }) => { remembered.push([key, memory.type]) },
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
     conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),
@@ -98,47 +100,84 @@ it('asks for a goodbye on the last evening alone, and only of somebody close', (
 
 /** The first Saturday after she has left. */
 const saturday = last + (12 - last % 7) % 7
-const texts = (date: number, time: 0 | 1 = 0) => modReachOut({ date, time, ledger: null, canText: () => true })
+const texts = (date: number, time: 0 | 1 = 0) => modReachOut({ date, time, ledger: null, canText: () => true })[0]
 const write = (date: number) => useGameStore.setState(s => ({ bunnyboard: { ...s.bunnyboard, conversations: { ann: { charId: 'ann', unread: 0, summary: null, messages: [{ id: 'm' + date, sender: 'player', text: 'Hey.', date, time: 0 }] } as never } } }))
 
-it('spends a Saturday away, evening and night, and has the reader back on Sunday', async () => {
+/** A scene of the game's own with `who`, up to its settling. */
+const plays = (date: number, time: 0 | 1, ...who: string[]) => { at(date, time); playing.cast = who; setOut() }
+const over = () => { slotSettled({ ...ctx(), before: { ...game(), cast: [...playing.cast], sceneLog: [], pendingLines: [] } }, spendPackage); playing.cast = []; stage.set({ item: null }) }
+const plan = (date: number, time: 0 | 1, ...charIds: string[]) => { game().addEvents([{ id: `${date}/${time}/${charIds.join()}`, date, time, charIds, title: 'Out', description: 'Out', madeOn: { date: date - 1, time: 1 } }]) }
+
+it('asks for Saturday on a Friday evening, and spends it away until the tram back', async () => {
   start()
   settle()
   goodbye('heart', { privateAffairsNow: 'She is now living with her aunt and working at a bakery.' })
   expect(game().charInfo.ann.pursuing).toBe('living with her aunt and working at a bakery')
   expect([texts(last + 1)?.charId, texts(last + 3)?.charId]).toEqual(['ann', undefined])
-  at(saturday, 0)
-  expect([outNow(), charAwayNow('ann', saturday), readerBooked({ date: saturday, time: 1 })]).toEqual([['ann'], true, false])
-  staged.fail = true
-  await expect(goOut('ann')).rejects.toThrow()
-  expect([outNow(), charAwayNow('ann', saturday)]).toEqual([['ann'], true])
-  staged.fail = false
-  await goOut('ann')
-  expect([staged.cast, charAwayNow('ann', saturday), readerBooked({ date: saturday, time: 1 }), hangoutCheck({ charId: 'bea', startedBy: 'reader', date: saturday, time: 0 })]).toEqual([['ann'], false, true, false])
-  settle()
-  expect(state().away.ann).toMatchObject({ stand: 'heart', misses: 0 })
+  // Only that Saturday can be planned with her.
+  expect([saturday - 1, saturday, saturday + 1].map(date => charAwayNow('ann', date))).toEqual([true, false, true])
+  at(saturday - 1, 1)
+  expect(texts(saturday - 1, 1)?.about).toContain('check-up')
+  afterReachOut({ charId: 'ann', character: cast[0], reply: {} })
+  expect(state().away.ann).toMatchObject({ asked: saturday, check: saturday })
+  expect(planLines(['ann_vale']).join()).toContain('Check-up with Ann')
+  plan(saturday, 0, 'ann')
+  expect(texts(saturday - 1, 1)?.charId).toBeUndefined()
+  plays(saturday, 0, 'ann')
+  expect([checkedUp(['ann'], saturday, 0), hangoutCheck({ charId: 'bea', startedBy: 'reader', date: saturday, time: 0 }), readerBooked({ date: saturday, time: 1 })]).toEqual([['ann'], false, true])
+  over()
+  expect(state().away.ann).toMatchObject({ stand: 'heart', misses: 0, met: saturday })
   at(saturday, 1)
-  expect([evenedAt(), openingLook({ date: saturday, time: 1, reply: {} })?.room?.charId]).toEqual(['ann', 'ann'])
-  expect(openingLook({ date: saturday + 1, time: 0, reply: { lines: ['a', 'b', 'c'] } })?.until).toBe(2)
   load(JSON.parse(JSON.stringify(game().toGameSave())))
-  expect(evenedAt()).toBe('ann')
-  settle()
+  expect([evenedAt(), openingLook({ date: saturday, time: 1, reply: {} })?.room?.charId]).toEqual([['ann'], 'ann'])
+  await stayIn('ann')
+  expect(staged.cast).toEqual(['ann'])
+  plays(saturday, 1, 'ann')
+  expect(checkedUp(['ann'], saturday, 1)).toEqual([])
+  over()
+  expect([openingLook({ date: saturday + 1, time: 0, reply: { lines: ['a', 'b', 'c'] } })?.until, charAwayNow('ann', saturday + 7)]).toEqual([2, false])
   at(saturday + 1, 0)
-  expect([openingLook({ date: saturday + 1, time: 0, reply: { lines: ['a', 'b', 'c'] } })?.until, charAwayNow('ann', saturday), readerBooked({ date: saturday + 1, time: 0 })]).toEqual([2, true, false])
   settle()
-  expect([state().trip, outNow()]).toEqual([undefined, []])
-  // A scene that never opened is no Saturday kept.
-  at(saturday + 7, 0)
-  await goOut('ann')
-  stage.set({ item: null })
+  expect([state().trip, state().away.ann.misses]).toEqual([undefined, 0])
+  // A scene given up on is no Saturday away.
+  plays(saturday + 7, 0, 'ann')
+  playing.cast = []
   dropTrip()
-  expect([outNow(), charAwayNow('ann', saturday + 7), state().trip]).toEqual([['ann'], true, undefined])
-  // Or home for the evening, with campus back as it was.
-  at(saturday + 7, 0)
-  await goOut('ann')
-  at(saturday + 7, 1)
+  expect(state().trip).toBeUndefined()
+  // An evening out has no window of its own, and Sunday starts at hers.
+  plays(saturday + 7, 1, 'ann')
+  expect([evenedAt(), openingLook({ date: saturday + 8, time: 0, reply: {} })?.room?.charId]).toEqual([[], 'ann'])
+})
+
+it('has two of them ask at once, and be seen one after the other or together', () => {
+  start()
+  settle()
+  goodbye('heart')
+  game().leaveCampus('bea', { how: 'was expelled', now: 'resting' })
+  relationships.set({ ...state(), away: { ...state().away, bea: { last, stand: 'heart' } }, pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } }, told: { ...state().told, bea: '2/13' } })
+  at(saturday - 2, 0)
+  settle()
+  at(saturday - 1, 1)
+  const both = modReachOut({ date: saturday - 1, time: 1, ledger: null, canText: () => true })
+  expect(both.map(({ charId, about }) => [charId, about.includes('check-up')])).toEqual([['ann', true], ['bea', true]])
+  for (const one of cast) afterReachOut({ charId: one.charId, character: one, reply: {} })
+  const before = JSON.parse(JSON.stringify(game().toGameSave()))
+  // By day with one, back on the last tram, and the evening with the other.
+  plays(saturday, 0, 'ann')
+  over()
+  at(saturday, 1)
   goHome()
-  expect([evenedAt(), charAwayNow('ann', saturday + 7), readerBooked({ date: saturday + 7, time: 1 })]).toEqual([undefined, true, false])
+  expect([evenedAt(), readerBooked({ date: saturday, time: 1 })]).toEqual([[], false])
+  plays(saturday, 1, 'bea')
+  over()
+  expect([state().away.ann.misses, state().away.bea.misses, state().trip?.who]).toEqual([0, 0, ['bea']])
+  // Or in the same waiting room, where each learns of the other.
+  load(before)
+  plays(saturday, 0, 'ann', 'bea')
+  expect(checkedUp(['ann', 'bea'], saturday, 0)).toEqual(['ann', 'bea'])
+  over()
+  at(saturday, 1)
+  expect([evenedAt(), state().rumors.ann.who.bea?.father, state().rumors.bea.who.ann?.father]).toEqual([['ann', 'bea'], true, true])
 })
 
 it('gives up on a reader who neither comes nor writes for three Saturdays, with a last word', () => {
@@ -148,13 +187,18 @@ it('gives up on a reader who neither comes nor writes for three Saturdays, with 
     goodbye('heart')
     const said: (string | undefined)[] = []
     for (const week of [0, 1, 2]) {
-      if (writes) write(saturday + 7 * week - 1)
-      at(saturday + 7 * week, 0)
+      const date = saturday + 7 * week
+      at(date - 1, 1)
+      afterReachOut({ charId: 'ann', character: cast[0], reply: {} })
+      if (writes) write(date - 1)
+      // Stood up on the first of them.
+      if (!week) plan(date, 0, 'ann')
+      at(date, 1)
       settle()
-      said.push(texts(saturday + 7 * week + 1)?.about)
+      said.push(texts(date + 1)?.about)
     }
-    expect(said.map(Boolean)).toEqual(writes ? [true, true, false] : [true, true, true])
-    expect(state().away.ann.stand).toBe(writes ? 'heart' : 'over')
+    expect(said.map(Boolean)).toEqual(writes ? [true, false, false] : [true, false, true])
+    expect(state().away.ann).toMatchObject({ stand: writes ? 'heart' : 'over', misses: 3 })
     if (writes) continue
     expect(game().charInfo.ann.flags.isLover).toBe(true)
     at(saturday + 15, 0)
@@ -203,9 +247,7 @@ it('keeps in touch with somebody who spent the evening with the reader anyway, a
   at(3, 1)
   settle()
   // Saturdays start over with the semester, though she is on no roster of it.
-  at(12, 0)
-  await goOut('ann')
-  expect([staged.cast, charAwayNow('ann', 12), charAwayNow('ann', 13)]).toEqual([['ann'], false, true])
+  expect([charAwayNow('ann', 5), charAwayNow('ann', 6)]).toEqual([false, true])
 })
 
 it('has the morning after written from what was said the night before', () => {
@@ -214,7 +256,7 @@ it('has the morning after written from what was said the night before', () => {
     settle()
     at(last, 1)
     if (choice) stage.set({ item: null, goodbye: { who: 'ann', choice } })
-    const who = modReachOut({ date: last + 1, time: 0, ledger: null, canText: () => true })?.charId
+    const who = modReachOut({ date: last + 1, time: 0, ledger: null, canText: () => true })[0]?.charId
     stage.set({ item: null })
     return who
   }

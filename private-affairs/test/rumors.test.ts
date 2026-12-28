@@ -124,11 +124,11 @@ it('hurts the father and a lover who hear it from somebody else, once, and has t
   evening(31)
   expect(filed.map(({ who, type }) => [who, type])).toEqual([['ann', 'disliked'], ['cat', 'hated']])
   const ask = { date: 32, time: 0 as const, ledger: null, canText: (who: string) => who === 'cat' }
-  expect(modReachOut(ask)?.about).toContain('pregnant')
+  expect(modReachOut(ask)[0]?.about).toContain('pregnant')
   const [field] = promptRequired('slot-reach-outs')
   afterReachOut({ charId: 'cat', character: cat, reply: { [field]: true } })
   expect(state().rumors[reader].who.cat.seen).toBe(true)
-  expect(modReachOut({ ...ask, date: 40 })).toBeUndefined()
+  expect(modReachOut({ ...ask, date: 40 })[0]).toBeUndefined()
   // Somebody the reader told is not hurt that way.
   yours(0, {})
   set({ confided: { ann: '2/1' } })
@@ -139,7 +139,7 @@ it('hurts the father and a lover who hear it from somebody else, once, and has t
 it('counts a text for the pregnancy it was about, whatever else she has heard by then', () => {
   const hurt = { on: 1, said: 0, hurt: true as const }
   set({ rumors: { ann: { who: { cat: hurt } } }, told: { ann: '2/13' }, pregnancies: { ann: { since: 0, paused: 0, by: reader } } })
-  expect(modReachOut({ date: 10, time: 0, ledger: null, canText: who => who === 'cat' })?.charId).toBe('cat')
+  expect(modReachOut({ date: 10, time: 0, ledger: null, canText: who => who === 'cat' })[0]?.charId).toBe('cat')
   const [field] = promptRequired('slot-reach-outs')
   set({ rumors: { bea: { who: { cat: hurt } }, ann: { who: { cat: hurt } } }, told: { ann: '2/13', bea: '2/13' }, pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } } })
   afterReachOut({ charId: 'cat', character: cat, reply: { [field]: true } })
@@ -153,7 +153,7 @@ it('gives nothing of hers away before she has told the reader', () => {
   evening(31)
   expect(filed).toEqual([])
   expect(heardLines(bea, ['bea'], 32, 'Hi.', 'scene')[0]).not.toMatch(/pregnan|father/)
-  expect(modReachOut({ date: 32, time: 0, ledger: null, canText: who => who === 'cat' })).toBeUndefined()
+  expect(modReachOut({ date: 32, time: 0, ledger: null, canText: who => who === 'cat' })[0]).toBeUndefined()
   set({ told: { ann: '3/1' } })
   evening(33)
   expect(filed).toEqual([{ who: 'cat', type: 'hated', desc: 'Cat heard from Bea that the reader got Ann pregnant' }])
@@ -227,7 +227,7 @@ it('takes the reader telling somebody who had already heard as told', () => {
   const key = charKeyOf(cat.firstName, cat.lastName)
   const ledger = { acts: [], [othersField]: [{ who: key, about: charKeyOf(ann.firstName, ann.lastName) }], [howField]: ['father'] }
   set({ rumors: { ann: { ...state().rumors.ann, who: { cat: knows({ on: 29, from: 'bea', father: true, hurt: true }) } } } })
-  expect(modReachOut({ date: 31, time: 0, ledger: ledger as never, canText: () => true })).toBeUndefined()
+  expect(modReachOut({ date: 31, time: 0, ledger: ledger as never, canText: () => true })[0]).toBeUndefined()
   set({ rumors: { ann: { ...state().rumors.ann, who: { cat: knows({ on: 29, from: 'bea', father: true }) } } } })
   expect(end(30, ledger, [cat])).toContain('You told Cat that Ann is pregnant.')
   expect(state().rumors.ann.who.cat.seen).toBe(true)

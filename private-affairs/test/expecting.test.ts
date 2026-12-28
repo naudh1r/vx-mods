@@ -118,7 +118,7 @@ it('texts first only when she is ready, can text and has not just said it', () =
   pregnant('0:1')
   const ready = firstDay(date => readyToTell(ann, lover(), date))
   const ask = (date: number, canText = true, ledger: object | null = null) =>
-    modReachOut({ date, time: 0, ledger: ledger as never, canText: () => canText })?.charId
+    modReachOut({ date, time: 0, ledger: ledger as never, canText: () => canText })[0]?.charId
   expect([ask(ready - 1), ask(ready), ask(ready, false), ask(ready, true, { [toldField]: true })]).toEqual([undefined, 'ann', undefined, undefined])
 })
 
