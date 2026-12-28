@@ -185,10 +185,11 @@ function truths(carriers: readonly string[], date: number, state: State): string
     const test = state.cases[carrier]?.test
     if (test && test.on < date) {
       const her = nameOf(carrier)
+      const result = state.cases[carrier].letters.find(({ kind }) => kind === 'result')
       return [
         `${her} told the reader of her pregnancy${day ? ` on ${day}` : ''}, and the reader is the father. It was registered at the first hearing, on ${longDate(test.on, now.season)}.`,
         `At that hearing the reader told the Dean that they are not the father.${test.backed ? ` ${her} backed them in it.` : ''} Both agreed to a DNA test.`,
-        test.given === undefined ? 'The reader never gave a sample for it.' : 'It was done, and the result shows that the reader is the father.'
+        test.given === undefined ? 'The reader never gave a sample for it.' : `It was done, and the result shows that the reader is the father.${result ? ` The Dean wrote to the reader of it on ${longDate(result.on, now.season)}.` : ''}`
       ]
     }
     return [
