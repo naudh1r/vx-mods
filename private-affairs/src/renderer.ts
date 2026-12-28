@@ -16,7 +16,7 @@ import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
 import { EveningOpener, HerRoom } from './SaturdayLayer'
-import { askShared, askTrip, checkedUp, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, setOut, tripBlock, tripLines, tripNote } from './saturdays'
+import { askShared, askTrip, checkedUp, goesOn, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, setOut, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -124,7 +124,7 @@ registerHooks(id, {
   landingStatus: BodyStatus,
   stuffCards,
   requests: { dm: (request, ctx) => askShared(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askTrip(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: sceneRequest, 'slot-intro': introRequest },
+    ledger: (request, ctx) => askTrip(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,

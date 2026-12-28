@@ -166,10 +166,12 @@ export function checkedUp(cast: readonly string[], date: number, time: number): 
   return inTonight ? [] : waiting(date, state).filter(charId => cast.includes(charId) && state.away[charId].check === date && pregnant(charId, date, state))
 }
 
-const doctors = ['Dr. Halloran, a brisk, kind woman in her fifties', 'Dr. Okonjo, a soft-spoken man with a dry sense of humor', 'Dr. Lindqvist, a cheerful young woman who explains everything twice', 'Dr. Bellamy, an unhurried older man who has seen it all']
+const doctors = ['Dr. Halloran, a brisk, kind woman in her fifties', 'Dr. Okonjo, a soft-spoken man with a dry sense of humor', 'Dr. Lindqvist, a cheerful young woman who puts everything in plain words', 'Dr. Bellamy, an unhurried older man who has seen it all']
 /** Whoever sees somebody through their check-ups, the same one every time. */
 const doctorOf = (charId: string) => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFacts().playthroughId}:${charId}`)() * doctors.length)]
 
+/** How many turns the reader has had in this scene since the one that began it. */
+const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
 const visit = (name: string) => `Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her.`
 const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
 /**
@@ -178,7 +180,7 @@ const well = 'All is well. Nobody, the doctor included, names a due date or whet
  * hidden comes back a turn later, as the game has somebody hidden for two leave the scene for good.
  */
 function sharedVisit(checks: readonly string[]): string | undefined {
-  const turn = Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
+  const turn = turnsIn()
   const names = checks.map(nameOf)
   const all = listed(names)
   const doctor = `The doctor is ${doctorOf(checks[0])}. Doctors have no character key, so narration tells what they do and quotes what they say.`
@@ -193,7 +195,7 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   if (turn % 2 === 0) {
     const out = `${name}'s visit comes to its end, and she and the reader step back out to the waiting room, still on the ${clinic.name} background.${swaps ? ` ${names[1 - at]} is waiting there: put "show:${key(1 - at)}" on that line.` : ''}`
     return at < checks.length - 1 ? `${out} They are all together again: ${names[at + 1]} wants to know how it went, and ${name} tells her in her own way. Nobody is called in yet. ${stop}`
-      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.`
+      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together. Nobody goes home yet: ${clock()?.time === 0 ? 'the rest of the day is still theirs, and they start on it' : 'the evening is still ahead'}. ${stop}`
   }
   const outside = listed(names.filter((_, other) => other !== at))
   return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
@@ -201,6 +203,15 @@ function sharedVisit(checks: readonly string[]): string | undefined {
 
 /** Whether a scene is a Saturday away. */
 export const isTrip = (cast: readonly string[], date: number): boolean => waiting(date).some(charId => cast.includes(charId))
+
+/** Keeps a day out from ending before it has properly begun: not at the practice, nor in its first few replies. */
+export function goesOn<T extends StructuredRequest>(request: T, cast: readonly string[], date: number, time: number): T {
+  const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
+  if (time !== 0 || !isTrip(cast, date) || !properties || !('end_scene' in properties)) return request
+  if (turnsIn() > Math.max(2, 2 * checkedUp(cast, date, time).length)) return request
+  const { end_scene: _end, ...rest } = properties
+  return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
+}
 
 /** What a scene of a Saturday out is told. */
 export function tripLines(cast: readonly string[], date: number, time: number): string[] {
