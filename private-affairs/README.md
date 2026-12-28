@@ -462,8 +462,8 @@ No model call is added. It needs the game's `leaveCampus`.
 - **Going.** The scene is out of town: nobody from campus is run into. It takes its half of the day and no more: after a
   morning out the player goes home on the tram, to the evening's landing. An evening ends as any other does, and After Hours decides on
   a night over there as it does anywhere. Nothing said in it or texted during it becomes a plan with her, as with
-  a graduate, and she cannot be met again before the next Saturday. A check-up opens in the Student Health picture, standing in for a
-  practice out there, with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up know of
+  a graduate, and she cannot be met again before the next Saturday. A check-up is at Hartwell Hospital, which serves the towns out
+  there and has a waiting room and an exam room of its own, with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up know of
   each other where both agreed to it, and otherwise learn it in the waiting room, as does anybody the player brings along. Then the player goes in with one while the other waits outside, and the doctor has something to
   say about seeing the player twice. It does not end before both have been seen, and in the evening
   either may have the other and the player over to hers.

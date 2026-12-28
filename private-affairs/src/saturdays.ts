@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, READER_SPEAKER, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
-import { clinic } from './clinic'
 import { expecting } from './expecting'
+import { examRoom, hospital, waitingRoom } from './hospital'
 import { id } from './mod'
 import { reader } from './conception'
 import { relationships, type Away, type State } from './preferences'
@@ -71,7 +71,7 @@ export function asksFor(charId: string, date: number): string {
   const state = relationships.read()
   const { misses = 0 } = state.away[charId]
   const what = checkUps(date + 1, state).includes(charId)
-    ? 'begging the reader to keep tomorrow, Saturday, free: she has a check-up for the baby at the doctor\'s out where she lives now, and does not want to sit there alone'
+    ? 'begging the reader to keep tomorrow, Saturday, free: she has a check-up for the baby at ' + hospital + ', up the tram line near where she lives now, and does not want to sit there alone'
     : 'asking the reader to keep tomorrow, Saturday, free and take the tram out to see her where she lives now, with something small of her own in mind for the two of them'
   return `${what}; whether it is the morning or the evening is up to the reader${misses > 1 ? ', and she is getting tired of asking' : misses ? ', after nothing came of last Saturday' : ''}`
 }
@@ -114,8 +114,8 @@ export function checkedUp(cast: readonly string[], date: number): string[] {
 }
 
 const doctors = ['Dr. Halloran, a brisk, kind woman in her fifties', 'Dr. Okonjo, a soft-spoken man with a dry sense of humor', 'Dr. Lindqvist, a cheerful young woman who puts everything in plain words', 'Dr. Bellamy, an unhurried older man who has seen it all']
-/** Whoever sees somebody through their check-ups, the same one every time. */
-const doctorOf = (charId: string) => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFacts().playthroughId}:${charId}`)() * doctors.length)]
+/** Who sees everybody through their check-ups, the same one all along: it goes by the first who left. */
+const doctorNow = () => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFacts().playthroughId}:${Object.keys(relationships.read().away)[0]}`)() * doctors.length)]
 
 /** How many turns the reader has had in this scene since the one that began it. */
 const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
@@ -136,9 +136,9 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   const turn = turnsIn()
   const names = checks.map(nameOf)
   const all = listed(names)
-  const doctor = `The doctor is ${doctorOf(checks[0])}. Doctors have no character key, so narration tells what they do and quotes what they say.`
+  const doctor = `The doctor is ${doctorNow()}. Doctors have no character key, so narration tells what they do and quotes what they say.`
   const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
-  if (turn === 0) return `This reply plays in the small waiting room of an ordinary doctor's practice out there, on the ${clinic.name} background, which stands in for it here. ${all} each have a check-up for the pregnancy today, and the reader is the father of ${names.length > 2 ? 'all of them' : 'both'}. ${agreed(checks) ? 'They said yes to coming together, so none of this is news to them, but it is the first time they sit in one room over it' : 'Whoever the reader has not told of the others learns it right here'}. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
+  if (turn === 0) return `This reply plays in the waiting room of the maternity ward at ${hospital}, which serves the small towns out there, on the ${waitingRoom.name} background. ${all} each have a check-up for the pregnancy today, and the reader is the father of ${names.length > 2 ? 'all of them' : 'both'}. ${agreed(checks) ? 'They said yes to coming together, so none of this is news to them, but it is the first time they sit in one room over it' : 'Whoever the reader has not told of the others learns it right here'}. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
   if (turn > 2 * checks.length) return undefined
   const key = (at: number) => keyOf(checks[at])
   const swaps = checks.length === 2
@@ -146,12 +146,12 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   const at = Math.floor((turn - 1) / 2)
   const name = names[at]
   if (turn % 2 === 0) {
-    const out = `${name}'s visit comes to its end, and she and the reader step back out to the waiting room, still on the ${clinic.name} background.${swaps ? ` ${names[1 - at]} is waiting there: put "show:${key(1 - at)}" on that line.` : ''}`
+    const out = `${name}'s visit comes to its end, and she and the reader step back out to the waiting room, on the ${waitingRoom.name} background.${swaps ? ` ${names[1 - at]} is waiting there: put "show:${key(1 - at)}" on that line.` : ''}`
     return at < checks.length - 1 ? `${out} They are all together again: ${names[at + 1]} wants to know how it went, and ${name} tells her in her own way. Nobody is called in yet. ${stop}`
-      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.${clock()?.time === 1 ? ` The evening is still ahead: any of them may ask the others and the reader over to her place, if she really would. ${stop}` : ''}`
+      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done, and they leave the hospital together.${clock()?.time === 1 ? ` The evening is still ahead: any of them may ask the others and the reader over to her place, if she really would. ${stop}` : ''}`
   }
   const outside = listed(names.filter((_, other) => other !== at))
-  return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
+  return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, on the ${examRoom.name} background from that line on. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
 }
 
 /** Whether a scene is a Saturday away. */
@@ -181,10 +181,10 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const ends = time ? 'When they see each other next is not settled here.'
     : `The visit fills this half of the day and no more. It ends with a goodbye at the tram stop: the reader goes back to Veridan alone, and ${many ? `${names} each go home to a place of their own` : `${name} goes home to her own place`}. Nobody comes along or arranges to meet again later today, and when they see each other next is not settled here.`
   if (shared) return [where, shared, ends]
-  const checked = checks.length === 1 ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. The doctor is ${doctorOf(checkedUp(cast, date)[0])}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the practice, that part is over.`] : []
+  const checked = checks.length === 1 ? [`It begins in the waiting room of the maternity ward at ${hospital}, which serves the small towns out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. The waiting room is on the ${waitingRoom.name} background and the exam room, where the doctor sees her, on ${examRoom.name}. The doctor is ${doctorNow()}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the hospital, that part is over.`] : []
   return [where, ...checked, time === 0
     ? `${many ? 'They have' : 'The two have'} the ${checks.length ? 'rest of the ' : ''}morning together: ${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}.`
-    : `It is Saturday evening. The reader has come out for it${many ? `, and it goes on at one of their places: ${names} each have a room of their own, and whoever asks the others over has them in hers. Whether the others come along is up to each of them. Show it on the background of the room of whoever it is` : `, and ${checks.length ? 'from the practice they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room`}, if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]
+    : `It is Saturday evening. The reader has come out for it${many ? `, and it goes on at one of their places: ${names} each have a room of their own, and whoever asks the others over has them in hers. Whether the others come along is up to each of them. Show it on the background of the room of whoever it is` : `, and ${checks.length ? 'from the hospital they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room`}, if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]
 }
 
 /** Has the bookkeeping of a visit's scene plan nothing with whoever it is to, as with a graduate. */
@@ -217,7 +217,7 @@ export function planLines(charKeys: readonly string[]): string[] {
     ...(never.length ? [`PLANS never counts a visit to ${listed(never.map(nameOf))} yet: that is only settled by text on Friday evening.`] : []),
     ...(who.length ? [
       `PLANS counts the reader taking the tram out to see ${listed(who.map(nameOf))} on the coming Saturday, ${who.length > 1 ? 'who live' : 'who lives'} out of town: once the reader has said yes and to which half of it, it is a plan like any other. "Morning", "daytime" and "afternoon" are the day slot, "evening" and "night" the night slot. A yes with no time to it, once she has asked about both, is the day slot. No other day counts.`,
-      ...who.map(charId => `Title ${nameOf(charId)}'s "${checks.includes(charId) ? 'Check-up' : 'Saturday'} with ${nameOf(charId)}".`),
+      ...who.map(charId => `Title ${nameOf(charId)}'s "${checks.includes(charId) ? 'Check-up' : 'Saturday'} with ${nameOf(charId)}"${checks.includes(charId) ? `, and have its description say it is at ${hospital}` : ''}.`),
       ...(who.length > 1 ? [`Where each of them has said yes to coming together at one time, it is one plan with every one of them in "chars", titled "${checks.length > 1 ? 'Check-ups' : 'Saturday'} with ${listed(who.map(nameOf))}". If any of them has not, each has only the plan she agreed to herself.`] : [])
     ] : [])
   ]
@@ -260,8 +260,19 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
 }
 
 const shares = /\b(?:check(?:ed|[ -]?ups?)?|bab(?:y|ies)|pregnan\w*|clinic|doctor|appointments?|together|both)\b/i
+const placed = /\b(?:check[ -]?ups?|clinic|hospital|doctor|appointments?|student health|ultrasounds?|scans?)\b/i
+/** Tells whoever the reader texts about a check-up where it is, so nobody is left to guess at the place. */
+export function askPlace(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
+  const next = saturdayFrom(date)
+  const said = sayShared(request, npc, date, time, text)
+  const { away } = relationships.read()
+  if (!placed.test(text) || (next === date && time === 1 && !visiting().length) || !Object.values(away).some(({ check }) => check === next)) return said
+  const [doctor] = doctorNow().split(',')
+  return { ...said, user: `${said.user}\nIf the reader means the check-up ${next === date ? 'today' : 'on Saturday'}, it is at ${hospital}, up the tram line, with ${doctor}. Student Health only sees students of the university. A wrong place named by the reader is a slip, and ${npc.firstName} makes nothing more of it.` }
+}
+
 /** Tells one of two with a check-up on the same Saturday that they can share it, once the reader brings the other one up. */
-export function askShared(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
+function sayShared(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
   const next = saturdayFrom(date)
   if (visiting().length || tooSoon(npc.charId, date, time) || (next === date && time === 1)) return request
   const checks = checkUps(next, relationships.read())
@@ -269,7 +280,7 @@ export function askShared(request: StructuredRequest, npc: Character, date: numb
   const said = [text, ...(conversation(npc.charId)?.messages ?? []).filter(message => message.sender === 'player' && message.date === date && message.time === time).map(message => message.text)].join('\n')
   const others = checks.filter(charId => charId !== npc.charId && new RegExp(`(?<!\\p{L})${nameOf(charId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:['’]?s)?(?!\\p{L})`, 'iu').test(said)).map(nameOf)
   if (!others.length || !shares.test(said)) return request
-  return { ...request, user: `${request.user}\n${listed(others)} had to leave campus too and ${others.length > 1 ? 'have check-ups' : 'has a check-up'} the same day. One practice can see them all together, if everybody is willing. ${npc.firstName} says yes or no to that as she really would.` }
+  return { ...request, user: `${request.user}\n${listed(others)} had to leave campus too and ${others.length > 1 ? 'have check-ups' : 'has a check-up'} the same day. It is at ${hospital} as well, which serves all the towns out there, so they can be seen on one visit if everybody is willing. ${npc.firstName} says yes or no to that as she really would.` }
 }
 
 export const hangoutCheck: ModHooks['hangoutCheck'] = () => !visiting().length

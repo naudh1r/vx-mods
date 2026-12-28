@@ -1,3 +1,4 @@
+import { examRoom, waitingRoom } from './hospital'
 import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from './Items'
 import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
@@ -15,7 +16,7 @@ import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBl
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
-import { askShared, goesOn, hangoutCheck, checkedUp, isTrip, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
+import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -110,7 +111,7 @@ registerHooks(id, {
   profileTab: playerTab,
   botContact: studentHealth,
   relaxRows,
-  backgrounds: [clinic, office],
+  backgrounds: [clinic, office, waitingRoom, examRoom],
   settleSceneStats,
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
@@ -119,7 +120,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   stuffCards,
-  requests: { dm: (request, ctx) => askShared(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
+  requests: { dm: (request, ctx) => askPlace(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
     ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
