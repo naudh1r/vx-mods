@@ -173,7 +173,7 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const shared = checks.length > 1 ? sharedVisit(checkedUp(cast, date)) : undefined
   // How an evening ends is the evening's own business, a night over included.
   const ends = time ? 'When they see each other next is not settled here.'
-    : 'The visit fills this half of the day and no more. It ends with a goodbye at the tram stop, and the reader goes back to Veridan alone. Nobody comes along or arranges to meet again later today, and when they see each other next is not settled here.'
+    : `The visit fills this half of the day and no more. It ends with a goodbye at the tram stop: the reader goes back to Veridan alone, and ${many ? `${names} each go home to a place of their own` : `${name} goes home to her own place`}. Nobody comes along or arranges to meet again later today, and when they see each other next is not settled here.`
   if (shared) return [where, shared, ends]
   const checked = checks.length === 1 ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. The doctor is ${doctorOf(checkedUp(cast, date)[0])}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the practice, that part is over.`] : []
   return [where, ...checked, time === 0
