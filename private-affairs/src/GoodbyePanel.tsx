@@ -3,8 +3,6 @@ import { createPortal } from 'react-dom'
 import { character, characterInfo, currentRun, interludeNow, openPanel, showError, useClock, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { goodbyePanel, leavingNow, seeOff } from './away'
 import { relationships } from './preferences'
-import { TramIcon } from './SaturdayLayer'
-import { stayingAt } from './saturdays'
 import type { Choice } from './stage'
 
 /** Whose window the reader has put away, by run. A load is a run of its own, so it asks again. */
@@ -43,7 +41,7 @@ export function GoodbyePanel({ theme, onClose }: GameModalProps) {
 export function GoodbyeOpener({ sceneMode, cinematic, covered, uiHidden, blocked, awaitingInput }: ScreenSlotProps['stageLayer']) {
   useClock()
   const who = leavingNow(relationships.use())
-  const free = !stayingAt() && awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
+  const free = awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
   useEffect(() => {
     if (!free || !who || later.get(currentRun()) === who) return
     const timer = setTimeout(() => { openPanel(goodbyePanel) }, 700)
@@ -62,3 +60,7 @@ export function GoodbyeTool({ Tool, visible }: ScreenSlotProps['landingTool']) {
     <TramIcon />
   </Tool>
 }
+
+const TramIcon = () => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 10h14M12 3v7M8.5 13.5h.01M15.5 13.5h.01M8 17l-2 4M16 17l2 4" />
+</svg>

@@ -130,8 +130,6 @@ export type State = {
   record: Record<string, true>
   /** Who has been expelled while the reader stayed. */
   away: Record<string, Away>
-  /** The Saturday being spent with one of them. */
-  trip?: Trip
   /** Who holds it against the reader to have left one of them alone. */
   blamed: Record<string, Blames>
   /** How the playthrough ends once this slot is over, never on a save that goes on. */
@@ -250,8 +248,6 @@ export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' 
 export type Away = { last: number; stand?: 'heart' | 'over' | 'missed' | 'seen'; misses?: number; left?: number; word?: number
   /** The Saturdays she last asked about, last spent with the reader, was last stood up on and last had a check-up on. */
   asked?: number; met?: number; stood?: number; check?: number }
-/** A Saturday away: with whom, from which half of the day, whose place the night is spent at, and `home` once the reader has taken the last tram back. */
-export type Trip = { who: string[]; date: number; from: 0 | 1; at?: string; home?: true }
 /** What somebody holds against the reader: whom they left, the day it was heard, whether from a friend, and how far it has been talked of. */
 export type Blames = { about: string; on: number; friend?: true; close?: true; asked?: true; talked?: true }
 export type How = 'father' | 'secret' | 'knew'
@@ -289,14 +285,6 @@ function awayFrom(v: unknown): v is Away {
 /** Saves from before Saturdays promised money, had them come by, or never said since when they were left. */
 const sinceSaturdays = ({ stand, last, misses, left, word, ...days }: Away): Away => ({ ...days, last, ...(stand ? { stand: (stand as string) === 'money' ? 'heart' : stand } : {}),
   ...(misses === undefined ? {} : { misses }), ...(left !== undefined ? { left } : stand === 'over' || stand === 'missed' ? { left: last } : {}), ...(word === undefined ? {} : { word }) })
-/** Saves from before two could share a day named one, and always from the morning. */
-function tripOf(v: unknown): Trip | undefined {
-  if (!v || typeof v !== 'object') return undefined
-  const { who, date, from, at, home } = v as Omit<Trip, 'who'> & { who: unknown }
-  const all = typeof who === 'string' ? [who] : who
-  return Array.isArray(all) && all.length && all.every(one => typeof one === 'string') && Number.isSafeInteger(date)
-    ? { who: all, date, from: from === 1 ? 1 : 0, ...(typeof at === 'string' ? { at } : {}), ...(home === true ? { home: true as const } : {}) } : undefined
-}
 function blames(v: unknown): v is Blames {
   if (!v || typeof v !== 'object') return false
   const { about, on, friend, close, asked, talked } = v as Blames
@@ -399,7 +387,6 @@ export const relationships = saveField<State>(id, {
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
       record: entries(data.record, (v): v is true => v === true),
       away: Object.fromEntries(Object.entries(entries(data.away, awayFrom)).map(([key, one]) => [key, sinceSaturdays(one)])),
-      trip: tripOf(data.trip),
       blamed: entries(data.blamed, blames),
       sat: data.sat && typeof data.sat === 'object' ? { ...(Number.isSafeInteger(data.sat.on) ? { on: data.sat.on } : {}) } : undefined,
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
@@ -448,7 +435,6 @@ export const relationships = saveField<State>(id, {
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),
     // Nobody counts the Saturdays of a break.
     away: Object.fromEntries(Object.entries(state.away).map(([key, { misses: _misses, word: _word, asked: _asked, met: _met, stood: _stood, check, ...one }]) => [key, { ...one, last: one.last - back, ...(check === undefined ? {} : { check: check - back }), ...(one.left === undefined ? {} : { left: one.left - back }) }])),
-    trip: undefined,
     blamed: Object.fromEntries(Object.entries(state.blamed).map(([key, one]) => [key, { ...one, on: one.on - back }])),
     sat: state.sat && {},
     fate: undefined,

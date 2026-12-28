@@ -459,15 +459,13 @@ No model call is added. It needs the game's `leaveCampus`.
   player does. The player answers by text, morning or evening. The game's own bookkeeping of the evening's texts puts it on the
   calendar, and from then on it is a plan like any other, with her reminder and its button on the landing. Where
   both have agreed to come together, two of them share one plan. No answer makes no plan.
-- **Going.** The scene is out of town: nobody from campus is run into. As a day out gets dark she asks whether the player stays the
-  evening or takes the last tram. They answer in the scene, in their own words, and its ending files which. Staying opens the
-  evening in her room, where a scene with her begins by itself. Going back leaves the evening for another plan, and so does ending the
-  scene without an answer. An evening out always lasts until Sunday. Her room stands behind the evening's opening, where she has a
-  picture of one, and Sunday's opening begins there. A check-up opens in the Student Health picture, standing in for a practice out there,
-  with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up learn of each other in the
-  waiting room, then the player goes in with one while the other waits outside, and
-  the doctor has something to say about seeing the player twice, and the player says whose
-  place they stay at.
+- **Going.** The scene is out of town: nobody from campus is run into. It takes its half of the day and no more: after a
+  morning out the player goes home on the tram, to the evening's landing. An evening ends as any other does, and After Hours decides on
+  a night over there as it does anywhere. Nothing said in it or texted during it becomes a plan with her, as with
+  a graduate, and she cannot be met again before the next Saturday. A check-up opens in the Student Health picture, standing in for a
+  practice out there, with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up learn of
+  each other in the waiting room, then the player goes in with one while the other waits outside, and the doctor has something to
+  say about seeing the player twice. It does not end before both have been seen.
 - **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
   Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she
   gives up: she says so by text, and a relationship ends with it.

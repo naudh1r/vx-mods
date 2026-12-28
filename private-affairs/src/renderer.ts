@@ -15,8 +15,7 @@ import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBl
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
-import { EveningOpener, HerRoom } from './SaturdayLayer'
-import { askShared, askTrip, checkedUp, goesOn, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, setOut, tripBlock, tripLines, tripNote } from './saturdays'
+import { askShared, goesOn, hangoutCheck, checkedUp, isTrip, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -78,7 +77,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(HerRoom, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props), createElement(EveningOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props))
 }
 
 registerHooks(id, {
@@ -87,7 +86,6 @@ registerHooks(id, {
   sceneReplyLanded(ctx) {
     clearOffer()
     replyLanded(ctx)
-    setOut()
   },
   sceneCut(ctx) {
     cutOffer(ctx)
@@ -117,14 +115,12 @@ registerHooks(id, {
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
   landingTool: GoodbyeTool,
-  openingLook,
   hangoutCheck,
-  readerBooked,
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   stuffCards,
   requests: { dm: (request, ctx) => askShared(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askTrip(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time), 'slot-intro': introRequest },
+    ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -156,7 +152,7 @@ registerHooks(id, {
         if (letter) lines.push(letter)
         const mine = !!letter && shownLetter(state.date)?.carrier === reader
         // Two at the same check-up have nothing left to keep from each other.
-        const open = away && checkedUp(cast.map(one => one.charId), state.date, state.time).length > 1
+        const open = away && checkedUp(cast.map(one => one.charId), state.date).length > 1
         if (!state.createdScene) lines.push(...cast.flatMap(npc => expectingLines(npc, state.charInfo[npc.charId], state.date, query, cast.length > 1 && !open ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
