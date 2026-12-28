@@ -516,9 +516,11 @@ export function settleHearings(ctx: SlotSettled) {
   }
 }
 
-/** What a post or a comment under it says of a hearing that only those in the room may know. */
-const spills = /\b(?:hearings?|deans?|tribunals?|expel\w*|expulsions?|disciplin\w*|reprimand\w*|patern\w*|father\w*|dads?|child|bab(?:y|ies)|dna|swabs?|tests?|clinics?|student health|check-?ups?)\b/i
-const tells = (text: unknown) => typeof text === 'string' && (spills.test(text) || pregnantTopic.test(text))
+/** What a post or a comment under it says that there was a hearing with, and what it was over. */
+const called = /\b(?:hearings?|deans?|tribunals?|expel\w*|expulsions?|disciplin\w*|reprimand\w*)\b/i
+const secret = /\b(?:patern\w*|father\w*|dads?|child|bab(?:y|ies)|dna|swabs?|tests?|clinics?|student health|check-?ups?)\b/i
+const why = (text: unknown) => typeof text === 'string' && (secret.test(text) || pregnantTopic.test(text))
+const tells = (text: unknown) => why(text) || (typeof text === 'string' && called.test(text))
 
 /** Keeps a post made of the hearing off the feed where it gives away what was said there, and anything under it that does. */
 export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
@@ -528,14 +530,15 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
     const { comments } = filing.post
     const written = Array.isArray(reply.comments) ? reply.comments as { text?: unknown }[] : []
     // Not dressed as comments yet, they answer each other by number and cannot be cut one by one.
-    if (tells(filing.post.text) || (!comments && written.some(one => tells(one?.text)))) filing.held = true
+    if (tells(filing.post.text) || (!comments && written.some(one => why(one?.text)))) filing.held = true
     else if (comments) {
       const cut = new Set<string>()
       const there = relationships.read().sat?.who
       filing.post = { ...filing.post, comments: comments.filter(one => {
         const { charId, replyTo } = (one.ex?.bunnyfeeds?.data ?? {}) as { charId?: string; replyTo?: string }
         // The call that writes them has read what was said there, so a friend who was not in the room sounds as if they had been.
-        const out = tells(one.text) || (!!there && !!charId && charId !== filing.charId && !there.includes(charId)) || (!!replyTo && cut.has(replyTo))
+        // Anybody may have seen them come out and ask, but not know what it was over.
+        const out = (charId ? tells(one.text) : why(one.text)) || (!!there && !!charId && charId !== filing.charId && !there.includes(charId)) || (!!replyTo && cut.has(replyTo))
         if (out) cut.add(one.id)
         return !out
       }) }
