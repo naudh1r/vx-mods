@@ -15,8 +15,8 @@ import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBl
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
-import { HerRoom, SaturdayOpener, SaturdayPanel } from './SaturdayPanel'
-import { askTrip, checkedUp, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, saturdayPanel, setOut, tripBlock, tripLines, tripNote } from './saturdays'
+import { EveningOpener, HerRoom } from './SaturdayLayer'
+import { askTrip, checkedUp, hangoutCheck, isTrip, keepSaturday, letAsk, openingLook, planLines, readerBooked, setOut, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -67,18 +67,18 @@ function aloneWith() {
   return view && !view.created && !view.replay && view.cast?.length === 1 ? character(view.cast[0]) ?? undefined : undefined
 }
 
-const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (asked, { input }) => {
+const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']> = (asked, { input, ledger }) => {
   const request = letAsk(asked, input.date, input.time)
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time)
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger)
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(HerRoom, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props), createElement(SaturdayOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(HerRoom, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props), createElement(EveningOpener, props))
 }
 
 registerHooks(id, {
@@ -120,7 +120,7 @@ registerHooks(id, {
   openingLook,
   hangoutCheck,
   readerBooked,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel, [saturdayPanel]: SaturdayPanel },
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   stuffCards,
   requests: { dm: (request, ctx) => askFallout(dmRequest(request, ctx), ctx.character, true),

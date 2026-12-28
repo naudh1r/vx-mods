@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { character, characterInfo, currentRun, interludeNow, openPanel, showError, useClock, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { goodbyePanel, leavingNow, seeOff } from './away'
 import { relationships } from './preferences'
-import { TramIcon } from './SaturdayPanel'
-import { evenedAt } from './saturdays'
+import { TramIcon } from './SaturdayLayer'
+import { stayingAt } from './saturdays'
 import type { Choice } from './stage'
 
 /** Whose window the reader has put away, by run. A load is a run of its own, so it asks again. */
@@ -43,7 +43,7 @@ export function GoodbyePanel({ theme, onClose }: GameModalProps) {
 export function GoodbyeOpener({ sceneMode, cinematic, covered, uiHidden, blocked, awaitingInput }: ScreenSlotProps['stageLayer']) {
   useClock()
   const who = leavingNow(relationships.use())
-  const free = !evenedAt().length && awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
+  const free = !stayingAt() && awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
   useEffect(() => {
     if (!free || !who || later.get(currentRun()) === who) return
     const timer = setTimeout(() => { openPanel(goodbyePanel) }, 700)

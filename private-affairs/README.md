@@ -458,9 +458,12 @@ No model call is added. It needs the game's `leaveCampus`.
 - **Agreeing.** The player answers by text, morning or evening. The game's own bookkeeping of the evening's texts puts it on the
   calendar, and from then on it is a plan like any other, with her reminder and its button on the landing. Told that they are
   to come together, two of them share one plan. No answer makes no plan.
-- **Going.** The scene is out of town: nobody from campus is run into. After a day out the evening is a night at her place or the
-  last tram back, which leaves the evening for another plan. An evening out always lasts until Sunday. Her room stands behind
-  the evening's window, where she has a picture of one, and Sunday's opening begins there. Two at the same check-up learn of each other.
+- **Going.** The scene is out of town: nobody from campus is run into. As a day out gets dark she asks whether the player stays the
+  evening or takes the last tram. They answer in the scene, in their own words, and its ending files which. Staying opens the
+  evening in her room, where a scene with her begins by itself. Going back leaves the evening for another plan, and so does ending the
+  scene without an answer. An evening out always lasts until Sunday. Her room stands behind the evening's opening, where she has a
+  picture of one, and Sunday's opening begins there. Two at the same check-up learn of each other, and the player says whose
+  place they stay at.
 - **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
   Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she
   gives up: she says so by text, and a relationship ends with it.

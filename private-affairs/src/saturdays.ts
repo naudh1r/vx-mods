@@ -7,8 +7,6 @@ import { relationships, type Away, type State, type Trip } from './preferences'
 
 /** Saturdays with somebody who had to leave: asking for one, the day out, the evening at theirs, and what staying away comes to. */
 
-export const saturdayPanel = 'private-affairs-saturday'
-
 /** The semester's last Saturday. */
 const lastSaturday = 117
 /** Saturdays missed in a row, and days without a text from the reader, after which they give up. */
@@ -118,12 +116,19 @@ export function setOut() {
   if (trip && JSON.stringify(trip) !== JSON.stringify(state.trip)) relationships.set({ ...state, trip })
 }
 
-/** Whose places the reader can stay the night at, with the last tram still to come. */
-export function evenedAt(state: State = relationships.read()): string[] {
+/** Whose place the reader is staying on at this evening, after a day out. */
+export function stayingAt(state: State = relationships.read()): string | undefined {
   const now = clock()
   const { trip } = state
-  return trip && now?.time === 1 && now.date === trip.date && trip.from === 0 && !trip.home ? trip.who : []
+  return trip && now?.time === 1 && now.date === trip.date && trip.from === 0 && !trip.home ? trip.at : undefined
 }
+
+const eveningField = 'privateAffairsEvening'
+const home = 'home'
+const keyOf = (charId: string) => { const npc = character(charId); return npc ? charKeyOf(npc.firstName, npc.lastName) : '' }
+/** Whose place the reader has said they stay on at, off the ending of a day out. */
+const staysWith = (who: readonly string[], ledger: object | null | undefined): string | undefined =>
+  who.find(charId => keyOf(charId) !== '' && (ledger as Record<string, unknown> | null | undefined)?.[eveningField] === keyOf(charId))
 
 /** Whether the reader is out of town in a slot. */
 const outOfTown = (date: number, time: number): boolean => {
@@ -141,10 +146,10 @@ export function dropTrip() {
 /** Stays the evening and the night. */
 export async function stayIn(charId: string) {
   await startStagedScene(id, [charId], `I stay in with ${nameOf(charId)} at her place for the evening, and take the tram back in the morning.`,
-    () => undefined, () => evenedAt().includes(charId))
+    () => undefined, () => stayingAt() === charId)
 }
 
-/** Takes the last tram back, and has the evening on campus. */
+/** Has the reader back for an evening on campus. */
 export function goHome() {
   const { trip } = relationships.read()
   if (trip) relationships.set({ ...relationships.read(), trip: { ...trip, home: true } })
@@ -172,15 +177,24 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const where = `This scene is not in Veridan. The reader has taken the tram out to where ${many ? `${names} live now, near enough to each other for one day` : `${name} lives now`}: keep to what is known of that, and otherwise let it be a modest, ordinary place that fits ${many ? 'their backgrounds' : 'her background'}. None of Veridan's streets, shops or buildings are there, Student Health included, so name none of them and take only backgrounds that could be anywhere. Nobody else from campus is there, comes by or is run into, whatever the reader's action says.`
   const checked = checks.length ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${listed(checks)} ${checks.length > 1 ? 'each have' : 'has'} a check-up for the pregnancy, and wanted the reader there. All is well. Nobody names a due date, shows a birth or decides anything about the pregnancy.${checks.length > 1
     ? ` Unless SCENE SO FAR has them past it, this is where ${listed(checks)} learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would.` : ''}`] : []
-  if (time === 0) return [where, ...checked, `${many ? 'They have' : 'The two have'} the whole Saturday: ${checks.length ? 'once that is done, ' : ''}${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}. Let the day go by at an easy pace, and let it end as it gets dark and they turn back to ${many ? `${name}'s` : 'her'} place. The evening is a scene of its own.`]
+  if (time === 0) return [where, ...checked, `${many ? 'They have' : 'The two have'} the whole Saturday: ${checks.length ? 'once that is done, ' : ''}${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}. Let the day go by at an easy pace, over several replies.`,
+    `As it gets dark, ${many ? 'one of them brings' : `${name} brings`} up that the last tram to Veridan leaves at nine, and asks whether the reader is taking it or staying the evening${many ? `, and at whose place, ${listed(who.map(nameOf)).replace(' and ', "'s or ")}'s` : ' at her place'}. ${many ? 'They ask' : 'She asks'} it once, in ${many ? 'their' : 'her'} own way, and that reply stops there: the answer is the reader's alone, so nobody assumes it and nothing plays past it. Do not end the scene before the reader has answered. Once they have, it ends soon: with a goodbye at the tram stop if they go back, or with the walk to the place they are staying at. The evening itself is a scene of its own, so do not play it.`]
   const day = state.trip?.date === date && state.trip.from === 0 && !state.trip.home
   return [where, ...checked, `It is Saturday evening. ${day ? 'They have been out together all day and stay in now, only the two of them, at' : `The reader has come out for the evening, and ${checks.length ? 'from the practice they go on to' : 'spends it at'}`} ${name}'s place, in her room: show it on the background of her own room if there is one. The reader stays the night and takes the tram back in the morning, so nobody sends them home. What happens is up to them, and it may be nothing but a quiet evening.`]
 }
 
-/** Lets the evening's bookkeeping know where the reader sleeps. */
+/** Asks the ending of a day out where the reader spends the evening, and tells an evening's where they sleep. */
 export function askTrip(request: StructuredRequest): StructuredRequest {
   const now = clock()
   const trip = tripNow()
+  const { properties, required } = request.schema.schema
+  if (trip && now?.time === 0 && trip.date === now.date && outNow(relationships.read()) && properties && typeof properties === 'object' && Array.isArray(required)) {
+    return {
+      ...request,
+      user: `${request.user}\nFor ${eveningField}, where the reader has said they spend this evening: ${trip.who.map(charId => `"${keyOf(charId)}" for staying on at ${nameOf(charId)}'s place`).join(', ')}, or "${home}" for taking the tram back to Veridan. Only what the reader said or did decides it, never what anybody hoped for. Where that was never settled, "${home}".`,
+      schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, [eveningField]: { type: 'string', enum: [...trip.who.map(keyOf), home] } }, required: [...required, eveningField] } }
+    }
+  }
   return trip && now?.time === 1 && trip.date === now.date && outNow(relationships.read())
     ? { ...request, user: `${request.user}\nThe reader spends this whole night at ${nameOf(trip.at ?? trip.who[0])}'s place, whether or not the scene got as far as saying so.` } : request
 }
@@ -202,12 +216,14 @@ export function planLines(charKeys: readonly string[]): string[] {
 }
 
 /** What an opening written of a Saturday out, or of the morning after, is told. */
-export function tripBlock(date: number, time: number): string {
+export function tripBlock(date: number, time: number, ledger?: object | null): string {
   const trip = tripNow()
   if (!trip || trip.home) return ''
   const names = listed(trip.who.map(nameOf))
-  const host = nameOf(trip.at ?? trip.who[0])
-  if (date === trip.date && time === 1) return `OUT OF TOWN\nThe reader is not on campus or in Veridan. They have spent the day out with ${names}, out where ${trip.who.length > 1 ? 'they live' : 'she lives'} now. The narration has them back at ${host}'s place as the evening falls, in her room, with nobody else around. Posts and texts from anybody else come from Veridan, where nobody expects the reader before tonight.\n\n`
+  const stays = date === trip.date && time === 1 ? staysWith(trip.who, ledger) ?? trip.at : undefined
+  const host = nameOf(stays ?? trip.at ?? trip.who[0])
+  if (date === trip.date && time === 1 && !stays) return `BACK FROM OUT OF TOWN\nThe reader has spent the day out of town with ${names} and taken the last tram back. The narration has them on campus again as the evening falls, on their own.\n\n`
+  if (date === trip.date && time === 1) return `OUT OF TOWN\nThe reader is not on campus or in Veridan. They have spent the day out with ${names}, out where ${trip.who.length > 1 ? 'they live' : 'she lives'} now. The narration has them back at ${host}'s place as the evening falls, in her room, with nobody else around. Posts and texts from anybody else come from Veridan, where nobody expects the reader tonight.\n\n`
   return date === trip.date + 1 && time === 0 ? `ON THE WAY BACK\nThe reader wakes up in ${host}'s room, in the town where she lives now. The narration opens there, has them say goodbye for the week, and brings the reader back to campus on the first tram: only its last line is back in Veridan.\n\n` : ''
 }
 
@@ -223,7 +239,7 @@ export const openingLook: ModHooks['openingLook'] = ({ date, time, reply }) => {
   if (!trip || trip.home) return null
   const host = trip.at ?? trip.who[0]
   const room = { kind: 'herRoom' as const, charId: host }
-  if (date === trip.date && time === 1) return trip.from === 0 ? { room, cast: trip.who } : null
+  if (date === trip.date && time === 1) return trip.from === 0 && trip.at ? { room, cast: [host] } : null
   const lines = Array.isArray(reply.lines) ? reply.lines.length : 0
   return date === trip.date + 1 && time === 0 ? { room, cast: [host], until: Math.max(1, lines - 1) } : null
 }
@@ -254,12 +270,14 @@ function put(charId: string, more: Partial<Away>) {
 }
 
 /** Counts a Saturday kept or missed, and has the reader back once it is over. */
-export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
+export function settleSaturday({ before, ledger }: Pick<SlotSettled, 'before' | 'ledger'>) {
   const { date, time, cast } = before
   const state = relationships.read()
   const there = waiting(date, state).filter(charId => cast.includes(charId))
   // Sunday's opening still starts from there, so the trip outlives its evening.
-  const trip = there.length ? tripWith(cast, date, time, state)
+  const out = there.length ? tripWith(cast, date, time, state) : undefined
+  const host = out && time === 0 ? staysWith(out.who, ledger) : undefined
+  const trip = out ? { ...out, ...(time !== 0 ? {} : host ? { at: host } : { home: true as const }) }
     : state.trip && (state.trip.date < date || (state.trip.date === date && state.trip.from === time)) ? undefined : state.trip
   const checks = checkedUp(cast, date, time)
   if (trip !== state.trip) relationships.set({ ...state, trip })
