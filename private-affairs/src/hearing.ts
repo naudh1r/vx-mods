@@ -508,7 +508,7 @@ export function settleHearings(ctx: SlotSettled) {
   }
   const confided = { ...state.confided }
   if (hearing?.with && hearing.carriers.includes(reader)) confided[hearing.with] ??= formatNumericGameDate(date, before.calendar.season)
-  relationships.set({ ...state, cases, decisions, record, confided, ...(hearing ? { sat: { on: date, who: [...calledIn(hearing.carriers), ...(hearing.with ? [hearing.with] : [])] } } : {}), fate: fateOf(hearing, absent, date) })
+  relationships.set({ ...state, cases, decisions, record, confided, ...(hearing ? { sat: { on: date } } : {}), fate: fateOf(hearing, absent, date) })
   // Before the evening has anybody who came along find out from somebody else.
   if (hearing) learnOfEach(calledIn(hearing.carriers), [...calledIn(hearing.carriers), ...(hearing.with ? [hearing.with] : [])], date)
   if (!hearing || backs || !hearing.notes.some(({ denial }) => denial && denial !== 'owned')) return
@@ -535,12 +535,10 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
     if (tells(filing.post.text) || (!comments && written.some(one => why(one?.text)))) filing.held = true
     else if (comments) {
       const cut = new Set<string>()
-      const there = relationships.read().sat?.who
       filing.post = { ...filing.post, comments: comments.filter(one => {
         const { charId, replyTo } = (one.ex?.bunnyfeeds?.data ?? {}) as { charId?: string; replyTo?: string }
-        // The call that writes them has read what was said there, so a friend who was not in the room sounds as if they had been.
         // Anybody may have seen them come out and ask, but not know what it was over.
-        const out = (charId ? tells(one.text) : why(one.text)) || (!!there && !!charId && charId !== filing.charId && !there.includes(charId)) || (!!replyTo && cut.has(replyTo))
+        const out = (charId ? tells(one.text) : why(one.text)) || (!!replyTo && cut.has(replyTo))
         if (out) cut.add(one.id)
         return !out
       }) }
