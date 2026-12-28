@@ -430,7 +430,7 @@ now. The letter opens it too. Spending the morning on anything else is not going
   Dean offers a DNA test, which takes a yes from both. With both, nothing is decided about the player that day and the pregnancy is
   registered; a denial left standing counts as one bad answer, turning the test down as two, and hers to refuse as none. There are
   three weekday mornings to give a sample at Student Health, from the top of the day's plans, with a window on the last, and letting them
-  pass is refusing. Giving it is a scene of the player's own that takes the morning and trains Heart, and no post or text that evening hints at it. The result
+  pass is refusing. Giving it is a scene of the player's own that takes the morning and trains Heart, and no post or text hints at it that evening or the day after, as with the hearing itself. The result
   comes a week later by letter and calls a second hearing, over the denial alone. Until it comes, *Write back* on the Dean's
   letter calls it all off, and gives 1 Heart at the end of that slot. She remembers being denied unless she had backed it. No test is offered where the result would come after
   the last day of classes, or to a player who carries; a denial is then a lie like any other.

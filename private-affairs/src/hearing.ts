@@ -521,6 +521,9 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
   if (now?.time === 1 && relationships.read().sat?.on === now.date && (reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)) filing.held = true
 }
 
+/** Whether an opening still reads a recap of the morning of `on`: the game gives it the last three slots. */
+export const stillRecent = (on: number | undefined, date: number, time: number): boolean => on !== undefined && (date === on ? time === 1 : date === on + 1)
+
 /** What an opening is told of a hearing that is due, or has just been held. */
 export function openingBlock(date: number, time: number): string {
   if (time === 0 && again(heldOn(date, true), date, relationships.read())) return 'HEARING\nThe reader has a second hearing with the Dean of Students at 10 this morning, over having told him that they are not the father of a baby. It has not happened yet. Let the narration touch on it in a line, without saying how it will go.\n\n'
@@ -528,6 +531,6 @@ export function openingBlock(date: number, time: number): string {
   // Written while the morning is still being settled, so what it came to is said here.
   const leaving = time === 1 ? toldToLeave(date) : []
   const gone = leaving.length ? `HAS TO LEAVE\n${leaving.map(carrier => `${nameOf(carrier)} was expelled from Venus University this morning, goes to no more classes and has until ${longDate(lastDays(leaving, date)[carrier], clock()!.season)} to pack.${has(relationships.read().told, carrier) ? '' : ' Why is something the reader does not know, so nobody says it.'}`).join('\n')}\nNothing here goes on as if this had not happened.\n\n` : ''
-  return gone + (time === 1 && (atHearing() || relationships.read().sat?.on === date) ? 'HEARING\nWhat was said and decided at the hearing this morning stays between those who were in the room. The narration may show how it left the reader. No post, and no text from anybody who was not there, may mention or hint at the hearing.\n\n' : '')
+  return gone + ((time === 1 && atHearing()) || stillRecent(relationships.read().sat?.on, date, time) ? `HEARING\nWhat was said and decided at the hearing ${date === relationships.read().sat?.on || atHearing() ? 'this' : 'yesterday'} morning stays between those who were in the room. The narration may show how it left the reader. No post, and no text from anybody who was not there, may mention or hint at the hearing, a DNA test or a visit to Student Health, even where they have heard of the pregnancy.\n\n` : '')
 }
 
