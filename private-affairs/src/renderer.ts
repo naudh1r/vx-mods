@@ -21,6 +21,7 @@ import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, justThere, keepSatur
 import { ProofOpener, ProofPanel } from './ProofPanel'
 import { proofPanel } from './proof'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
+import { sampleLines, sampleRow, sampleStats } from './sample'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
@@ -96,7 +97,7 @@ registerHooks(id, {
     cutNotes(ctx)
   },
   sceneStaging,
-  exercisedStats,
+  exercisedStats: (ledger, ctx) => sampleStats(exercisedStats!(ledger, ctx), ctx),
   slotExpels: ctx => slotExpels!(ctx) ?? goesToo(ctx),
   gameOverWords,
   fileFeedPost,
@@ -113,7 +114,7 @@ registerHooks(id, {
   },
   profileTab: playerTab,
   botContact: studentHealth,
-  relaxRows: ctx => [...hearingRow(ctx), ...relaxRows!(ctx)],
+  relaxRows: ctx => [...hearingRow(ctx), ...sampleRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats,
   panelLayer: NoticeOpener,
@@ -163,6 +164,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
+        if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
         lines.push(...hospitalLines(query, state.bg === waitingRoom.name || state.bg === examRoom.name || (away && justThere(cast.map(one => one.charId), state.date))))
         return lines
       }

@@ -14,7 +14,7 @@ export const lastMorning = 112
 const springBreak = [47, 55] as const
 
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
-const doctor = 'Dr. Marchetti, a careful, soft-spoken woman in her forties who goes by the book, never speaks of another patient and lets a long look say the rest'
+export const doctor = 'Dr. Marchetti, a careful, soft-spoken woman in her forties who goes by the book, never speaks of another patient and lets a long look say the rest'
 
 /** Whether she has registered, and both she and the reader know where the other stands. */
 function registered(charId: string, date: number, state: State): boolean {

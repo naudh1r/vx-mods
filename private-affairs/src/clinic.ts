@@ -9,7 +9,6 @@ import { daysAlong, reader, slotOf } from './conception'
 import { ownCycle } from './cycle'
 import { checkupDue, finish, mayEnd } from './decide'
 import { id } from './mod'
-import { giveSample, sampleDue } from './proof'
 import { foundOut, relationships, type State } from './preferences'
 import { queasy } from './sickness'
 
@@ -49,8 +48,6 @@ function reasons(date: number, state: State) {
 const quietLine = 'A nurse calls your name before you have sat down for long. She stays with you the whole time, and by noon it is over.'
 const checkupLine = 'You wait on one of the green chairs until a nurse calls your name. She checks your blood pressure, asks how you have been sleeping and writes it all down.'
 
-const sampleLine = 'Dr. Marchetti runs a swab along the inside of your cheek and seals it in a tube with your name on it. She gives you a very long look. “About a week,” she says.'
-
 export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   if (time !== 0 || !gameFacts().playthroughId) return []
   const state = relationships.read()
@@ -66,10 +63,7 @@ export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
       if (now) relationships.set({ ...relationships.read(), visit: slotOf(now.date, now.time), visitFor })
     }
   })
-  const tested = sampleDue(date, state)
   return [
-    ...(tested === undefined ? [] : [{ label: 'Give your sample at Student Health', due: 'DNA TEST', line: sampleLine, picture: clinicExam.pictures,
-      onPick() { const now = clock(); if (now) giveSample(tested, now.date) } }]),
     ...(state.appointment && along !== undefined && mayEnd(along) ? [row('end', 'Go to your appointment', quietLine, 'APPOINTMENT')] : []),
     ...(checkupDue(state, date) ? [row('checkup', 'Go to your check-up', checkupLine, 'CHECK-UP')]
       : why.queasy || why.late || why.cold ? [row(undefined, 'Go to Student Health', line)] : [])

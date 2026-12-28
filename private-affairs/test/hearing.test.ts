@@ -8,6 +8,7 @@ import { reader } from '../src/conception'
 import { companions, dueNow, fateOf, heldOn } from '../src/hearing'
 import { id } from '../src/mod'
 import { lettersOf } from '../src/letters'
+import { READER_SPEAKER } from '@vx/modkit/shared'
 import { giveSample, mayOwnUp, ownUp, refuseSample, sampleDue } from '../src/proof'
 import { relationships, type State } from '../src/preferences'
 import { stage, type Mark } from '../src/stage'
@@ -247,7 +248,12 @@ it('puts the decision off for a DNA test both agree to, and calls the reader bac
   expect([state().decisions.ann.what, own().test]).toEqual(['register', { on: day, by: day + 3 }])
   go(day + 1, 0)
   expect([sampleDue(day), sampleDue(day + 1), sampleDue(day + 3), sampleDue(day + 4)]).toEqual([undefined, 'ann', 'ann', undefined])
-  giveSample('ann', day + 1)
+  // A sample counts once the scene of giving it is over, and any other morning gives none.
+  for (const text of ['I go for a run.', 'I go to Student Health to give my sample for the DNA test.']) {
+    expect(own().test!.given).toBeUndefined()
+    slotSettled({ ...ctx(), before: { ...ctx().before, sceneLog: [{ speaker: READER_SPEAKER, text }] } }, spendPackage)
+  }
+  expect(own().test!.given).toBe(day + 1)
   evenings(day + 1, day + 8)
   expect([own().test!.hearing, lettersOf(day + 9).at(-1)!.letter]).toEqual([day + 9, { kind: 'result', on: day + 8, reader: true }])
   const saved = JSON.parse(JSON.stringify(game().toGameSave()))

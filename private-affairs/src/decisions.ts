@@ -4,6 +4,7 @@ import { settleHearings } from './hearing'
 import { keepSaturday } from './saturdays'
 import { atHearing } from './stage'
 import { settleVisit } from './clinic'
+import { settleSample } from './sample'
 import { settleChances, slotOf } from './conception'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
@@ -317,6 +318,7 @@ function settleSlot(ctx: SlotSettled) {
   settleShown()
   settleChances(ctx)
   settleVisit(ctx)
+  settleSample(ctx)
   keepRegister(before.date, before.time)
   checkIn(before.date, before.time)
   if (!ledger || !closingCast.length) return advancePills(ctx)
