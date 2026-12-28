@@ -1,4 +1,4 @@
-import { addMemory, clock, gameFacts } from '@vx/modkit/renderer'
+import { addMemory, character, clock, gameFacts } from '@vx/modkit/renderer'
 import { readerGenderOf, type Season } from '@vx/modkit/shared'
 import { reader } from './conception'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
@@ -67,13 +67,15 @@ export function mayOwnUp({ test, closed, letters }: Case, date: number): boolean
   return !!test && !closed && !letters.some(({ kind, on }) => kind === 'result' && on <= date)
 }
 
-/** Owns up to the Dean by letter, which calls everything else off. */
+/** Owns up to the Dean by letter, which calls everything else off. He answers the next day his office is open. */
 export function ownUp(carrier: string, date: number) {
   const state = relationships.read()
   const own = state.cases[carrier]
   if (!own?.test || !mayOwnUp(own, date)) return
+  const now = clock()
+  if (!now) return
   const { hearing: _hearing, ...test } = own.test
-  relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, closed: true, test: { ...test, told: true }, letters: own.letters.filter(({ on }) => on <= date) } } })
+  relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, closed: true, test: { ...test, told: true }, letters: [...own.letters.filter(({ on }) => on <= date), { kind: 'thanks', on: officeDay(date + 1, now.season), reader: true }] } } })
   if (!test.backed) addMemory(id, carrier, { date, type: 'liked', desc: 'the reader wrote to the Dean and owned up to being the father after all' })
 }
 
@@ -86,19 +88,41 @@ export function testStatus({ test, closed, letters }: Case, date: number, season
   return test.refused || date <= test.on ? undefined : ['DNA test by', test.by]
 }
 
-/** What the letters over a test say, a paragraph each. */
-export function testParagraphs({ kind }: Letter, { test }: Case, season: Season): string[] {
+/** How the Dean writes of her, who sat before him at the hearing. */
+const formal = (carrier: string) => `Ms. ${character(carrier)?.lastName ?? 'Doe'}`
+
+/** What the reader writes back to own up, a paragraph each. */
+export function reply(carrier: string, { test }: Case): string[] {
+  const her = character(carrier)
+  const name = her ? `${her.firstName} ${her.lastName}` : 'her'
+  return [
+    `At the hearing I told you that I am not the father of ${name}’s child. That was a lie. I am the father, and I knew it when I said it.`,
+    test?.backed ? `${her?.firstName ?? 'She'} only backed me up for my sake. Please don’t hold it against her.` : `I said it right in front of ${her?.firstName ?? 'her'}, and she deserved better than that. So did you.`,
+    'There is no need for the test anymore. Whatever this means for me, I would rather you heard it from me than from Student Health.'
+  ]
+}
+
+/** What the letters over a test say, a paragraph each. By then her name has been said in his office, so they use it. */
+export function testParagraphs(carrier: string, { kind }: Letter, { test }: Case, season: Season): string[] {
   if (!test) return []
+  const her = formal(carrier)
+  if (kind === 'thanks') {
+    return [
+      `Thank you for writing to me. I would have preferred to hear it at the hearing, but I am glad to have heard it from you.`,
+      'The test has been called off, and there will be no second hearing. What you said in my office stays on your record.',
+      `I hope that you will tell ${her} the same.`
+    ]
+  }
   if (kind === 'test') {
-    return test.told ? ['You wrote back and told me the truth. The test has been called off, and there will be no second hearing. What you said in my office stays on your record.'] : [
-      'At the hearing you told me that you are not the father, and you both agreed to a DNA test. The pregnancy itself is registered and needs nothing more.',
-      `Please give your sample at Student Health on any weekday morning until ${longDate(test.by, season)}. Hers is taken care of. The result takes about a week and will be sent to me.`,
+    return [
+      `At the hearing you told me that you are not the father of ${her}’s child, and you both agreed to a DNA test. The pregnancy itself is registered and needs nothing more.`,
+      `Please give your sample at Student Health on any weekday morning until ${longDate(test.by, season)}. ${her}’s is taken care of. The result takes about a week and will be sent to me.`,
       'If there is anything you would like to tell me before then, you can write back. I would rather hear it from you.'
     ]
   }
   return [
-    test.given !== undefined ? 'Student Health has sent me the result of the DNA test you both agreed to. It shows that you are the father. In my office, you told me that you were not.'
-      : 'You agreed to a DNA test and did not give your sample. In my office, you told me that you are not the father. I can only draw my own conclusions.',
+    test.given !== undefined ? `Student Health has sent me the result of the DNA test you both agreed to. It shows that you are the father of ${her}’s child. In my office, you told me that you were not.`
+      : `You agreed to a DNA test and did not give your sample. In my office, you told me that you are not the father of ${her}’s child. I can only draw my own conclusions.`,
     `You are required to attend a second hearing on ${longDate(test.hearing!, season)} at 10:00 a.m. in my office. You may explain yourself there, and you may bring one person to speak for you.`,
     'If you do not attend, a decision will be made without you. That decision may include expulsion.'
   ]

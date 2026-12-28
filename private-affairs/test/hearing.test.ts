@@ -267,6 +267,9 @@ it('puts the decision off for a DNA test both agree to, and calls the reader bac
   evenings(day + 1, day + 3)
   expect([mayOwnUp(own(), day + 7), mayOwnUp(own(), day + 8)]).toEqual([true, false])
   ownUp('ann', day + 4)
-  evenings(day + 4, day + 10)
+  // His answer comes on the next day the office is open, and is all there is left to read.
+  evenings(day + 4, day + 6)
+  expect([lettersOf(day + 6), lettersOf(day + 7).map(({ letter }) => letter.kind)]).toEqual([[], ['thanks']])
+  evenings(day + 7, day + 10)
   expect(state().cases).toEqual({})
 })

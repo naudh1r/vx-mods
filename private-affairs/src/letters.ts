@@ -81,6 +81,8 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
     const along = daysAlong(state, carrier, date)
     // No two hearings share a morning, so nobody answers for another's case.
     const taken = Object.entries(cases).flatMap(([other, one]) => other !== carrier ? calledFor(one) ?? [] : [])
+    // The Dean's answer can be read on the day it comes.
+    if (old?.test?.told && old.letters.at(-1)!.on > date) continue
     if (old?.test && !old.closed && has(state.pregnancies, carrier)) {
       cases[carrier] = stepTest(old, date, season, taken)
       continue
@@ -152,7 +154,7 @@ export function gist(carrier: string, letter: Letter, date: number, season: Seas
 /** Every letter the reader has been sent and still has a use for, the newest last. */
 export function lettersOf(date: number, state: State = relationships.read()): { carrier: string; at: number; letter: Letter; own: Case }[] {
   return Object.entries(state.cases).flatMap(([carrier, own]) => own.verdict ? [] :
-    own.letters.flatMap((letter, at) => letter.reader && letter.on <= date ? [{ carrier, at, letter, own }] : []))
+    own.letters.flatMap((letter, at) => letter.reader && letter.on <= date && (!own.test?.told || letter.kind === 'thanks') ? [{ carrier, at, letter, own }] : []))
     .sort((a, b) => a.letter.on - b.letter.on)
 }
 
@@ -184,9 +186,9 @@ export function mail(date: number, state: State = relationships.read()): Mail[] 
 /** Whom a letter is about, which the letter itself leaves out as it may be shown around. */
 export const aboutWhom = (carrier: string) => carrier === reader ? 'About you' : `About ${character(carrier)?.firstName ?? 'somebody'}`
 
-/** What a letter says, a paragraph each. It never says whose pregnancy it is. */
+/** What a letter says, a paragraph each. Until a hearing has been held it never says whose pregnancy it is. */
 export function paragraphs(carrier: string, letter: Letter, own: Case, season: Season): string[] {
-  if (letter.kind === 'test' || letter.kind === 'result') return testParagraphs(letter, own, season)
+  if (letter.kind !== 'warning' && letter.kind !== 'notice') return testParagraphs(carrier, letter, own, season)
   const mine = carrier === reader
   const until = longDate(own.until, season)
   if (letter.kind === 'warning') {
@@ -225,7 +227,7 @@ export function fileShown(shown: readonly { who: string; which: string }[]) {
 export function letterLine(date: number, season: Season): string {
   const shown = shownLetter(date)
   if (!shown) return ''
-  return `For this reply only, the reader shows a letter from the Office of the Dean of Students unless their latest action contradicts this. It is addressed to the reader and reads: "${paragraphs(shown.carrier, shown.letter, shown.own, season).join(' ')}" Whoever is shown it now knows what it says, and it names nobody else.`
+  return `For this reply only, the reader shows a letter from the Office of the Dean of Students unless their latest action contradicts this. It is addressed to the reader and reads: "${paragraphs(shown.carrier, shown.letter, shown.own, season).join(' ')}" Whoever is shown it now knows what it says${shown.own.test ? '' : ', and it names nobody else'}.`
 }
 
 /** What the opening of the day a letter comes tells of it, still closed. */

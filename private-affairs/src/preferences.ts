@@ -226,7 +226,7 @@ export type Knower = { on: number; said: number; from?: string; father?: true; q
 /** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know. */
 export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true }
 /** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too, `seen` whom they have shown it to. */
-export type Letter = { kind: 'warning' | 'notice' | 'test' | 'result'; on: number; reader?: true; read?: true; seen?: string[] }
+export type Letter = { kind: 'warning' | 'notice' | 'test' | 'result' | 'thanks'; on: number; reader?: true; read?: true; seen?: string[] }
 /**
  * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
  * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
@@ -275,7 +275,7 @@ function rumor(v: unknown): v is Rumor {
 function letter(v: unknown): v is Letter {
   if (!v || typeof v !== 'object') return false
   const { kind, on, reader, read, seen } = v as Letter
-  return ['warning', 'notice', 'test', 'result'].includes(kind) && Number.isSafeInteger(on) && flag(reader) && flag(read)
+  return ['warning', 'notice', 'test', 'result', 'thanks'].includes(kind) && Number.isSafeInteger(on) && flag(reader) && flag(read)
     && (seen === undefined || (Array.isArray(seen) && seen.every(one => typeof one === 'string')))
 }
 function dnaTest(v: unknown): v is Test {
@@ -287,7 +287,7 @@ function openCase(v: unknown): v is Case {
   if (!v || typeof v !== 'object') return false
   const { letters, until, hearing, answered, late, closed, verdict, test } = v as Case
   return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag) && (verdict === undefined || verdict === 'out')
-    && (test === undefined ? letters.every(({ kind }) => kind !== 'test' && kind !== 'result') : dnaTest(test) && (test.hearing !== undefined || letters.every(({ kind }) => kind !== 'result')))
+    && (test === undefined ? letters.every(({ kind }) => kind === 'warning' || kind === 'notice') : dnaTest(test) && (test.hearing !== undefined || letters.every(({ kind }) => kind !== 'result')))
     && (hearing !== undefined || letters.every(({ kind }) => kind !== 'notice'))
 }
 

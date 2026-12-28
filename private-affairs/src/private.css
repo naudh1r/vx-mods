@@ -255,3 +255,11 @@
 /* One size, as tall as My stuff is once it is full: more letters scroll inside it. */
 .vu-inv.pa-mail { height: calc(100% - 100px); }
 .pa-mail .vu-inv-grid { flex: 1 1 auto; }
+
+/* The reader's own answer, on the same paper drawn close enough to lose the office's frame, signature and seal. */
+.pa-reply { background-size: 113.6% 128.2%; background-position: 50% 27.3%; }
+.pa-reply .pa-letter-text { inset: 9cqh 11cqw 20cqh; }
+.pa-reply .pa-letter-text .pa-letter-date { margin-bottom: 4cqh; }
+.pa-reply-note { position: absolute; left: 11cqw; right: 11cqw; bottom: 13cqh; margin: 0; font: 600 1.75cqh/1.4 var(--font-body); }
+.pa-reply-answers { position: absolute; left: 11cqw; bottom: 5.5cqh; display: flex; gap: 20px; }
+.pa-reply-answers .vu-btn { padding: 10px 24px 10px 18px; font-size: 17px; }

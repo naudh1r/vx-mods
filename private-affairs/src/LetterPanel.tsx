@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { formatNumericGameDate, gestures, interludeNow, lift, openPanel, panelUnderTab, press, TitleTab, useClock, useGameFacts, useModalShell, veilIn, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
@@ -6,16 +6,32 @@ import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
 import { aboutWhom, letterBy, lettersOf, longDate, mail, mailPanel, openLetter, paragraphs, stands } from './letters'
 import { relationships } from './preferences'
-import { calls, mayOwnUp, ownUp, testStatus } from './proof'
+import { calls, mayOwnUp, ownUp, reply, testStatus } from './proof'
 
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
   const now = useClock()
   const { readerName } = useGameFacts()
   const state = relationships.use()
   const found = now && letterBy(arg, now.date, state)
+  const [writing, setWriting] = useState(false)
   const { host, overlayProps } = useModalShell(onClose)
   if (!host || !now || !found) return null
   const { carrier, letter, own } = found
+  if (writing && mayOwnUp(own, now.date)) return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
+    <article className="pa-letter pa-reply" role="dialog" aria-modal="true" aria-label="Your letter to the Dean" style={{ backgroundImage: `url(${paper})` }}>
+      <div className="pa-letter-text">
+        <p className="pa-letter-date">{longDate(now.date, now.season)}</p>
+        <p>Dear Dean,</p>
+        {reply(carrier, own).map(text => <p key={text}>{text}</p>)}
+        <p>{readerName}</p>
+      </div>
+      <p className="pa-reply-note">Once you send it, the test is called off and there is no second hearing.</p>
+      <div className="pa-reply-answers">
+        <button className="vu-btn vu-btn--primary vu-paper" onClick={() => { onClose(); ownUp(carrier, now.date) }}>Send it</button>
+        <button className="vu-btn vu-btn--quiet" onClick={() => { setWriting(false) }}>Not yet</button>
+      </div>
+    </article>
+  </div>, host)
   return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
     <article className="pa-letter" role="dialog" aria-modal="true" aria-label="Letter from the Dean" style={{ backgroundImage: `url(${paper})` }}>
       <div className="pa-letter-text">
@@ -28,7 +44,7 @@ export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
       </div>
       <span className="pa-letter-sign">Dean of Students</span>
       {calls(letter, own) && dueNow(state).includes(carrier) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { onClose(); setTimeout(() => { openPanel(hearingPanel) }, 0) }}>Go to the hearing</button>}
-      {letter.kind === 'test' && mayOwnUp(own, now.date) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { ownUp(carrier, now.date) }}>Tell the truth</button>}
+      {letter.kind === 'test' && mayOwnUp(own, now.date) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { setWriting(true) }}>Write back</button>}
       <button className="vu-btn vu-btn--primary vu-paper pa-letter-close" onClick={onClose}>Close</button>
     </article>
   </div>, host)
