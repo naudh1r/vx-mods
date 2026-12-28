@@ -14,15 +14,20 @@ export const hersWays = ['open', 'evasive'] as const
 export type Hers = typeof hersWays[number]
 export const blames = ['self', 'her'] as const
 export type Blame = typeof blames[number]
+/** Where the reader's word that they are not the father stands, with the test the Dean offers for it, and how she took it. */
+export const denials = ['owned', 'denied', 'agreed', 'refused', 'hers'] as const
+export type Denial = typeof denials[number]
+export const sides = ['backs', 'against', 'silent'] as const
+export type Side = typeof sides[number]
 export const moods = ['stern', 'angry', 'soft'] as const
 export type Mood = typeof moods[number]
 /**
  * What one reply of a hearing left behind: the line it starts at, how the Dean looks through it and
  * what it made of the reader's answers. `turn` is a reply to something the reader said, `read` one
  * that did say what it made of them, `last` one in which he asked for their last word. `hers` is how
- * whoever was called in with the reader has answered him, and `blame` whom the reader put it on.
+ * whoever was called in with the reader has answered him, and `blame` whom the reader put it on, `denial` what came of their saying that they are not the father.
  */
-export type Note = { at: number; mood: Mood; turn?: true; read?: true; last?: true; hers?: Hers; blame?: Blame; answers: { question: Question; mark: Mark }[] }
+export type Note = { at: number; mood: Mood; turn?: true; read?: true; last?: true; hers?: Hers; blame?: Blame; denial?: Denial; side?: Side; answers: { question: Question; mark: Mark }[] }
 /** A hearing being played: over whose pregnancies, whom the reader has brought to speak for them, and what has been said. */
 export type Hearing = { carriers: string[]; with?: string; notes: Note[] }
 
@@ -38,8 +43,8 @@ const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list 
 
 function note(v: unknown): v is Note {
   if (!v || typeof v !== 'object') return false
-  const { at, mood, answers, hers, blame } = v as Note
-  return Number.isSafeInteger(at) && one(moods, mood) && (hers === undefined || one(hersWays, hers)) && (blame === undefined || one(blames, blame)) && Array.isArray(answers) && answers.every(a => one(questions, a?.question) && one(marks, a.mark))
+  const { at, mood, answers, hers, blame, denial, side } = v as Note
+  return Number.isSafeInteger(at) && one(moods, mood) && (hers === undefined || one(hersWays, hers)) && (blame === undefined || one(blames, blame)) && (denial === undefined || one(denials, denial)) && (side === undefined || one(sides, side)) && Array.isArray(answers) && answers.every(a => one(questions, a?.question) && one(marks, a.mark))
 }
 
 function hearingOf(v: unknown): Hearing | undefined {

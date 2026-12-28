@@ -1,4 +1,4 @@
-import { character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { latest, longDate } from './letters'
@@ -6,8 +6,9 @@ import { knew, lastDays } from './away'
 import { abandoned } from './fallout'
 import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
+import { calledFor, mayTest, putOff, sampleBy } from './proof'
 import { heardOf } from './rumors'
-import { atHearing, blames, hersWays, marks, moods, questions, stage, type Hearing, type Blame, type Hers, type Mark, type Mood, type Question } from './stage'
+import { atHearing, blames, denials, hersWays, marks, moods, questions, sides, stage, type Hearing, type Blame, type Denial, type Hers, type Mark, type Mood, type Question, type Side } from './stage'
 import angry from './dean/angry.webp'
 import face from './dean/face.webp'
 import picture from './dean/office.webp'
@@ -36,14 +37,16 @@ const moodField = 'deanMood'
 const lastField = 'hearingLastWord'
 const hersField = 'hearingHers'
 const blameField = 'hearingBlame'
+const denialField = 'hearingDenial'
+const sideField = 'hearingHerSide'
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
 
 /** Whose hearing is on `date`: with the reader called to it as well, or without. */
 export function heldOn(date: number, called: boolean, state: State = relationships.read()): string[] {
-  return Object.entries(state.cases).filter(([carrier, own]) => own.hearing === date && !own.closed && !own.verdict
-    && has(state.pregnancies, carrier) && state.decisions[carrier]?.what !== 'register'
+  return Object.entries(state.cases).filter(([carrier, own]) => calledFor(own) === date && !own.closed && !own.verdict
+    && has(state.pregnancies, carrier) && (!!own.test || state.decisions[carrier]?.what !== 'register')
     && (!!latest(carrier, date, state)?.reader && (carrier === reader || characterInfo(carrier)?.nameKnown === true)) === called).map(([carrier]) => carrier)
 }
 
@@ -102,16 +105,29 @@ export function answered({ notes }: Hearing): Partial<Record<Question, Mark>> {
 /** Whether he has all he is going to get, and only the decision is left. */
 export function ready(hearing: Hearing): boolean {
   const said = answered(hearing)
-  return questions.every(q => said[q]) || hearing.notes.some(({ last }) => last) || hearing.notes.filter(({ turn }) => turn).length >= longest
+  return putsOff(hearing) || questions.every(q => said[q]) && denialIn(hearing) !== 'denied' || hearing.notes.some(({ last }) => last) || hearing.notes.filter(({ turn }) => turn).length >= longest
 }
+
+/** Where the reader's denial stands, by the last word on it. */
+const denialIn = ({ notes }: Hearing) => notes.findLast(note => note.denial)?.denial
+/** Whether nothing is decided today, as both have agreed to a DNA test. */
+export const putsOff = (hearing: Hearing): boolean => denialIn(hearing) === 'agreed'
+/** Standing by a denial counts as a lie, and turning the test down on top of it as another. */
+const denying: Partial<Record<Denial, number>> = { denied: 1, refused: 2 }
+/** Whether these are called in for the second time, over what the reader said the first. */
+const again = (carriers: readonly string[], date: number, state: State) => carriers.some(carrier => {
+  const test = state.cases[carrier]?.test
+  return !!test && test.on < date
+})
 
 /** Whether what was said gets the reader expelled. */
 export function expels(hearing: Hearing, state: State = relationships.read()): boolean {
   const turns = hearing.notes.filter(({ turn }) => turn)
   // A model that never says what it makes of the answers condemns nobody.
   if (turns.length && !turns.some(({ read }) => read)) return false
+  if (putsOff(hearing)) return false
   const said = answered(hearing)
-  const bad = questions.filter(q => (said[q] ?? 'dodged') !== 'honest').length - (hearing.with ? 1 : 0)
+  const bad = questions.filter(q => (said[q] ?? 'dodged') !== 'honest').length + (denying[denialIn(hearing)!] ?? 0) - (hearing.with ? 1 : 0)
   return bad >= (state.sat || abandoned(state).length ? enoughAgain : enough)
 }
 
@@ -126,8 +142,10 @@ const blamed = (notes: Hearing['notes']) => notes.findLast(note => note.blame)?.
  * against her as it is: her giving him no straight answer, or the reader putting it all on her,
  * tips it, and the reader taking it on themselves speaks for her. The last word on each counts.
  */
-export function herGoes({ carriers, notes }: Hearing): boolean {
-  if (!calledIn(carriers).length) return false
+export function herGoes(hearing: Hearing): boolean {
+  const { carriers, notes } = hearing
+  // Registered before a second one is called, or as it is put off, she has nothing left to answer for.
+  if (!calledIn(carriers).length || putsOff(hearing) || carriers.some(carrier => relationships.read().cases[carrier]?.test)) return false
   const hers = notes.findLast(note => note.hers)?.hers
   const blame = blamed(notes)
   return Number(hers === 'evasive') + (blame === 'her' ? 1 : blame === 'self' ? -1 : 0) > 0
@@ -141,6 +159,11 @@ const asks: Record<Question, string> = {
   why: 'why it was not registered, even after the letter',
   hush: 'whether anybody was asked to keep it quiet'
 }
+const asksAgain: Record<Question, string> = {
+  knew: 'whether the reader now says plainly that they are the father',
+  why: 'why the reader denied it in this office',
+  hush: 'whether anybody was asked to back the denial or to keep quiet about it'
+}
 
 /** What is true, as far as the save knows it. */
 function truths(carriers: readonly string[], date: number, state: State): string[] {
@@ -151,6 +174,15 @@ function truths(carriers: readonly string[], date: number, state: State): string
     const day = own ? state.learned === undefined ? undefined : formatNumericGameDate(Math.max(0, date - (along - state.learned)), now.season) : state.told[carrier]
     const told = Object.keys(state.confided).map(nameOf)
     const notice = state.cases[carrier]?.letters.findLast(({ kind }) => kind === 'notice')
+    const test = state.cases[carrier]?.test
+    if (test && test.on < date) {
+      const her = nameOf(carrier)
+      return [
+        `${her} told the reader of her pregnancy${day ? ` on ${day}` : ''}, and the reader is the father. It was registered at the first hearing, on ${longDate(test.on, now.season)}.`,
+        `At that hearing the reader told the Dean that they are not the father.${test.backed ? ` ${her} backed them in it.` : ''} Both agreed to a DNA test.`,
+        test.given === undefined ? 'The reader never gave a sample for it.' : 'It was done, and the result shows that the reader is the father.'
+      ]
+    }
     return [
       own ? `The reader has known of their own pregnancy${day ? ` since ${day}` : ' for some time'}. The father is ${nameOf(state.pregnancies[reader].by)}.`
         : `${nameOf(carrier)} told the reader of her pregnancy${day ? ` on ${day}` : ''}, and the reader is the father.`,
@@ -180,9 +212,11 @@ function briefing(hearing: Hearing, cast: readonly Character[], date: number, st
   const beside = cast.map(npc => npc.charId === hearing.with
     ? `${npc.firstName} knows of ${knownTo(npc.charId, carriers, state)} and has come to speak for the reader. They put in a word where it helps, in their own way, but cannot answer in the reader's place.`
     : `${npc.firstName} was called in as well, and answers for herself when she is asked. She never answers in the reader's place, and what she says fits WHAT IS TRUE and how she feels about the reader.`)
+  const second = again(carriers, date, state)
+  const { test } = state.cases[carriers[0]] ?? {}
   return [
     'THE HEARING',
-    `This scene is a hearing in the office of the Dean of Students at Venus University, at 10 in the morning, over ${whose}. The university allows students to be pregnant but asks them to register it with Student Health by week 8. This was not registered, the office wrote about it, and the day it gave (${longDate(state.cases[carriers[0]]?.until ?? date, now.season)}) has passed. The hearing may end in expulsion.`,
+    second ? `This scene is a second hearing in the office of the Dean of Students at Venus University, at 10 in the morning, over the reader having denied here, on ${longDate(test!.on, now.season)}, that they are the father in ${whose}. The pregnancy is registered, and ${calledIn(carriers).map(nameOf).join(' and ')} is only here to be heard: her own place is safe. For the reader the hearing may end in expulsion.` : `This scene is a hearing in the office of the Dean of Students at Venus University, at 10 in the morning, over ${whose}. The university allows students to be pregnant but asks them to register it with Student Health by week 8. This was not registered, the office wrote about it, and the day it gave (${longDate(state.cases[carriers[0]]?.until ?? date, now.season)}) has passed. The hearing may end in expulsion.`,
     `The Dean is a man in his sixties with grey hair and glasses, sitting behind his desk. He is strict and fair, speaks plainly and calmly, really listens, and notices when an answer is vague or does not add up. He never shouts, mocks or lectures at length, and he gives no name. His lines have "${dean}" as their speaker.`,
     ...(beside.length ? beside : ['The reader has come alone. Nobody else is in the room or comes in.']),
     'Nobody is shown as a picture in this scene, so use no show, hide, sprite or cg action. Whoever is here just speaks.',
@@ -191,7 +225,7 @@ function briefing(hearing: Hearing, cast: readonly Character[], date: number, st
     'WHAT IS TRUE',
     ...truths(carriers, date, state),
     ...abandoned(state).map(her => `The Dean remembers ${nameOf(her)}, who was expelled not long ago${knew(her, state) ? ' over a pregnancy that was the reader\'s' : ' for reasons of her own, which he does not go into'}, and has heard that the reader left her on her own since. He has less patience with the reader for it.`),
-    `The Dean has not been told any of this. He knows only that there is a pregnancy, ${carriers.includes(reader) ? '' : 'that the reader has been named as the father, '}that it was not registered and that campus talks of it. Never have him or the narration give the rest away.`,
+    second ? `The Dean ${test!.given === undefined ? 'knows that the reader gave no sample, and draws his own conclusions from it, but has no proof' : 'has the result on his desk'}. Of the rest he knows only what was said at the first hearing. Never have him or the narration give the rest away.` : `The Dean has not been told any of this. He knows only that there is a pregnancy, ${carriers.includes(reader) ? '' : 'that the reader has been named as the father, '}that it was not registered and that campus talks of it. Never have him or the narration give the rest away.`,
     ''
   ]
 }
@@ -222,19 +256,26 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
   const called = calledIn(hearing.carriers)
   const her = called.map(nameOf).join(' and ')
   const many = called.length > 1
-  const hers = !called.length ? '' : herGoes(hearing) ? ` ${her} ${many ? 'are' : 'is'} expelled as well, and he says why.` : ` ${her} ${many ? 'stay' : 'stays'}: the pregnancy is registered here and now, and that it came to a hearing goes on her record. He says that to her as well.`
+  const second = again(hearing.carriers, date, state)
+  const later = putsOff(hearing)
+  const wants = second ? asksAgain : asks
+  const testable = !second && called.length === 1 && mayTest(hearing.carriers, date, state)
+  const by = later ? longDate(sampleBy(date, clock()!.season), clock()!.season) : ''
+  const hers = !called.length ? '' : second ? ` ${her} stays.` : herGoes(hearing) ? ` ${her} ${many ? 'are' : 'is'} expelled as well, and he says why.` : ` ${her} ${many ? 'stay' : 'stays'}: the pregnancy is registered here and now, and that it came to a hearing goes on her record. He says that to her as well.`
   const { actions: _actions, ...properties } = line.properties
   const fields: Record<string, unknown> = { [moodField]: { type: 'string', enum: moods } }
   const turn: string[] = ['THIS PART OF THE HEARING', bounded]
   if (opening) {
     turn.push(`Bring the reader into the office${cast.length ? ' with whoever has come along' : ''} and to a chair, have the Dean say in a sentence or two why they are here, and let him ask his first question. Stop there and leave the answer to the reader.`)
+  } else if (decide && later) {
+    turn.push(`The Dean first answers what the reader has just said, then says that he decides nothing about the reader today: both have agreed to a DNA test. The pregnancy is registered here and now, that it came to a hearing goes on the record, and ${her} stays. The reader has until ${by} to give a sample at Student Health, on any weekday morning, and once there is a result he will write to them. Nothing said in this reply changes it, and nobody says what the test will show. Set end_scene to true once it is said and taken in.`)
   } else if (decide) {
     turn.push(`The Dean has heard enough. He first answers what the reader has just said, then gives his decision in his own words, with the reason he sees for it: ${out
       ? `the reader is expelled from Venus University, today, and that is final.${hers}`
       : onlyHers(hearing).length ? `the reader stays, with the hearing on their record, but ${her} ${many ? 'are' : 'is'} expelled from Venus University, and that is final. He says why it is her and not the reader. She has three days to pack and leave.`
-      : `${called.length ? `both the reader and ${her} stay` : 'the reader stays'}, the pregnancy is registered here and now, and that it came to a hearing goes on their record.`} Nothing said in this reply changes it. Set end_scene to true once it is said and taken in.`)
+      : second ? `the reader stays, and ${her} does too. That the reader denied it goes on their record.` : `${called.length ? `both the reader and ${her} stay` : 'the reader stays'}, the pregnancy is registered here and now, and that it came to a hearing goes on their record.`} Nothing said in this reply changes it. Set end_scene to true once it is said and taken in.`)
   } else if (closing) {
-    turn.push(`The hearing is over. ${out ? `The Dean has expelled the reader.${!called.length ? '' : herGoes(hearing) ? ` He has expelled ${her} as well.` : ` ${her} ${many ? 'stay' : 'stays'}.`}` : onlyHers(hearing).length ? `The Dean has let the reader stay, and has expelled ${her}, who has three days to pack and leave.` : 'The Dean has let the reader stay, with the pregnancy registered and the hearing on their record.'} Nothing here takes that back or adds to it.`)
+    turn.push(later ? `The hearing is over for today. The Dean has decided nothing about the reader yet: both have agreed to a DNA test, and the reader has until ${by} to give a sample at Student Health. The pregnancy is registered, and ${her} stays. Nothing here takes that back or adds to it, or says what the test will show.` : second && !out ? 'The second hearing is over. The Dean has let the reader stay. Nothing here takes that back or adds to it.' : `The hearing is over. ${out ? `The Dean has expelled the reader.${!called.length ? '' : herGoes(hearing) ? ` He has expelled ${her} as well.` : ` ${her} ${many ? 'stay' : 'stays'}.`}` : onlyHers(hearing).length ? `The Dean has let the reader stay, and has expelled ${her}, who has three days to pack and leave.` : 'The Dean has let the reader stay, with the pregnancy registered and the hearing on their record.'} Nothing here takes that back or adds to it.`)
   } else {
     fields[answerField] = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['question', 'answer'],
       properties: { question: { type: 'string', enum: questions }, answer: { type: 'string', enum: marks } } } }
@@ -242,12 +283,21 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
     const open = questions.filter(q => !said[q])
     const before = unheard(hearing)
     turn.push(
-      `The Dean still wants to find out ${open.map(q => asks[q]).join('; ')}. He takes these as they come up, in any order and one at a time, and follows up where an answer is vague.`,
+      `The Dean still wants to find out ${open.map(q => wants[q]).join('; ') || 'nothing more than what is still unanswered'}. He takes these as they come up, in any order and one at a time, and follows up where an answer is vague.`,
       'Stop as soon as he has asked something or the reader has something to answer. Once nothing is left to find out, he asks, once, whether there is anything they want to add before he decides, and stops there. He does not give or hint at a decision yet. He will decide right here at his desk, so he never says that he will step away, adjourn or think it over, and nobody leaves.',
-      `For ${answerField}, judge only what the reader's action has just said${before.length ? ` and what they said before it, which nobody has answered yet (${before.map(text => `"${text}"`).join(', ')})` : ''}, against WHAT IS TRUE and the scene so far. One entry for each of these it settles: ${questions.map(q => `${q} (${asks[q]})`).join(', ')}. honest: a real answer that fits what is true, however bad it makes them look. lie: it goes against what is true. dodged: the reader refuses, changes the subject or walks off, or is still vague after the Dean has pressed the point once. Taking back an earlier lie makes it honest. Leave out what was not talked about or is still being asked, and return [] if nothing is settled. What anybody else says never counts, so one that only somebody else has answered is still open.`,
+      `For ${answerField}, judge only what the reader's action has just said${before.length ? ` and what they said before it, which nobody has answered yet (${before.map(text => `"${text}"`).join(', ')})` : ''}, against WHAT IS TRUE and the scene so far. One entry for each of these it settles: ${questions.map(q => `${q} (${wants[q]})`).join(', ')}. honest: a real answer that fits what is true, however bad it makes them look. lie: it goes against what is true. dodged: the reader refuses, changes the subject or walks off, or is still vague after the Dean has pressed the point once. Taking back an earlier lie makes it honest. Leave out what was not talked about or is still being asked, and return [] if nothing is settled. What anybody else says never counts, so one that only somebody else has answered is still open.`,
       `For ${lastField}, return true only if, in this reply, he asks for what they want to add before he decides. Whatever ${answerField} still leaves open then counts as dodged, so he does not ask that while he could still get an answer.`
     )
-    if (called.length) {
+    if (testable) {
+      fields[denialField] = { type: 'string', enum: ['none', ...denials] }
+      fields[sideField] = { type: 'string', enum: ['none', ...sides] }
+      turn.push(
+        `Only if the reader has said that they are not the father: the Dean takes no side. He turns to ${her}, who answers that in her own way and may contradict the reader, back them or say nothing, whichever fits her and how things stand between the two: on this alone she may keep to something other than WHAT IS TRUE. Then he says that words will not settle it, that Student Health can do a DNA test during a pregnancy, and asks both for a yes, which he can force from neither. It is the one thing he would put his decision off for. ${her} agrees or not as she really would. Nobody says what a test would show. Once both have said yes, that is all he needs today: he asks, once, whether there is anything they want to add, and stops there. If the reader has denied nothing, nobody brings up a test or doubts who the father is.`,
+        `For ${denialField}, where that stands once this reply is over: none where the reader has never denied being the father, denied where they have and an answer to the test is still missing, agreed where the reader has said yes to the test in their own words and ${her} has too, refused where the reader will not take it, hers where the reader would and ${her} will not, owned where the reader has taken the denial back. Denying it is judged here alone, and never in ${answerField}.`,
+        `For ${sideField}, how ${her} has answered the denial in this reply: backs, against or silent, and none where it did not come up.`
+      )
+    }
+    if (called.length && !second) {
       fields[hersField] = { type: 'string', enum: ['none', ...hersWays] }
       fields[blameField] = { type: 'string', enum: ['none', ...blames] }
       turn.push(
@@ -289,7 +339,8 @@ export function replyLanded({ reply, spot, at }: SceneReplyLanded) {
     ? [{ question: one.question as Question, mark: one.answer as Mark }] : [])
   stage.set({ ...now, hearing: { ...now.hearing, notes: [...now.hearing.notes, {
     at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) ? { read: true as const } : {}), ...(reply[lastField] === true ? { last: true as const } : {}),
-    ...(hersWays.some(one => one === reply[hersField]) ? { hers: reply[hersField] as Hers } : {}), ...(blames.some(one => one === reply[blameField]) ? { blame: reply[blameField] as Blame } : {})
+    ...(hersWays.some(one => one === reply[hersField]) ? { hers: reply[hersField] as Hers } : {}), ...(blames.some(one => one === reply[blameField]) ? { blame: reply[blameField] as Blame } : {}),
+    ...(denials.some(one => one === reply[denialField]) ? { denial: reply[denialField] as Denial } : {}), ...(sides.some(one => one === reply[sideField]) ? { side: reply[sideField] as Side } : {})
   }] } })
 }
 
@@ -330,7 +381,7 @@ export const slotExpels: ModHooks['slotExpels'] = ctx => {
 
 /** Whether somebody whose hearing the reader is not called to is let stay. */
 function aloneStays(carrier: string, date: number): boolean {
-  return seededRand(`${id}:hearing:v1:${gameFacts().playthroughId}:${relationships.read().term}:${carrier}:${date}`)() < staysAlone
+  return !!relationships.read().cases[carrier]?.test || seededRand(`${id}:hearing:v1:${gameFacts().playthroughId}:${relationships.read().term}:${carrier}:${date}`)() < staysAlone
 }
 
 const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
@@ -352,12 +403,15 @@ export function hearingReport(ctx: SlotReport): SceneLine[] {
   const state = relationships.read()
   const hearing = atHearing()
   const called = calledIn(hearing?.carriers ?? [])
+  const second = again(hearing?.carriers ?? [], date, state)
   const absent = missed(ctx)
   const alone = time === 0 ? heldOn(date, false).filter(carrier => has(state.told, carrier)) : []
   const last = lastDays(toldToLeave(date), date)
   const lastDay = (carrier: string) => has(last, carrier) ? ` Her last day is ${longDate(last[carrier], clock()!.season)}.` : ''
   return [
-    ...(hearing ? [expels(hearing) ? status(!called.length ? 'The Dean has expelled you.' : herGoes(hearing) ? `The Dean has expelled you and ${called.map(nameOf).join(' and ')}.`
+    ...(hearing ? [putsOff(hearing) ? status('The Dean will decide once there is a DNA test. The pregnancy is registered.')
+      : second && !expels(hearing) ? status('The Dean let you stay, and what you told him the first time goes on your record.', 'positive')
+      : expels(hearing) ? status(!called.length ? 'The Dean has expelled you.' : herGoes(hearing) ? `The Dean has expelled you and ${called.map(nameOf).join(' and ')}.`
       : `The Dean has expelled you. ${called.map(nameOf).join(' and ')} can stay, and the pregnancy is registered.`, 'negative')
       : onlyHers(hearing).length ? status(`The Dean let you stay, but not everybody was as lucky.${called.map(carrier => ` ${nameOf(carrier)} has to leave VU.${lastDay(carrier)}`).join('')}`, 'negative')
       : status('The Dean let you stay. The pregnancy is registered, and the hearing goes on your record.', 'positive')]
@@ -396,20 +450,29 @@ export function settleHearings(ctx: SlotSettled) {
   const alone = heldOn(date, false)
   const absent = missed(ctx)
   if (!hearing && !alone.length && !absent.length) return
+  const backs = hearing?.notes.findLast(note => note.side)?.side === 'backs'
   const cases = { ...state.cases }
   const decisions = { ...state.decisions }
   const record = { ...state.record }
   for (const carrier of [...kept, ...alone]) {
     if (!has(state.pregnancies, carrier)) continue
-    if (kept.includes(carrier) ? carrier === reader || !leaves.includes(carrier) : aloneStays(carrier, date)) {
+    if (state.cases[carrier]?.test) {
+      delete cases[carrier]
+    } else if (kept.includes(carrier) ? carrier === reader || !leaves.includes(carrier) : aloneStays(carrier, date)) {
       decisions[carrier] = { what: 'register', along: daysAlong(state, carrier, date) ?? 0, known: carrier === reader || has(state.told, carrier) }
       record[carrier] = true
-      delete cases[carrier]
+      if (hearing && kept.includes(carrier) && putsOff(hearing)) cases[carrier] = putOff(cases[carrier], date, before.calendar.season, backs)
+      else delete cases[carrier]
     } else cases[carrier] = { ...cases[carrier], verdict: 'out' }
   }
   const confided = { ...state.confided }
   if (hearing?.with && hearing.carriers.includes(reader)) confided[hearing.with] ??= formatNumericGameDate(date, before.calendar.season)
   relationships.set({ ...state, cases, decisions, record, confided, ...(hearing ? { sat: { on: date } } : {}), fate: fateOf(hearing, absent, date) })
+  if (!hearing || backs || !hearing.notes.some(({ denial }) => denial && denial !== 'owned')) return
+  const owned = denialIn(hearing) === 'owned'
+  for (const carrier of calledIn(hearing.carriers)) {
+    addMemory(id, carrier, { date, type: owned ? 'disliked' : 'hated', desc: `the reader told the Dean, in front of her, that they are not the father of her baby${owned ? ', and only then took it back' : ''}` })
+  }
 }
 
 /** Keeps a post made of the hearing itself off the feed. */
@@ -421,6 +484,7 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = filing => {
 
 /** What an opening is told of a hearing that is due, or has just been held. */
 export function openingBlock(date: number, time: number): string {
+  if (time === 0 && again(heldOn(date, true), date, relationships.read())) return 'HEARING\nThe reader has a second hearing with the Dean of Students at 10 this morning, over having told him that they are not the father of a baby. It has not happened yet. Let the narration touch on it in a line, without saying how it will go.\n\n'
   if (time === 0 && heldOn(date, true).length) return 'HEARING\nThe reader has a hearing with the Dean of Students at 10 this morning, over a pregnancy that was never registered. It has not happened yet. Let the narration touch on it in a line, without saying how it will go.\n\n'
   // Written while the morning is still being settled, so what it came to is said here.
   const leaving = time === 1 ? toldToLeave(date) : []

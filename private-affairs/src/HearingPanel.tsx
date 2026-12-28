@@ -24,7 +24,7 @@ export function HearingPanel({ theme, onClose }: GameModalProps) {
   }
   return createPortal(<div className="vu-veil" data-theme={theme} {...overlayProps}>
     <section className="pa-items vu-paper pa-hearing" role="dialog" aria-modal="true" aria-label="Your hearing">
-      <h2>Your hearing is at 10 this morning</h2>
+      <h2>Your {carriers.some(carrier => state.cases[carrier].test) ? 'second hearing' : 'hearing'} is at 10 this morning</h2>
       <p>The Dean is expecting you in his office. You may bring one person to speak for you.{called.length > 0 && ` ${called.join(' and ')} ${called.length > 1 ? 'have' : 'has'} been called in too, and will come with you.`}</p>
       <button type="button" className="vu-btn vu-btn--quiet" onClick={() => { go() }}>{called.length ? 'Bring nobody else' : 'Go alone'}</button>
       {companions(now.date, carriers, state).map(({ npc, note, free }) =>

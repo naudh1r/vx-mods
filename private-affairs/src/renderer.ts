@@ -18,6 +18,8 @@ import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
 import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, justThere, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
+import { ProofOpener, ProofPanel } from './ProofPanel'
+import { proofPanel } from './proof'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -79,7 +81,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(GoodbyeOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(HearingOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props))
 }
 
 registerHooks(id, {
@@ -118,7 +120,7 @@ registerHooks(id, {
   stageLayer: StageLayer,
   landingTool: GoodbyeTool,
   hangoutCheck,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [goodbyePanel]: GoodbyePanel },
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   stuffCards,
   requests: { dm: (request, ctx) => askPlace(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),

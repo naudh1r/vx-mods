@@ -226,14 +226,20 @@ export type Knower = { on: number; said: number; from?: string; father?: true; q
 /** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know. */
 export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true }
 /** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too, `seen` whom they have shown it to. */
-export type Letter = { kind: 'warning' | 'notice'; on: number; reader?: true; read?: true; seen?: string[] }
+export type Letter = { kind: 'warning' | 'notice' | 'test' | 'result'; on: number; reader?: true; read?: true; seen?: string[] }
 /**
  * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
  * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
  * stands only while its letters going would tell the reader something nobody has. `verdict` is that
- * a hearing has decided she has to leave.
+ * a hearing has decided she has to leave, and `test` the DNA test it was put off for.
  */
-export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true; verdict?: 'out' }
+export type Case = { letters: Letter[]; until: number; late?: true; hearing?: number; answered?: true; closed?: true; verdict?: 'out'; test?: Test }
+/**
+ * A DNA test, agreed to `on` the day the reader denied being the father. A sample is taken until `by`; `given` is the day the
+ * reader gave theirs, `refused` that they would not or let the time pass, `told` that they have owned up
+ * since and `backed` that she had backed the denial. `hearing` is the day of the second hearing.
+ */
+export type Test = { on: number; by: number; given?: number; refused?: true; told?: true; backed?: true; hearing?: number }
 /**
  * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, `apart`
  * being both expelled with the reader having put it on her, who had
@@ -269,13 +275,19 @@ function rumor(v: unknown): v is Rumor {
 function letter(v: unknown): v is Letter {
   if (!v || typeof v !== 'object') return false
   const { kind, on, reader, read, seen } = v as Letter
-  return (kind === 'warning' || kind === 'notice') && Number.isSafeInteger(on) && flag(reader) && flag(read)
+  return ['warning', 'notice', 'test', 'result'].includes(kind) && Number.isSafeInteger(on) && flag(reader) && flag(read)
     && (seen === undefined || (Array.isArray(seen) && seen.every(one => typeof one === 'string')))
+}
+function dnaTest(v: unknown): v is Test {
+  if (!v || typeof v !== 'object') return false
+  const { on, by, given, refused, told, backed, hearing } = v as Test
+  return Number.isSafeInteger(on) && Number.isSafeInteger(by) && optional(given) && optional(hearing) && [refused, told, backed].every(flag)
 }
 function openCase(v: unknown): v is Case {
   if (!v || typeof v !== 'object') return false
-  const { letters, until, hearing, answered, late, closed, verdict } = v as Case
+  const { letters, until, hearing, answered, late, closed, verdict, test } = v as Case
   return Array.isArray(letters) && letters.length > 0 && letters.every(letter) && Number.isSafeInteger(until) && optional(hearing) && [answered, late, closed].every(flag) && (verdict === undefined || verdict === 'out')
+    && (test === undefined ? letters.every(({ kind }) => kind !== 'test' && kind !== 'result') : dnaTest(test) && (test.hearing !== undefined || letters.every(({ kind }) => kind !== 'result')))
     && (hearing !== undefined || letters.every(({ kind }) => kind !== 'notice'))
 }
 

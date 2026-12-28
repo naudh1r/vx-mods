@@ -424,6 +424,13 @@ letter. Spending the morning on anything else is not going, and that means expul
   With all three marked, or after eight turns, the mod decides and the Dean says it in his own words. Two bad answers expel, one
   at a second hearing, and whoever came along makes up for one. Anything never answered is dodged. Otherwise the pregnancy is
   registered there and the hearing stays on the record.
+- **Denying it.** A player called in as the father may say that they are not. She backs them, contradicts them or says nothing, and the
+  Dean offers a DNA test, which takes a yes from both. With both, nothing is decided about the player that day and the pregnancy is
+  registered; a denial left standing counts as one bad answer, turning the test down as two, and hers to refuse as none. There are
+  three weekday mornings to give a sample at Student Health, with a window on the last, and letting them pass is refusing. The result
+  comes a week later by letter and calls a second hearing, over the denial alone. Until it comes, *Tell the truth* on the Dean's
+  letter calls it all off. She remembers being denied unless she had backed it. No test is offered where the result would come after
+  the last day of classes, or to a player who carries; a denial is then a lie like any other.
 - **Whoever was called in too.** The Dean decides about her apart. If the player is expelled, she can stay, unless she gave him no
   straight answer or the player put it all on her; taking the blame speaks for her. If the player stays, she goes on the same terms: see part 2A.
 - **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if

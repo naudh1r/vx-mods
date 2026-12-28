@@ -4,6 +4,7 @@ import { clinic, clinicExam } from './clinic'
 import { daysAlong } from './conception'
 import { expecting } from './expecting'
 import { relationships, type State } from './preferences'
+import { calledFor, sampleDue } from './proof'
 
 /** Check-ups at Student Health of whoever carries the reader's child and is still at the university. */
 
@@ -38,7 +39,7 @@ export function asksAlong(date: number, time: number, state: State = relationshi
   const next = date + 1
   if (time !== 1 || next % 7 > 4 || next >= lastMorning || readerCommitment(next, 0)) return undefined
   if (clock()?.season === 'spring' && next >= springBreak[0] && next < springBreak[1]) return undefined
-  if (Object.values(state.cases).some(({ hearing }) => hearing === next)) return undefined
+  if (sampleDue(next, state) || Object.values(state.cases).some(own => calledFor(own) === next)) return undefined
   const since = (charId: string) => (daysAlong(state, charId, next) ?? 0) - (Object.hasOwn(state.visits, charId) ? state.visits[charId] : state.decisions[charId].along - checkEvery + 2)
   return Object.keys(state.decisions).filter(charId => {
     const info = characterInfo(charId)

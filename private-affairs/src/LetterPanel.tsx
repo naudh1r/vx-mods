@@ -5,6 +5,7 @@ import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
 import { letterBy, lettersOf, longDate, openLetter, paragraphs, stands } from './letters'
 import { relationships } from './preferences'
+import { calls, mayOwnUp, ownUp, testStatus } from './proof'
 
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
   const now = useClock()
@@ -25,7 +26,8 @@ export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
         <p>Sincerely,</p>
       </div>
       <span className="pa-letter-sign">Dean of Students</span>
-      {letter.kind === 'notice' && dueNow(state).includes(carrier) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { onClose(); setTimeout(() => { openPanel(hearingPanel) }, 0) }}>Go to the hearing</button>}
+      {calls(letter, own) && dueNow(state).includes(carrier) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { onClose(); setTimeout(() => { openPanel(hearingPanel) }, 0) }}>Go to the hearing</button>}
+      {letter.kind === 'test' && mayOwnUp(own, now.date) && <button className="vu-btn vu-btn--primary vu-paper pa-letter-go" onClick={() => { ownUp(carrier, now.date) }}>Tell the truth</button>}
       <button className="vu-btn vu-btn--primary vu-paper pa-letter-close" onClick={onClose}>Close</button>
     </article>
   </div>, host)
@@ -54,6 +56,8 @@ export function LetterStatus({ Status, date }: ScreenSlotProps['landingStatus'])
   const letters = lettersOf(date, state)
   if (!now || !letters.length) return null
   if (letters.some(({ letter }) => !letter.read)) return <Status>Unread letter</Status>
-  const hearing = letters.findLast(one => one.letter.kind === 'notice' && one.own.hearing! >= date && stands(one, state))?.own.hearing
+  const test = letters.flatMap(({ own }) => testStatus(own, date, now.season) ?? [])
+  if (test.length) return <Status>{`${test[0]} ${formatNumericGameDate(test[1] as number, now.season)}`}</Status>
+  const hearing = letters.findLast(one => one.letter.kind === 'notice' && !one.own.test && one.own.hearing! >= date && stands(one, state))?.own.hearing
   return hearing === undefined ? null : <Status>{`Hearing ${formatNumericGameDate(hearing, now.season)}`}</Status>
 }

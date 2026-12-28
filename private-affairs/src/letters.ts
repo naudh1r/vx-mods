@@ -4,6 +4,7 @@ import { daysAlong, reader } from './conception'
 import { hasNews, mayEnd } from './decide'
 import { id } from './mod'
 import { relationships, type Case, type Letter, type State } from './preferences'
+import { calledFor, stepTest, testGist, testParagraphs } from './proof'
 import { isOut } from './rumors'
 
 /** What the Dean's office does about a pregnancy campus talks of and nobody has registered. */
@@ -16,7 +17,7 @@ const ahead = 3
 /** Letters are out two mornings after what calls for them, so the opening of that day can tell of one. */
 const post = 2
 /** The last day of classes: a hearing that would fall later is never called. */
-const lastDay = 108
+export const lastDay = 108
 /** Days along from which registering is late. */
 const lateFrom = 56
 /** How many have to name the father before the office does. */
@@ -77,6 +78,12 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
     const own = carrier === reader
     const old = has(cases, carrier) ? cases[carrier] : undefined
     const along = daysAlong(state, carrier, date)
+    // No two hearings share a morning, so nobody answers for another's case.
+    const taken = Object.entries(cases).flatMap(([other, one]) => other !== carrier ? calledFor(one) ?? [] : [])
+    if (old?.test && !old.closed && has(state.pregnancies, carrier)) {
+      cases[carrier] = stepTest(old, date, season, taken)
+      continue
+    }
     const registered = has(state.decisions, carrier) && state.decisions[carrier].what === 'register'
     if (registered || !has(state.pregnancies, carrier)) {
       if (old && !old.closed && registered && latest(carrier, date, state) && (along ?? 0) >= lateFrom) record[carrier] = true
@@ -97,8 +104,6 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       cases[carrier] = { until, letters: [{ kind: 'warning', on, ...to }], ...((along ?? 0) + until - date >= lateFrom ? { late: true } : {}) }
     } else if (held.hearing === undefined && date >= held.until) {
       const on = officeDay(date + post, season)
-      // No two hearings share a morning, so nobody answers for another's case.
-      const taken = Object.entries(cases).flatMap(([other, one]) => other !== carrier && one.hearing !== undefined ? [one.hearing] : [])
       let hearing = hearingDay(on + ahead, season)
       while (taken.includes(hearing)) hearing = hearingDay(hearing + 1, season)
       if (hearing > lastDay) {
@@ -134,7 +139,9 @@ function answerAlone(carrier: string, date: number) {
 export function gist(carrier: string, letter: Letter, date: number, season: Season): string | undefined {
   const { until, hearing, late, closed, verdict } = relationships.read().cases[carrier]
   if (verdict) return `the hearing was ${hearing! < 0 ? 'last semester' : `on ${longDate(hearing!, season)}`}, and the Dean decided that she has to leave the university. ${has(relationships.read().away, carrier) ? `Her last day ${relationships.read().away[carrier].last < date ? 'was' : 'is'} ${relationships.read().away[carrier].last < 0 ? 'last semester' : longDate(relationships.read().away[carrier].last, season)}` : 'Her last day is not set yet'}`
-  if (closed || (hearing !== undefined && date > hearing)) return undefined
+  if (closed) return undefined
+  if (relationships.read().cases[carrier].test) return testGist(relationships.read().cases[carrier], date, season)
+  if (hearing !== undefined && date > hearing) return undefined
   if (letter.kind === 'warning' && date > until) return 'the time it gave to register the pregnancy has passed, and nothing more has been heard'
   return letter.kind === 'warning'
     ? `the pregnancy is not registered with Student Health, and unless it is by ${longDate(until, season)}, ${late ? 'which is accepted late and goes on her record' : 'which is still in time'}, there will be a hearing`
@@ -176,7 +183,8 @@ export const stuffCards: ModHooks['stuffCards'] = () => {
     emoji: '✉️',
     description: !letter.read ? 'From the Office of the Dean of Students. You haven’t opened it yet.'
       : !stands({ carrier, own }) ? 'This has been settled.'
-      : letter.kind === 'warning' ? `Register by ${longDate(own.until, now.season)}.` : `Hearing on ${longDate(own.hearing!, now.season)} at 10:00 a.m.`,
+      : letter.kind === 'warning' ? `Register by ${longDate(own.until, now.season)}.` : letter.kind === 'test' ? `Give your sample by ${longDate(own.test!.by, now.season)}.`
+      : `${letter.kind === 'result' ? 'Second hearing' : 'Hearing'} on ${longDate(letter.kind === 'result' ? own.test!.hearing! : own.hearing!, now.season)} at 10:00 a.m.`,
     from: `Came ${formatNumericGameDate(letter.on, now.season)}`,
     word: 'Read',
     onUse: () => { openLetter(carrier, at) }
@@ -185,6 +193,7 @@ export const stuffCards: ModHooks['stuffCards'] = () => {
 
 /** What a letter says, a paragraph each. It never says whose pregnancy it is. */
 export function paragraphs(carrier: string, letter: Letter, own: Case, season: Season): string[] {
+  if (letter.kind === 'test' || letter.kind === 'result') return testParagraphs(letter, own, season)
   const mine = carrier === reader
   const until = longDate(own.until, season)
   if (letter.kind === 'warning') {

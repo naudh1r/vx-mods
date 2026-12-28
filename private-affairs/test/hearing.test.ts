@@ -7,6 +7,8 @@ import { charKeyOf } from '@shared/types'
 import { reader } from '../src/conception'
 import { companions, dueNow, fateOf, heldOn } from '../src/hearing'
 import { id } from '../src/mod'
+import { lettersOf } from '../src/letters'
+import { giveSample, mayOwnUp, ownUp, refuseSample, sampleDue } from '../src/proof'
 import { relationships, type State } from '../src/preferences'
 import { stage, type Mark } from '../src/stage'
 import '../src/renderer'
@@ -154,7 +156,7 @@ it('asks for marks only while he still listens, and lets the scene end only once
   expect([has(['end_scene']), sceneStaging()]).toEqual([['end_scene'], null])
   sit(carrier)
   expect(has(['end_scene'])).toEqual([])
-  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers', 'hearingLastWord', 'hearingHers', 'hearingBlame'])
+  expect(has(['summary', 'end_scene'])).toEqual(['summary', 'hearingAnswers', 'hearingLastWord', 'hearingDenial', 'hearingHerSide', 'hearingHers', 'hearingBlame'])
   const line = ask(['summary', 'end_scene']).schema.schema.properties.lines.items
   expect(line.properties.speaker.enum).toContain(sceneStaging()!.voices![0].name)
   expect(line.required).toEqual(['speaker', 'bg', 'text'])
@@ -210,4 +212,61 @@ it('lets the father go with her only where he came along and loves her', () => {
   const hearing = (by?: string) => ({ carriers: [reader], notes: [], ...(by ? { with: by } : {}) })
   expect([fateOf(hearing('bea'), [], day), fateOf(hearing('ann'), [], day), fateOf(hearing(), [], day), fateOf(undefined, [reader], day), fateOf(undefined, [], day)].map(one => one?.kind))
     .toEqual(['father', 'alone', 'alone', 'missed', undefined])
+})
+
+it('puts the decision off for a DNA test both agree to, and calls the reader back over it', () => {
+  const deny = (hearingDenial: string, more: object = {}, answers = honest) => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot: 'continue', cast: [] } as never,
+    reply: { deanMood: 'stern', hearingDenial, hearingAnswers: answers.map(([question, answer]) => ({ question, answer })), ...more } })
+  const verdict = (denial: string, by?: string) => { sit(start(false), by); deny(denial); return out() }
+  expect([verdict('denied'), verdict('refused'), verdict('refused', 'bea'), verdict('hers'), verdict('owned'), verdict('agreed')]).toEqual([false, true, false, false, false, false])
+  // Agreed to, nothing is held against anybody yet, and she is registered.
+  const agreed = () => {
+    sit(start(false))
+    deny('denied', {}, [])
+    deny('agreed', { hearingHers: 'evasive' }, [['knew', 'lie'], ['why', 'lie']])
+    expect(out()).toBe(false)
+    slotSettled(ctx(), spendPackage)
+    stage.set({ item: null })
+  }
+  const go = (date: number, time: 0 | 1) => { useGameStore.setState({ date, time }) }
+  const evenings = (from: number, to: number) => { for (let date = from; date <= to; date++) { go(date, 1); slotSettled(ctx(), spendPackage) } }
+  const own = () => state().cases.ann
+  agreed()
+  // The Dean's day is a Monday, so the three mornings are the days after it.
+  expect([state().decisions.ann.what, own().test]).toEqual(['register', { on: day, by: day + 3 }])
+  go(day + 1, 0)
+  expect([sampleDue(day), sampleDue(day + 1), sampleDue(day + 3), sampleDue(day + 4)]).toEqual([undefined, 'ann', 'ann', undefined])
+  giveSample('ann', day + 1)
+  evenings(day + 1, day + 8)
+  expect([own().test!.hearing, lettersOf(day + 9).at(-1)!.letter]).toEqual([day + 9, { kind: 'result', on: day + 8, reader: true }])
+  const saved = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave(saved, playthroughRecord({ playerPronouns: 'he' }), game().characters)
+  expect(own().test!.given).toBe(day + 1)
+  go(day + 9, 0)
+  expect([dueNow(), out()]).toEqual([['ann'], true])
+  // One bad answer is enough by now, and she has nothing left to lose.
+  sit('ann')
+  say([['knew', 'lie'], ['why', 'honest'], ['hush', 'honest']])
+  expect([out(), fateOf(stage.read().hearing, [], day + 9)?.kind]).toEqual([true, 'behind'])
+  sit('ann')
+  say(honest)
+  slotSettled(ctx(), spendPackage)
+  expect(state()).toMatchObject({ cases: {}, decisions: { ann: { what: 'register', along: day } } })
+  // Nobody showing up for it, by choice or not, is called back all the same.
+  for (const refuses of [true, false]) {
+    agreed()
+    go(day + 1, 0)
+    if (refuses) refuseSample('ann')
+    evenings(day + 1, day + 4)
+    expect(own().test).toMatchObject({ refused: true, hearing: refuses ? day + 3 : day + 8 })
+  }
+  // Owning up in time calls it off.
+  agreed()
+  go(day + 1, 0)
+  giveSample('ann', day + 1)
+  evenings(day + 1, day + 3)
+  expect([mayOwnUp(own(), day + 7), mayOwnUp(own(), day + 8)]).toEqual([true, false])
+  ownUp('ann', day + 4)
+  evenings(day + 4, day + 10)
+  expect(state().cases).toEqual({})
 })
