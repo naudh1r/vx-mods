@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
-import { formatNumericGameDate, gestures, interludeNow, lift, openPanel, panelUnderTab, press, TitleTab, useClock, useGameFacts, useModalShell, veilIn, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { formatNumericGameDate, gestures, interludeNow, lift, openPanel, panelUnderTab, press, TitleTab, useClock, useGameFacts, useModalShell, useReaderPromptText, veilIn, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
 import { aboutWhom, letterBy, lettersOf, longDate, mail, mailPanel, openLetter, paragraphs, stands } from './letters'
 import { relationships } from './preferences'
 import { calls, mayOwnUp, ownUp, reply, testStatus } from './proof'
 
+/** The reader's name as an official letter has it. A mod is only told the first one, but what the writer is told of them has both. */
+function useFullName(): string {
+  const { readerName } = useGameFacts()
+  const told = useReaderPromptText() ?? ''
+  const from = told.indexOf(` named ${readerName} `)
+  const to = told.indexOf(', a ', from)
+  return from < 0 || to < 0 ? readerName : told.slice(from + ' named '.length, to).trim()
+}
+
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
   const now = useClock()
-  const { readerName } = useGameFacts()
+  const readerName = useFullName()
   const state = relationships.use()
   const found = now && letterBy(arg, now.date, state)
   const [writing, setWriting] = useState(false)
@@ -23,7 +32,7 @@ export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
         <p className="pa-letter-date">{longDate(now.date, now.season)}</p>
         <p>Dear Dean,</p>
         {reply(carrier, own).map(text => <p key={text}>{text}</p>)}
-        <p>{readerName}</p>
+        <p>Sincerely,<br />{readerName}</p>
       </div>
       <p className="pa-reply-note">Once you send it, the test is called off and there is no second hearing.</p>
       <div className="pa-reply-answers">
