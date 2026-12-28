@@ -74,7 +74,7 @@ export function MailTool({ Tool, visible }: ScreenSlotProps['landingTool']) {
   if (!visible || !letters.length || interludeNow()) return null
   const fresh = letters.filter(({ letter }) => !letter.read).length
   return <Tool label={`Letters from the Dean${fresh ? `, ${fresh} new` : ''}`} onClick={() => { if (letters.length > 1) openPanel(mailPanel); else openLetter(letters[0].carrier, letters[0].at) }}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
+    <span className="pa-mail" aria-hidden="true">✉️</span>
     {fresh > 0 && <span className="vu-tile-badge pa-mail-new">{fresh}</span>}
   </Tool>
 }
