@@ -6,9 +6,9 @@ import { habits, relationships, type Habit } from './preferences'
 const rest = ' What the scene shows always comes first, and your partner can say no.'
 /** The mark of each choice, what it comes down to, and the whole of it. */
 const choices: Record<Habit, { mark: string; short: string; hint: string }> = {
-  ask: { mark: '💬', short: 'Only what the scene shows', hint: 'Only what the scene shows is recorded.' },
+  ask: { mark: '💬', short: 'The scene decides', hint: 'Only what the scene shows is recorded.' },
   condoms: { mark: '🛡️', short: 'Uses one of yours', hint: `If a scene never mentions protection, one of your condoms is used.${rest}` },
-  without: { mark: '🔥', short: 'If your partner is fine with it', hint: `If a scene never mentions protection, it counts as unprotected when your partner is fine with that.${rest}` }
+  without: { mark: '🔥', short: 'If they’re okay with it', hint: `If a scene never mentions protection, it counts as unprotected when your partner is fine with that.${rest}` }
 }
 
 export function HabitSetting() {

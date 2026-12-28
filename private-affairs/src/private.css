@@ -25,13 +25,14 @@
 .vu-bb-scroll:has(.pa-owned) > .vu-bb-me { display: none; }
 
 /* The card My stuff draws, at the size of the tiles around it. */
-.pa-owned, .pa-encounters { gap: 22px 26px; margin-bottom: 12px; }
-.pa-owned .vu-item, .pa-encounters .vu-item, .pa-choice .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
-.pa-owned .vu-item-pocket, .pa-choice .vu-item-pocket { font-size: 44px; }
-.pa-owned .vu-item-name, .pa-encounters .vu-item-name, .pa-choice .vu-item-name { font-size: 17px; }
-.pa-encounters .vu-item-body { justify-content: center; gap: 4px; }
-.pa-encounters .vu-arch { width: 58px; height: 70px; margin-left: 12px; background: var(--vu-surface); }
-.pa-owned .vu-item-foot { min-height: 0; }
+.pa-owned, .pa-encounters { gap: 18px 22px; margin-bottom: 12px; }
+.pa-owned .vu-item, .pa-encounters .vu-item, .pa-choice .vu-item { --item-pocket: 80px; --paper-face: var(--vu-recessed); --paper-offset: 6px 5px; min-height: 76px; padding: 9px 16px 9px 0; }
+.pa-owned .vu-item-pocket, .pa-choice .vu-item-pocket { font-size: 34px; }
+.pa-owned .vu-item-name, .pa-encounters .vu-item-name, .pa-choice .vu-item-name { font-size: 16px; line-height: 1.25; }
+:is(.pa-owned, .pa-encounters, .pa-choice) .vu-item-body { justify-content: center; gap: 2px; }
+:is(.pa-encounters, .pa-choice) .vu-item-desc { font-size: 14px; line-height: 1.35; }
+.pa-encounters .vu-arch { width: 46px; height: 56px; margin-left: 10px; background: var(--vu-surface); }
+.pa-owned .vu-item-foot { min-height: 0; margin-top: 0; padding-top: 0; }
 .pa-choice [aria-pressed='true'] { --paper-face: var(--vu-accent); --paper-shadow: var(--vu-accent-shadow); }
 
 .pa-owned:empty::before {
@@ -105,14 +106,13 @@
 .pa-habit-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 22px 26px;
+  gap: 18px 22px;
   margin-top: 14px;
 }
 
 .pa-choice { position: relative; display: grid; }
 .pa-choice .vu-item { border-block: 0; border-inline: 0; text-align: left; cursor: pointer; }
 .pa-choice .vu-item:disabled { opacity: 0.6; cursor: default; }
-.pa-choice .vu-item-body { justify-content: center; gap: 4px; }
 .pa-choice [aria-pressed='true'] :is(.vu-item-name, .vu-item-desc) { color: var(--vu-accent-ink); }
 
 /* The whole of a choice, over what is below it for as long as the card is pointed at. */
