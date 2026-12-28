@@ -157,7 +157,7 @@ export function settleAway(ctx: SlotSettled) {
       put(who, { stand: choice, ...(choice === 'over' ? { left: date } : {}) })
       if (now || choice === 'over') change(who, { ...(now ? { now } : {}), ...(choice === 'over' ? { parted: true, quiet: true } : {}) })
       addMemory(id, who, { date, ...(choice === 'over' ? { type: 'disliked' as const, desc: 'the reader let her go on the night she had to leave' }
-        : { type: 'liked' as const, desc: 'the reader came to the tram stop and promised to come out to see her every Saturday' }) })
+        : { type: 'liked' as const, desc: 'the reader came to the tram stop and promised to be there for her' }) })
     }
   }
   for (const charId of unseen(ctx, relationships.read())) {
