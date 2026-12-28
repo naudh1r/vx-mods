@@ -293,7 +293,7 @@ function blames(v: unknown): v is Blames {
 
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; choice?: Preference; told?: true; check?: number
-  decision?: What; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; talked?: true }
+  decision?: What; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -302,13 +302,13 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, choice, told, check, decision, news, readerTold, readerOver, others, how, talked } = effects
+  const { cycle, pills, choice, told, check, decision, news, readerTold, readerOver, others, how, fathers, talked } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision))
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
     && (readerOver === undefined || readerOver === true)
-    && flag(talked) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how))
+    && flag(talked) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
 }
 
 /** Saves from before every effect waited kept only that she told him. */

@@ -158,8 +158,8 @@ function choiceSaid(npc: Character, response: object, lines: readonly string[]):
 }
 
 /** What the reader told of their own, which anybody may hear. */
-const own = ({ readerTold, readerOver, others, how, talked }: Effects): Effects =>
-  ({ ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}) })
+const own = ({ readerTold, readerOver, others, how, fathers, talked }: Effects): Effects =>
+  ({ ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
 
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {

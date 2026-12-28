@@ -175,6 +175,13 @@ it('files whom the reader tells, of whose, and what they promised', () => {
   afterDmReply({ charId: 'bea', character: bea, reply: { messages: ['...'], [readerField]: true, [howField]: ['father'] } as never })
   expect(state().rumors[reader].who.bea).toMatchObject({ from: reader, father: true })
   expect(state().confided).toHaveProperty('bea')
+  // Two at once, and the father of both named only in a later text.
+  hers({})
+  set({ pregnancies: { ...state().pregnancies, cat: { since: 0, paused: 0, by: reader } }, told: { ann: '3/1', cat: '3/1' }, toldAt: { ann: 0, cat: 0 }, rumors: { ann: { who: { bea: knows({ on: 30, from: reader, seen: true }) } }, cat: { who: { bea: knows({ on: 30, from: reader, seen: true }) } } } })
+  const says = (how: string[]) => { afterDmReply({ charId: 'bea', character: bea, reply: { messages: ['...'], [howField]: how } as never }); return ['ann', 'cat'].map(one => state().rumors[one].who.bea.father) }
+  const word = (npc: typeof ann) => `father_${charKeyOf(npc.firstName, npc.lastName)}`
+  expect(says([])).toEqual([undefined, undefined])
+  expect(says([word(ann), word(cat)])).toEqual([true, true])
 })
 
 it('says once that everybody knows, stops at an ending, and starts afresh with the next', () => {

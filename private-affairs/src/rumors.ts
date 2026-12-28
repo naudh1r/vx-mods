@@ -194,6 +194,9 @@ export function sharedWith(carrier: string, cast?: readonly string[]): string {
 }
 
 /** Asks whom the reader told of whose pregnancy, and how. */
+/** The word a reply says a pregnancy's father has been named with. */
+const fatherOf = (carrier: string) => { const her = carrier === reader ? undefined : character(carrier); return `father_${her ? charKeyOf(her.firstName, her.lastName) : 'reader'}` }
+
 export function askRumors(request: StructuredRequest, cast: readonly Character[], text: string, dm = false): StructuredRequest {
   if (!mayBeAboutReader(text)) return request
   const state = relationships.read()
@@ -213,8 +216,11 @@ export function askRumors(request: StructuredRequest, cast: readonly Character[]
   }
   if (alone && speakable(state).some(carrier => carrier !== alone.charId)) {
     const { firstName: name } = alone
-    fields[howField] = { type: 'array', items: { type: 'string', enum: ['father', 'secret', 'knew'] } }
-    rules.push(`For ${howField}, list what holds in ${where} of a pregnancy the reader and ${name} talked about, other than one of ${name}'s own: father if the reader has said who the father is, secret if ${name} has agreed to keep it to themselves, knew if ${name} has let the reader see that ${name} had already heard of it. Otherwise return [].`)
+    // With more than one to talk of, a father is named for each of them.
+    const several = speakable(state).filter(carrier => carrier !== alone.charId)
+    const fathers = several.length > 1 ? several.map(fatherOf) : ['father']
+    fields[howField] = { type: 'array', items: { type: 'string', enum: [...fathers, 'secret', 'knew'] } }
+    rules.push(`For ${howField}, list what holds in ${where} of a pregnancy the reader and ${name} talked about, other than one of ${name}'s own: ${several.length > 1 ? `${fathers.join(', ')} for each one whose father the reader has named, all of them where the reader has said it of all` : 'father if the reader has said who the father is'}, secret if ${name} has agreed to keep it to themselves, knew if ${name} has let the reader see that ${name} had already heard of it. Otherwise return [].`)
   }
   return !rules.length ? request : { ...request, user: [request.user, ...rules].join('\n'), schema: { ...request.schema, schema: {
     ...request.schema.schema, properties: { ...properties, ...fields }, required: [...required, ...Object.keys(fields)]
@@ -222,7 +228,7 @@ export function askRumors(request: StructuredRequest, cast: readonly Character[]
 }
 
 /** What a reply says `npc` was told of others' pregnancies, and how. */
-export function rumorsSaid(npc: Character, response: object): Pick<Effects, 'others' | 'how'> {
+export function rumorsSaid(npc: Character, response: object): Pick<Effects, 'others' | 'how' | 'fathers'> {
   const state = relationships.read()
   const reply = response as Record<string, unknown>
   const rows: unknown = reply[othersField]
@@ -234,27 +240,29 @@ export function rumorsSaid(npc: Character, response: object): Pick<Effects, 'oth
       && rows.some(row => row?.who === key && row?.about === charKeyOf(her.firstName, her.lastName))
   })
   const how = (['father', 'secret', 'knew'] as const).filter(one => Array.isArray(flags) && flags.includes(one))
-  return { ...(others.length ? { others } : {}), ...(how.length ? { how } : {}) }
+  const fathers = speakable(state).filter(carrier => carrier !== npc.charId && Array.isArray(flags) && flags.includes(fatherOf(carrier)))
+  return { ...(others.length ? { others } : {}), ...(how.length ? { how } : {}), ...(fathers.length ? { fathers } : {}) }
 }
 
 /** Files that somebody was told, or what they said to it. */
-export function applyRumors(charId: string, { readerTold, others = [], how = [] }: Pick<Effects, 'readerTold' | 'others' | 'how'>, today: number) {
+export function applyRumors(charId: string, { readerTold, others = [], how = [], fathers = [] }: Pick<Effects, 'readerTold' | 'others' | 'how' | 'fathers'>, today: number) {
   const state = relationships.read()
   const open = speakable(state)
   const told = [...(readerTold ? [reader] : []), ...others].filter(carrier => open.includes(carrier) && carrier !== charId)
   const known = open.filter(carrier => carrier !== charId && (heardOf(charId, carrier, state) || told.includes(carrier)))
   // Naming a father says whose only where one pregnancy can be meant.
-  const meant = told.length ? told : known
-  if (!meant.length || (!told.length && !how.length)) return
+  const about = told.length ? told : known
+  const meant = [...about, ...known.filter(carrier => fathers.includes(carrier) && !about.includes(carrier))]
+  if (!meant.length || (!told.length && !how.length && !fathers.length)) return
   const said = (one: How) => how.includes(one)
   const rumors = { ...state.rumors }
   for (const carrier of meant) {
     const held = has(rumors, carrier) && !rumors[carrier].over ? rumors[carrier] : undefined
     const was = held && has(held.who, charId) ? held.who[charId] : undefined
-    const father = was?.father || state.pregnancies[carrier]?.by === charId || (said('father') && meant.length === 1)
+    const father = was?.father || state.pregnancies[carrier]?.by === charId || fathers.includes(carrier) || (said('father') && about.length === 1 && about.includes(carrier))
     rumors[carrier] = { ...held, who: { ...held?.who, [charId]: {
       ...(was ?? { on: today, said: 0, from: reader }), ...(father ? { father: true } : {}),
-      ...(said('secret') ? { quiet: true } : {}), ...(told.includes(carrier) || said('knew') ? { seen: true } : {})
+      ...(said('secret') && about.includes(carrier) ? { quiet: true } : {}), ...(told.includes(carrier) || (said('knew') && about.includes(carrier)) ? { seen: true } : {})
     } } }
   }
   relationships.set({ ...state, rumors })
