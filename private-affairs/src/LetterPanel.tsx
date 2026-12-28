@@ -93,7 +93,7 @@ export function MailPanel({ theme, onClose }: GameModalProps) {
             <span className="vu-item-name">Letter from the Dean</span>
             <p className="vu-item-desc">{aboutWhom(one.carrier)}</p>
             <div className="vu-item-foot"><div className="vu-item-answers">
-              <span className="vu-item-from">Came {formatNumericGameDate(one.letter.on, now.season)}</span>
+              <span className="vu-item-from">Came {longDate(one.letter.on, now.season)}</span>
               <motion.button type="button" className="vu-btn vu-btn--primary vu-paper vu-item-btn" aria-label={`Read the letter ${aboutWhom(one.carrier).toLowerCase()}`} {...gestures(false, lift, press)}
                 onClick={() => { onClose(); setTimeout(() => { openLetter(one.carrier, one.at) }, 0) }}>Read</motion.button>
             </div></div>

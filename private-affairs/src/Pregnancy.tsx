@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { formatNumericGameDate, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { checkEvery, sinceCheckup } from './decide'
-import { mayRegisterLate } from './letters'
+import { longDate, mayRegisterLate } from './letters'
 import { isOut, knownBy } from './rumors'
 import { relationships, type Notice } from './preferences'
 
@@ -47,7 +47,7 @@ export function PregnancyStatus() {
   const { readerPronouns, playthroughId } = useGameFacts()
   const state = relationships.use()
   if (!now || !playthroughId || readerGenderOf(readerPronouns) !== 'female') return null
-  const day = (date: number) => formatNumericGameDate(date, now.season)
+  const day = (date: number) => longDate(date, now.season)
   const facts = [
     state.test && `Last test ${day(state.test.date)}, ${state.test.positive ? 'positive' : 'negative'}`,
     state.dose !== undefined && `Emergency contraception taken ${day(Math.floor(state.dose / 2))}`

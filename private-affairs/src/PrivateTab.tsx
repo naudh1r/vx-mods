@@ -3,6 +3,7 @@ import { CycleTracker } from './CycleTracker'
 import { expecting, shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
+import { writtenOut } from './dates'
 import { id } from './mod'
 import { knownBy } from './rumors'
 import { condomLabels, knownPreference, labels, relationships } from './preferences'
@@ -36,8 +37,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
           : 'You haven’t learned their preference yet. Try asking about protection.'}</span>
       </div>
       <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Last recorded encounter</h4>
-        <strong>{last ?? 'Date unknown'}</strong>
+        <h4 className="vu-contact-sub">Last time together</h4>
+        <strong>{last ? writtenOut(last, now) : 'Date unknown'}</strong>
         {last && state.outcomes[charId] && <span>{state.outcomes[charId].broke ? 'Condom broke' : state.outcomes[charId].removed ? 'Condom taken off' : condomLabels[state.outcomes[charId].condom]}{state.outcomes[charId].assumed ? ' · Your default' : ''}</span>}
       </div>
       {npc && genderOf(npc) === "female" && <div className="vu-contact-field">
@@ -47,7 +48,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {pregnant && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {pregnant.week}</strong>
-        <span>Told you on {state.told[charId]}{away ? '' : ` · ${standing}`}{talk}</span>
+        <span>Told you on {writtenOut(state.told[charId], now)}{away ? '' : ` · ${standing}`}{talk}</span>
         {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
       </div>}
       {away && <div className="vu-contact-field">
@@ -58,13 +59,13 @@ function PrivatePanel({ charId }: ContactTabProps) {
       {before && now && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Pregnant, week {Math.floor(Math.max(0, now.date - before.since - before.paused) / 7) + 1}</strong>
-        <span>Told you on {before.told} · {before.what ? standings[before.what] : 'Undecided'}{talk}</span>
+        <span>Told you on {writtenOut(before.told, now)} · {before.what ? standings[before.what] : 'Undecided'}{talk}</span>
         {others.length > 0 && <span>Also known by {others.join(', ')}</span>}
       </div>}
       {over && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>Ended</strong>
-        <span>{over.date}</span>
+        <span>{writtenOut(over.date, now)}</span>
       </div>}
       {!pregnant && !before && cycle && (state.sharedCycles[charId] === true
         ? <CycleTracker cycle={cycle} />

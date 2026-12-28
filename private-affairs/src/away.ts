@@ -1,4 +1,4 @@
-import { addMemory, character, characterInfo, clock, formatNumericGameDate, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, globalSlotOf, PRONOUNS, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { expecting } from './expecting'
 import { longDate } from './letters'
@@ -247,7 +247,7 @@ export function awayStanding(charId: string, date: number, state: State): string
   const away = awayOf(charId, state)
   const now = clock()
   if (!away || !now) return undefined
-  const day = away.last < 0 ? 'last semester' : `on ${formatNumericGameDate(away.last, now.season)}`
+  const day = away.last < 0 ? 'last semester' : `on ${longDate(away.last, now.season)}`
   return date <= away.last && !away.stand ? `Leaves ${day}` : `Left ${day}${away.stand ? ` · ${standing[away.stand]}` : ''}`
 }
 const standing: Record<NonNullable<Away['stand']>, string> = {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { formatNumericGameDate, scene, useClock, useGameFacts, useSceneActive, type ProfileTabProps } from '@vx/modkit/renderer'
+import { scene, useClock, useGameFacts, useSceneActive, type ProfileTabProps } from '@vx/modkit/renderer'
+import { longDate } from './letters'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { remaining } from './pills'
 import { relationships } from './preferences'
@@ -25,7 +26,7 @@ export function PillStatus({ itemCount }: Pick<ProfileTabProps, 'itemCount'>) {
       <div>
         <div className="vu-bb-section">Birth control · {days ? 'Active' : 'Inactive'}</div>
         <p>{days && now
-          ? `${days} ${days === 1 ? 'day' : 'days'} left · ${spare ? 'Auto-refill' : 'Expires'} ${formatNumericGameDate(now.date + days, now.season)} · ${spare} spare`
+          ? `${days} ${days === 1 ? 'day' : 'days'} left · ${spare ? 'Auto-refill' : 'Expires'} ${longDate(now.date + days, now.season)} · ${spare} spare`
           : 'Start a 28-day pack from My Stuff on the landing.'}</p>
       </div>
       {days > 0 && !inScene && (confirm ? <>
