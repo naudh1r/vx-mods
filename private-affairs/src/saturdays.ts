@@ -174,7 +174,7 @@ const visit = (name: string) => `Put the reader in the middle of the visit: have
 const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
 /**
  * What the reply about to be written plays of a check-up two of them share: the waiting room, then the
- * reader in with one after the other while the rest wait outside. Undefined once it is over. Whoever is
+ * reader in with one after the other while the rest wait outside, and everybody together in between. Undefined once it is over. Whoever is
  * hidden comes back a turn later, as the game has somebody hidden for two leave the scene for good.
  */
 function sharedVisit(checks: readonly string[]): string | undefined {
@@ -184,15 +184,19 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   const doctor = `The doctor is ${doctorOf(checks[0])}. Doctors have no character key, so narration tells what they do and quotes what they say.`
   const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
   if (turn === 0) return `This reply plays in the small waiting room of an ordinary doctor's practice out there, on the ${clinic.name} background, which stands in for it here. ${all} each have a check-up for the pregnancy today, and this is where they learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would. Nobody is called in yet. ${stop}`
-  if (turn > checks.length + 1) return undefined
-  const now = turn - 1
+  if (turn > 2 * checks.length) return undefined
   const key = (at: number) => keyOf(checks[at])
   const swaps = checks.length === 2
-  if (now === checks.length) return `${names[now - 1]}'s visit comes to its end, and she and the reader step back out to the waiting room. ${swaps ? `${names[0]} has been waiting there: put "show:${key(0)}" on that line. ` : ''}${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.`
-  const outside = `${listed(names.filter((_, at) => at !== now))} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over`
-  const enters = now ? `Take the change slowly. First ${names[now - 1]}'s visit comes to its end, and she and the reader step back out to the waiting room, where ${names[now]} is${swaps ? `: put "show:${key(now)}" on that line` : ''}. They are all there together for a while: give that at least four lines, with ${names[now]} asking how it went and ${names[now - 1]} telling her in her own way. Only then, on a line of its own, does the doctor come to the door and call ${names[now]} in, and she and the reader go into the exam room, still on the ${clinic.name} background${swaps ? `: put "hide:${key(now - 1)}" on that line, although she comes back` : ''}. ${outside}. The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit.`
-    : `The doctor calls ${names[now]} in. Only ${names[now]} and the reader go into the exam room, still on the ${clinic.name} background. ${outside}${swaps ? `: put "hide:${key(1)}" on that line, although she comes back` : ''}.`
-  return `${enters} ${doctor} ${visit(names[now])} ${well} ${stop}`
+  // In with one, then back out among the others, and so on.
+  const at = Math.floor((turn - 1) / 2)
+  const name = names[at]
+  if (turn % 2 === 0) {
+    const out = `${name}'s visit comes to its end, and she and the reader step back out to the waiting room, still on the ${clinic.name} background.${swaps ? ` ${names[1 - at]} is waiting there: put "show:${key(1 - at)}" on that line.` : ''}`
+    return at < checks.length - 1 ? `${out} They are all together again: ${names[at + 1]} wants to know how it went, and ${name} tells her in her own way. Nobody is called in yet. ${stop}`
+      : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done at the practice, and they leave it together.`
+  }
+  const outside = listed(names.filter((_, other) => other !== at))
+  return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, still on the ${clinic.name} background. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
 }
 
 /** Whether a scene is a Saturday away. */

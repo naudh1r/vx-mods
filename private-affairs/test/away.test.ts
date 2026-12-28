@@ -184,9 +184,9 @@ it('has two of them ask at once, and be seen one after the other or together', (
   plays(saturday, 0, 'ann', 'bea')
   expect(checkedUp(['ann', 'bea'], saturday, 0)).toEqual(['ann', 'bea'])
   // In with one after the other, and nobody hidden for longer than a turn.
-  const moves = [1, 2, 3, 4, 5].map(turns => { playing.turns = turns; return tripLines(['ann', 'bea'], saturday, 0).join().match(/(?:show|hide):\w+/g) })
+  const moves = [1, 2, 3, 4, 5, 6].map(turns => { playing.turns = turns; return tripLines(['ann', 'bea'], saturday, 0).join().match(/(?:show|hide):\w+/g) })
   playing.turns = 1
-  expect(moves).toEqual([null, ['hide:bea_vale'], ['show:bea_vale', 'hide:ann_vale'], ['show:ann_vale'], null])
+  expect(moves).toEqual([null, ['hide:bea_vale'], ['show:bea_vale'], ['hide:ann_vale'], ['show:ann_vale'], null])
   over('bea_vale')
   at(saturday, 1)
   expect([stayingAt(), state().rumors.ann.who.bea?.father, state().rumors.bea.who.ann?.father]).toEqual(['bea', true, true])
