@@ -210,7 +210,7 @@ export function planLines(charKeys: readonly string[]): string[] {
   const state = relationships.read()
   const who = waiting(next, state).filter(charId => { const npc = character(charId); return npc && charKeys.includes(charKeyOf(npc.firstName, npc.lastName)) })
   if (!who.length || (next === now.date && now.time === 1)) return []
-  if (tooSoon(now.date, now.time)) return [`PLANS never counts a visit to ${listed(who.map(nameOf))} yet, whatever these messages say of it: ${who.length > 1 ? 'they live' : 'she lives'} out of town and only settles it by text on Friday evening.`]
+  if (tooSoon(now.date, now.time)) return [`PLANS never counts a visit to ${listed(who.map(nameOf))} yet: that is only settled by text on Friday evening.`]
   const checks = checkUps(next, state)
   return [
     `PLANS counts the reader taking the tram out to see ${listed(who.map(nameOf))} on the coming Saturday, ${who.length > 1 ? 'who live' : 'who lives'} out of town: once the reader has said yes and to which half of it, it is a plan like any other. "Morning", "daytime" and "afternoon" are the day slot, "evening" and "night" the night slot. A yes with no time to it, once she has asked about both, is the day slot. No other day counts.`,
@@ -256,13 +256,13 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
     : `The reader is out of town today and not on campus, so the two cannot meet for now. ${name} only knows where the reader is, and with whom, if they are told.`]
   const next = saturdayFrom(date)
   if (!waiting(next).includes(charId) || (next === date && time === 1)) return []
-  const { check, asked } = relationships.read().away[charId]
+  const { check } = relationships.read().away[charId]
   if (tooSoon(date, time)) {
     const then = next === date + 1 ? 'this evening' : 'on Friday evening'
-    return [`${name} and the reader see each other on Saturdays, and ${name} texts ${then} to settle the next one. Until then ${name} never brings it up: no asking when or whether the reader is coming, no reminder of the promise, no mention of ${next === date + 1 ? 'tomorrow' : 'Saturday'}. If the reader brings it up, ${name} is glad, says she will text about it ${then}, and settles no time now. ${name} never comes to Veridan, and there is no other day for it.`]
+    return [`${name} texts ${then} to settle Saturday, the one day the reader can come out to see her. Until then she does not bring it up, and settles no time if the reader does.`]
   }
   const when = next === date ? 'today, Saturday' : next === date + 1 ? 'tomorrow, Saturday' : 'on the coming Saturday'
-  return [`The reader can take the tram out to see ${name} ${when}, for the day or for the evening, and on no other day; ${name} never comes to Veridan. ${check === next ? `${name} has a check-up for the baby then, and the practice takes her in the morning or in the evening. ` : ''}${asked === next ? '' : 'It only comes up if it fits. '}Which half suits is up to the reader, and ${name} goes along with it. Once they have settled it, ${name} says it back in plain words, like "tomorrow morning then". If the reader cannot make it, ${name} lets them off, gladly or not. If the reader means to bring somebody along, ${name} answers as she really would.`]
+  return [`The reader can come out to see ${name} ${when}, by day or in the evening, whichever they choose; she never comes to Veridan. ${check === next ? 'She has a check-up for the baby then, at either time. ' : ''}Once it is settled she says the time back in plain words, like "tomorrow morning then". If they cannot make it, she lets them off.`]
 }
 
 export const hangoutCheck: ModHooks['hangoutCheck'] = ({ date, time }) => !outOfTown(date, time)

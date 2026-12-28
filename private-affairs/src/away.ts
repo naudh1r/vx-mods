@@ -187,7 +187,7 @@ function put(charId: string, more: Partial<Away>) {
 }
 
 const standsAs: Record<NonNullable<Away['stand']>, string> = {
-  heart: 'The reader has promised to come out to see her every Saturday and to be there for her.',
+  heart: 'The reader has promised to be there for her.',
   over: 'The reader has let her go, and she expects nothing of them.',
   seen: 'She spent her last evening with the reader. Nothing was promised, and she would like to stay in touch.',
   missed: 'The reader never came to say goodbye, and she has not forgotten it.'
