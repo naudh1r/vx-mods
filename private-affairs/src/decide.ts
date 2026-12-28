@@ -331,9 +331,11 @@ export function settleDecisions(date: number, label: string) {
       relationships.set({ ...state, toldAt: { ...state.toldAt, [charId]: at.along } })
       continue
     }
-    // One who means to tell him waits until she has.
     const from = at.stage === 'told' ? state.toldAt[charId] : at.since + 4
-    if (at.along < from + patience || (at.stage === 'knows' && readyToTell(npc, characterInfo(charId), date, state))) continue
+    if (at.along < from + patience) continue
+    const { gaveContactInfo, blocked } = characterInfo(charId)?.flags ?? {}
+    // She gives him a week more where she could still reach him.
+    if (at.stage === 'knows' && at.along < from + patience + 7 && gaveContactInfo && !blocked && readyToTell(npc, characterInfo(charId), date, state)) continue
     const own = state.pregnancies[charId]
     relationships.set({ ...state, decisions: { ...state.decisions,
       [charId]: { what: decideAlone(npc, date, at.along, own.mark ?? String(own.since)), along: at.along, known: false } } })

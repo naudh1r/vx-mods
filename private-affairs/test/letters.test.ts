@@ -6,7 +6,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { reader } from '../src/conception'
 import { decisionLine, finish, openTo, readerLines } from '../src/decide'
-import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mayRegisterLate, officeDay } from '../src/letters'
+import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mayRegisterLate, officeDay, stands } from '../src/letters'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import '../src/renderer'
@@ -119,6 +119,27 @@ it('writes to the father only once he is named and she has told him, and lets he
   }
   expect(registered).toBeGreaterThan(25)
   expect(registered).toBeLessThan(55)
+})
+
+it('gives every hearing a morning of its own', () => {
+  hers()
+  const { ann: one } = state().rumors
+  set({ pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader, day: 14, mark: '0:1' } }, told: { ann: '2/13', bea: '2/13' }, rumors: { ann: one, bea: one },
+    decisions: { ...state().decisions, bea: { what: 'hide', along: 30, known: true } } })
+  useGameStore.setState(s => ({ chars: ['ann', 'bea'], characters: { ...s.characters, bea: character({ charId: 'bea', firstName: 'Bea' }) }, charInfo: { ...s.charInfo, bea: s.charInfo.ann } }))
+  end(57)
+  set({ cases: Object.fromEntries(Object.entries(state().cases).map(([who, own]) => [who, { ...own, answered: true as const }])) })
+  end(66)
+  const days = Object.values(state().cases).map(({ hearing }) => hearing!)
+  expect(days).toHaveLength(2)
+  expect(days[1]).toBeGreaterThan(days[0])
+  // With no morning left before classes end, the second is never called.
+  set({ cases: Object.fromEntries(Object.entries(state().cases).map(([who, own]) => [who, { ...own, hearing: undefined, until: 102, letters: own.letters.slice(0, 1) }])) })
+  end(103)
+  expect(Object.values(state().cases).every(({ hearing }) => hearing! <= 108)).toBe(true)
+  // One settled before its day is nothing to go to.
+  const own = (closed?: true) => ({ carrier: reader, own: { ...state().cases.ann, ...(closed ? { closed } : {}) } })
+  expect([stands(own()), stands(own(true))]).toEqual([true, false])
 })
 
 it('tells a scene of a letter only as far as it is known', () => {

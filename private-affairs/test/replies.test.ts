@@ -156,6 +156,24 @@ it('takes back what a rewritten reply no longer says, and saves that', async () 
   expect(expecting('ann', date)!.stage).toBe('knows')
   expect(saves.ran).toBeGreaterThan(before)
 })
+it('takes back pills, a cycle and a preference with the reply that told of them', async () => {
+  useModsStore.setState({ switches: { on: { 'text-regeneration': true }, options: {} } } as never)
+  pregnant(); at(40, 0)
+  relationships.set({ ...relationships.read(), pregnancies: {}, pills: { ann: false } })
+  const known = () => { const { pills, sharedPills, sharedCycles, overrides } = relationships.read(); return { pills, sharedPills, sharedCycles, overrides } }
+  const before = known()
+  const [line, more] = ['I started the pill last week.', 'From now on it is condoms every time.']
+  await text('Are you on the pill?', { messages: [line, more], privateAffairsPills: { action: 'start', quote: line }, privateAffairsCycle: true, privateAffairsPreferenceChange: { choice: 'condoms', quote: more } })
+  expect(known()).toMatchObject({ pills: { ann: true }, sharedPills: { ann: true }, overrides: { ann: 'condoms' } })
+  reply = { summary: 'x', blocked: false, messages: ['Why do you ask?'], privateAffairsPills: { action: 'none', quote: '' } }
+  await regenerateTextReply('ann', persistRegeneratedConversation)
+  expect(known()).toEqual(before)
+  // Judged by what stood before the reply it replaces, not by that.
+  await text('So, are you on the pill?', { messages: [line], privateAffairsPills: { action: 'start', quote: line } })
+  reply = { summary: 'x', blocked: false, messages: ['No, I am not on the pill.'], privateAffairsPills: { action: 'told', quote: 'No, I am not on the pill.' } }
+  await regenerateTextReply('ann', persistRegeneratedConversation)
+  expect(known()).toMatchObject({ pills: { ann: false }, sharedPills: { ann: true } })
+})
 const both = () => {
   pregnant({ ann: '0:1', bea: '0:1' })
   const date = firstDay(day => readyToTell(ann, lover(), day)); at(date, 0)

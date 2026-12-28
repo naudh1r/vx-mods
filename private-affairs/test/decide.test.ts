@@ -100,6 +100,20 @@ it('settles alone after ten days, then tells him, by text if need be', () => {
   expect(modReachOut({ date: 60, time: 0, ledger, canText: () => true })).toBeUndefined()
 })
 
+it('waits for nobody she cannot reach', () => {
+  const settledOn = (contact: boolean) => {
+    start('he')
+    game().charInfo.ann.flags.gaveContactInfo = contact
+    set({ pregnancies: { ann: { since: 10, paused: 0, by: reader, day: 14, mark: '0:20' } } })
+    for (let date = 20; date < 109; date++) { end(date); if (state().decisions.ann) return date }
+    return undefined
+  }
+  const [reached, alone] = [settledOn(true), settledOn(false)]
+  expect(alone).toBeDefined()
+  expect(reached! - alone!).toBeGreaterThanOrEqual(0)
+  expect(reached! - alone!).toBeLessThanOrEqual(7)
+})
+
 it('ends hers the day after she decides to, and keeps only that', () => {
   hers()
   at(41)

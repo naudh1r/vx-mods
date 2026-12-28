@@ -43,7 +43,7 @@ const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
 export function heldOn(date: number, called: boolean, state: State = relationships.read()): string[] {
   return Object.entries(state.cases).filter(([carrier, own]) => own.hearing === date && !own.closed && !own.verdict
     && has(state.pregnancies, carrier) && state.decisions[carrier]?.what !== 'register'
-    && !!latest(carrier, date, state)?.reader === called).map(([carrier]) => carrier)
+    && (!!latest(carrier, date, state)?.reader && (carrier === reader || characterInfo(carrier)?.nameKnown === true)) === called).map(([carrier]) => carrier)
 }
 
 /** What the reader is called to this morning, while the morning is still theirs to spend. */
@@ -160,6 +160,14 @@ function truths(carriers: readonly string[], date: number, state: State): string
   })
 }
 
+/** What whoever came along has heard of what is at hand, and what they have not. */
+function knownTo(who: string, carriers: readonly string[], state: State): string {
+  const heard = carriers.filter(carrier => heardOf(who, carrier, state) || (carrier === reader && has(state.confided, who)))
+  const names = heard.map(carrier => carrier === reader ? 'the reader’s pregnancy' : `${nameOf(carrier)}'s pregnancy`).join(' and ')
+  const father = !heard.includes(reader) || state.pregnancies[reader]?.by === who || heardOf(who, reader, state)?.father
+  return `${names || 'the pregnancy'}${heard.length < carriers.length ? ', and of nobody else’s,' : ''}${father ? '' : ', but was never told who the father is and neither says nor guesses it,'}`
+}
+
 /** Everything a call of the hearing's is told, ahead of what it is asked to write. */
 function briefing(hearing: Hearing, cast: readonly Character[], date: number, state: State): string[] {
   const now = clock()!
@@ -169,7 +177,7 @@ function briefing(hearing: Hearing, cast: readonly Character[], date: number, st
     return `${carrier === reader ? 'the reader’s own pregnancy' : `${nameOf(carrier)}'s pregnancy`}, in week ${Math.floor(along / 7) + 1}`
   }).join(', and ')
   const beside = cast.map(npc => npc.charId === hearing.with
-    ? `${npc.firstName} knows of the pregnancy and has come to speak for the reader. They put in a word where it helps, in their own way, but cannot answer in the reader's place.`
+    ? `${npc.firstName} knows of ${knownTo(npc.charId, carriers, state)} and has come to speak for the reader. They put in a word where it helps, in their own way, but cannot answer in the reader's place.`
     : `${npc.firstName} was called in as well, and answers for herself when she is asked. She never answers in the reader's place, and what she says fits WHAT IS TRUE and how she feels about the reader.`)
   return [
     'THE HEARING',

@@ -23,7 +23,7 @@ import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
-import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled } from './decisions'
+import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled, withCast } from './decisions'
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { clock, registerHooks, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
@@ -112,7 +112,7 @@ registerHooks(id, {
   reachOut,
   afterReachOut,
   noPeriod,
-  slotStatusLines: statusLines,
+  slotStatusLines: ctx => statusLines!(withCast(ctx)),
   slotSettled,
   prompts: {
     scene: {

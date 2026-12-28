@@ -136,6 +136,16 @@ it('hurts the father and a lover who hear it from somebody else, once, and has t
   expect(filed).toEqual([])
 })
 
+it('counts a text for the pregnancy it was about, whatever else she has heard by then', () => {
+  const hurt = { on: 1, said: 0, hurt: true as const }
+  set({ rumors: { ann: { who: { cat: hurt } } }, told: { ann: '2/13' }, pregnancies: { ann: { since: 0, paused: 0, by: reader } } })
+  expect(modReachOut({ date: 10, time: 0, ledger: null, canText: who => who === 'cat' })?.charId).toBe('cat')
+  const [field] = promptRequired('slot-reach-outs')
+  set({ rumors: { bea: { who: { cat: hurt } }, ann: { who: { cat: hurt } } }, told: { ann: '2/13', bea: '2/13' }, pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } } })
+  afterReachOut({ charId: 'cat', character: cat, reply: { [field]: true } })
+  expect([state().rumors.ann.who.cat.seen, state().rumors.bea.who.cat.seen]).toEqual([true, undefined])
+})
+
 it('gives nothing of hers away before she has told the reader', () => {
   hers({})
   game().charInfo.cat.flags.isLover = true

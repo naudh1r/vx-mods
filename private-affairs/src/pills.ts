@@ -80,7 +80,10 @@ export function pillsSaid(npc: Character, response: object, lines: readonly stri
   const { action } = row
   const quote = 'quote' in row && typeof row.quote === 'string' ? row.quote.trim() : ''
   // The save knows whether she takes any, so having told of it is all there is to report. A reply from before the flag said which.
-  if (action === 'told' || action === (npcPills(npc) ? 'active' : 'inactive')) return npcPills(npc)
+  // The line it names has to be hers. One that names none is taken at its word.
+  const plain = (text: string) => text.toLowerCase().replaceAll('’', "'").trim()
+  const hers = () => !quote || lines.some(line => typeof line === 'string' && plain(line).includes(plain(quote)))
+  if (action === 'told' || action === (npcPills(npc) ? 'active' : 'inactive')) return hers() ? npcPills(npc) : undefined
   if (action !== 'start' && action !== 'stop') return undefined
   // These change what is so, and take her own words for it.
   if (!quote || !lines.some(line => typeof line === 'string' && line.includes(quote))

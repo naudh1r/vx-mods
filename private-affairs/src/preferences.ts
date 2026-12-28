@@ -146,6 +146,8 @@ export type State = {
   closing: string[]
   /** The DM that told him: its half-day and the message it answers, for a rewrite to take back. */
   fresh: Record<string, Fresh>
+  /** What the latest DM let him know for good, as it stood before, for a rewrite to take back. */
+  rewrites: Record<string, Rewrite>
   /** How many days along she was when she agreed to get checked. */
   checkups: Record<string, number>
   /** The half-day of her latest text meant to tell him. */
@@ -187,6 +189,15 @@ export type Decision = { what: What; along: number; known: boolean; was?: What; 
 export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known: boolean; on?: number; by?: string; asked?: true; before?: { since: number; paused: number; told: string; what?: What } }
 /** What the latest DM settled, `was` being the decision it replaced. Without a `kind` it told him she is pregnant. */
 export type Fresh = { slot: number; to: string; kind?: 'decided' | 'news'; was?: Decision }
+
+/** Of one contact, what stood before the DM that answered `to`; a part left out was not there. */
+export type Rewrite = { to: string; pills?: boolean; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number }
+function rewrite(v: unknown): v is Rewrite {
+  if (!v || typeof v !== 'object') return false
+  const { to, pills, sharedPills, sharedCycles, overrides, disclosed, checkups } = v as Rewrite
+  return typeof to === 'string' && (pills === undefined || typeof pills === 'boolean') && [sharedPills, sharedCycles].every(one => one === undefined || one === true)
+    && [overrides, disclosed].every(one => one === undefined || valid(one)) && (checkups === undefined || Number.isSafeInteger(checkups))
+}
 
 const isWhat = (v: unknown): v is What => v === 'register' || v === 'hide' || v === 'end'
 const optional = (v: unknown) => v === undefined || Number.isSafeInteger(v)
@@ -334,7 +345,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, closing: [], held: {}, fresh: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -348,6 +359,7 @@ export const relationships = saveField<State>(id, {
       told: ofPregnant(entries(data.told, (v): v is string => typeof v === 'string')),
       held: { ...oldHushed(data.hushed), ...entries(data.held, heldReply) },
       fresh: ofPregnant(entries(data.fresh, (v): v is State['fresh'][string] => !!v && typeof v === 'object' && Number.isSafeInteger((v as { slot: unknown }).slot) && typeof (v as { to: unknown }).to === 'string')),
+      rewrites: entries(data.rewrites, rewrite),
       checkups: ofPregnant(entries(data.checkups, (v): v is number => Number.isSafeInteger(v))),
       texted: entries(data.texted, (v): v is number => Number.isSafeInteger(v)),
       toldAt: ofPregnant(entries(data.toldAt, (v): v is number => Number.isSafeInteger(v))),
@@ -410,6 +422,7 @@ export const relationships = saveField<State>(id, {
     fate: undefined,
     held: {},
     fresh: {},
+    rewrites: {},
     texted: {},
     test: state.test && { ...state.test, date: state.test.date - back },
     dose: state.dose === undefined ? undefined : state.dose - 2 * back,

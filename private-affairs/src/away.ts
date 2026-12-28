@@ -1,4 +1,4 @@
-import { addMemory, character, characterInfo, clock, formatNumericGameDate, gameFacts, leaveCampus, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, formatNumericGameDate, gameFacts, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, globalSlotOf, PRONOUNS, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { expecting } from './expecting'
 import { longDate } from './letters'
@@ -32,7 +32,7 @@ const close = ({ stand }: Away) => stand === 'money' || stand === 'heart' || sta
 /** Whether somebody means enough to the reader, and knows it, for a goodbye. */
 function partsWith(charId: string, state: State): boolean {
   const flags = characterInfo(charId)?.flags
-  return !!flags && !flags.blocked && (knew(charId, state) || flags.isLover)
+  return !!flags && !flags.blocked && characterInfo(charId)?.nameKnown === true && (knew(charId, state) || flags.isLover)
 }
 
 /** Whose tram goes tonight, while the evening is still the reader's to spend. */
@@ -223,10 +223,16 @@ export const awayNote = (npc: Character, date: number, state: State = relationsh
   return !away ? [] : [`  ${npc.firstName} ${date <= away.last ? 'is packing up to leave the university' : 'writes from her new life away from Veridan, not from campus'}. She says nothing of why she had to leave.`]
 }
 
+/** Whether the reader is letting somebody go this very evening. */
+export const partingWith = (charId: string): boolean => { const goodbye = atGoodbye(); return goodbye?.who === charId && goodbye.choice === 'over' }
+
 /** What somebody who has left texts the reader about by themself, if this is a day for it. */
 export function awayNews(charId: string, date: number, time: number, state: State): string | undefined {
   const away = awayOf(charId, state)
-  if (!away || !close(away)) return undefined
+  // The morning after is written while the last evening is still being settled.
+  const goodbye = atGoodbye()
+  const tonight = !away || away.stand ? undefined : goodbye?.who === charId ? goodbye.choice : !goodbye && scene()?.cast.includes(charId) && partsWith(charId, state) ? 'seen' : undefined
+  if (!away || !close(tonight && tonight !== 'with' ? { ...away, stand: tonight } : away)) return undefined
   if (date === away.last + 1) return 'letting the reader know that she got there last night, and what it is like so far'
   return away.visit === date && time === 0 ? 'telling the reader that she is in Veridan just for today, and that she wants to see them' : undefined
 }

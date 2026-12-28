@@ -19,7 +19,7 @@ export function clearOffer() {
 /** As a turn goes out: a condom offered with it stays on the scene, so "Prefer without" cannot overrule it. */
 export function sendOffer() {
   const { item, condom, ...rest } = offer.read()
-  if (isCondom(item) && !condom) offer.set({ ...rest, item, condom: true })
+  if (isCondom(item) && condom === undefined) offer.set({ ...rest, item, condom: Math.max(0, (scene()?.lines?.length ?? 0) - 1) })
 }
 /** Shows the letter with what is said, as a turn of its own. */
 function showLetter(said: string, to: string, present: readonly string[], which: string) {
@@ -29,9 +29,11 @@ function showLetter(said: string, to: string, present: readonly string[], which:
   offer.set({ ...now, item: letter, shown: [...now.shown ?? [], ...present.map(who => ({ who, which, at }))] })
   void submitAction(`"${said}" I show ${to} the letter from the Dean's office.`)
 }
-/** A turn taken back showed nobody anything. */
+/** A turn taken back showed nobody anything, and offered nothing. */
 export function cutOffer({ length }: { length: number }) {
   clearOffer()
+  const { condom, ...kept } = offer.read()
+  if (typeof condom === 'number' && condom >= length) offer.set(kept)
   const { shown, ...rest } = offer.read()
   if (shown?.some(({ at }) => at >= length)) offer.set({ ...rest, shown: shown.filter(({ at }) => at < length) })
 }
@@ -42,7 +44,7 @@ export function settleShown() {
 }
 export const showsLetter = () => offer.read().item === letter
 export function offeredCondom() {
-  return offer.read().condom === true
+  return offer.read().condom !== undefined
 }
 
 function quantity(key: string, packs: number) {

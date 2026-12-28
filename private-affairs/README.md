@@ -91,8 +91,8 @@ A preference is never evidence of actual contraceptive use.
 
 Indirect or non-English conversations can be missed. A keyword can also
 match unrelated talk. The model judges intent, so a matching quote alone
-cannot guarantee a correct interpretation. Regenerating a DM does not
-undo a preference already saved by the previous reply.
+cannot guarantee a correct interpretation. Regenerating a DM
+takes back what the previous reply let on: a pregnancy, a decision, pills, a cycle, a preference or a check-up.
 
 ## Phase 2D · Private Affairs contact tab
 
@@ -133,7 +133,8 @@ default for this playthrough, kept across semesters. It is locked during a scene
 | Prefer without | Counts as unprotected if the partner is flexible, prefers unprotected, or prefers pills and whoever could get pregnant is known to be on them. Otherwise unconfirmed |
 
 Where the scene shows him finishing inside her, it counts as unprotected in place of unconfirmed, whatever the
-partner prefers. A condom offered through Items leaves it unconfirmed.
+partner prefers. A condom offered through Items leaves it unconfirmed. A scene that shows only oral or anal sex carries no
+risk, whatever the setting.
 
 Any line naming protection, the player's own included, rules the setting out for
 that scene, and so does evidence the scene disputes. Pulling out rules out only Always
@@ -256,7 +257,7 @@ From this folder run the kit's `bin/vxmod.mjs pack` with Node, then use
 An encounter recorded with a risk above zero waits three days, then rolls once
 at half its cycle band. One chance waits per partner and half-day. The roll belongs
 to the encounter, so loading a save does not change it. A period that comes
-within the wait, or a pregnancy already begun, ends the chance. Encounters from
+within the wait, one that was already due, or a pregnancy already begun, ends the chance. Encounters from
 before this version never roll, and neither does an unconfirmed one. Only
 encounters between the player and an NPC count, for whichever of them is female.
 
@@ -317,7 +318,7 @@ pills she has not mentioned.
 
 One scene in ten is told ahead that a condom worn in it breaks, so it happens on the page. The scene
 ledger then says whether one did. A broken condom is spent, and counts as none for conception; active
-pills still cover it. A break the scene never shows does not count, one the scene says held does not either, and one the model writes by itself does.
+pills still cover it. A break counts once the scene shows it: the model's word for one nobody sees does not, nor does one the scene says held.
 The save decides which scenes, so a retry repeats it.
 
 ## Phase 4B, part 2 · NPC pregnancies
@@ -357,7 +358,7 @@ before. The player tells the father, or anybody else, in their own words in a sc
 
 **An NPC's.** It is hers to decide. What she says in a DM or alone with the player in a scene settles it,
 and one who only means to keep it hidden may still change her mind. Ten days after telling the player she
-settles it herself, two weeks after finding out if she has not told, and then says so in person, by DM or
+settles it herself, two weeks after finding out if she has not told (three where she means to and has the player's number), and then says so in person, by DM or
 by texting first. Ending it takes until the next day. One who never told the player shows nothing.
 
 **After ending one.** Nothing is lost for good and nobody is punished. For two weeks an NPC is written as
@@ -379,9 +380,9 @@ A pregnancy, the player's or an NPC's by the player, passes from friend to frien
 Who the father is is a second secret, which may stay behind. It has nothing to do with the game's own gossip.
 
 - **How it starts.** The player tells somebody, alone, in company or in a DM. An NPC may tell her closest friend. After eight
-  weeks it shows, and somebody around may notice.
+  weeks it shows, and somebody on campus may notice, those around her first.
 - **How it travels.** Each evening somebody who knows may tell one friend: 1% for one who is close or has promised to keep it
-  secret and 4% for anybody else, one person each, and 10% for one who dislikes or was hurt by those it is about, up to three.
+  secret and 4% for anybody else, one person each, and 10% for one who dislikes or was hurt by those it is about, up to three in all and one an evening.
   Two weeks on it is old news to all but the last. The save decides, so a reload repeats it.
 - **What it does.** Somebody who has heard may bring it up alone, and never before anybody who does not know. The father, a
   lover or a crush who hears it from somebody else keeps one bad memory of it and may text about it. What an NPC has not
@@ -399,7 +400,7 @@ mornings later the slot's opening tells of a letter, which opens by itself once 
 1. **The first** gives a week to register, even past week 8. A registration past it is late, and goes on the record for good.
 2. **The second** comes if that week passes, with the day of a hearing. The landing then reads **HEARING** and the day.
 
-Registering or ending the pregnancy closes the case, and the letters are gone. The father keeps his until she has told him. The office is shut on weekends, holidays
+No two hearings share a morning. Registering or ending the pregnancy closes the case, and the letters are gone. The father keeps his until she has told him. The office is shut on weekends, holidays
 and in the break, and calls no hearing past the last day of classes. A new semester starts over, but for the record.
 
 An NPC gets letters of her own. A few days into the first she may register, or end the pregnancy, by herself; talking to her can settle it

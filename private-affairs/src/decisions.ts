@@ -15,7 +15,7 @@ import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid,
 import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, charKeyOf, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { id } from './mod'
-import { initializeCycle, disclose, currentPreference, labels, relationships, valid, type Effects, type Preference } from './preferences'
+import { initializeCycle, disclose, currentPreference, labels, relationships, valid, type Effects, type Preference, type Rewrite } from './preferences'
 
 export function involved(info?: CharInfo): boolean {
   const flags = info?.flags
@@ -93,7 +93,7 @@ function askPills(request: StructuredRequest, npc: Character, source: string) {
       quote: { type: 'string' }
     }
   }
-  const rule = `For ${pillField}, default to none and empty quote. Return told if, in ${source}, ${npc.firstName} has told the reader whether she takes birth control pills. A plain yes or no to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing, emergency pills or the reader saying it for her does not. Return start or stop only for her own definite action taking effect now, never an intention, and copy one complete line of hers saying so verbatim into quote.`
+  const rule = `For ${pillField}, default to none and empty quote. Return told if, in ${source}, ${npc.firstName} has told the reader whether she takes birth control pills. A plain yes or no to a direct question counts, and so does putting it in her own words. Refusing, dodging, joking, guessing, emergency pills or the reader saying it for her does not. Return start or stop only for her own definite action taking effect now, never an intention. For any of the three, copy the one complete line of hers that says so verbatim into quote.`
   return { ...request, user: request.user + '\n' + rule, schema: { ...request.schema, schema: {
     ...schema, properties: { ...properties, [pillField]: decision }, required: [...required, pillField]
   } } }
@@ -188,6 +188,21 @@ function apply(npc: Character, effects: Effects, date: string, today: number) {
   applyRumors(charId, effects, today)
 }
 
+// What a reply may have let the reader know of her for good, which writing it again takes back.
+const lasting = ['pills', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups'] as const
+function snapshot(charId: string): Omit<Rewrite, 'to'> {
+  const state = relationships.read()
+  return Object.fromEntries(lasting.flatMap(key => Object.hasOwn(state[key], charId) ? [[key, state[key][charId]]] : []))
+}
+function restore(charId: string, undo: Rewrite) {
+  const state = relationships.read()
+  const next = Object.fromEntries(lasting.map(key => {
+    const { [charId]: _now, ...rest } = state[key] as Record<string, unknown>
+    return [key, undo[key] === undefined ? rest : { ...rest, [charId]: undo[key] }]
+  }))
+  relationships.set({ ...state, ...next })
+}
+
 export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId, reply }) => {
   if (npc.charId !== charId || !Array.isArray(reply.messages)) return
   const now = clock()
@@ -195,12 +210,12 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   const before = relationships.read()
   const slot = slotOf(now.date, now.time)
   const date = formatNumericGameDate(now.date, now.season)
-  const effects = said(npc, reply, reply.messages, now.date)
   const thread = conversation(charId)
   const hold = thread?.heldReply
   const shows = hold && !hold.opened && hold.messageIds.length ? slotOf(hold.until.date, hold.until.time) : slot
   if (hold && shows > slot) {
     // Hidden until then, and gone for good if they meet first or he writes again.
+    const effects = said(npc, reply, reply.messages, now.date)
     const { [charId]: _was, ...held } = before.held
     if (Object.keys(effects).length) held[charId] = { ids: [...hold.messageIds], shows, date, effects }
     relationships.set({ ...before, held })
@@ -209,12 +224,16 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   // Only a reply can be written again, so a text she sent unasked neither marks one nor takes one back.
   const asked = thread?.messages.findLast(message => message.sender === 'player')?.id
   const answers = [undefined, asked].includes(thread?.messages.at(-1)?.exReplyTo) ? asked : undefined
+  // First, so what the new reply says is not judged by the one it replaces.
+  const undo = before.rewrites[charId]
+  if (undo && answers && undo.to === answers) restore(charId, undo)
+  const effects = said(npc, reply, reply.messages, now.date)
   const fresh = Object.hasOwn(before.fresh, charId) ? before.fresh[charId] : undefined
   if (expectingSaid(npc, reply, now.date).told === false && fresh && !fresh.kind && answers && fresh.to === answers && Object.hasOwn(before.told, charId)) {
     // The reply that told him was written again without it.
     const { [charId]: _told, ...told } = before.told
     const { [charId]: _fresh, ...rest } = before.fresh
-    relationships.set({ ...before, told, fresh: rest })
+    relationships.set({ ...relationships.read(), told, fresh: rest })
   }
   if (fresh?.kind && fresh.to === answers) {
     // Likewise a decision, which the new reply may make another way, and word of one.
@@ -228,7 +247,13 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
     }
   }
   const was = relationships.read().decisions[charId]
+  const standing = snapshot(charId)
   apply(npc, effects, date, now.date)
+  if (answers) {
+    const { [charId]: _undo, ...rewrites } = relationships.read().rewrites
+    const changed = JSON.stringify(snapshot(charId)) !== JSON.stringify(standing)
+    if (changed || undo) relationships.set({ ...relationships.read(), rewrites: changed ? { ...rewrites, [charId]: { ...standing, to: answers } } : rewrites })
+  }
   const news = effects.told && !Object.hasOwn(before.told, charId)
   if (answers && (news || effects.decision || effects.news)) {
     const state = relationships.read()
@@ -251,7 +276,14 @@ function settleHeld(slot: number) {
   }
 }
 
-export const slotSettled: ModHooks['slotSettled'] = ctx => {
+/** An ending resumed from a save comes without its cast, and the saved scene's stands in for it. */
+export function withCast<T extends Pick<SlotSettled, 'before' | 'closingCast'>>(ctx: T): T {
+  if (ctx.closingCast.length || !ctx.before.cast.length) return ctx
+  return { ...ctx, closingCast: ctx.before.cast.flatMap(charId => ctx.before.characters[charId] ?? []) }
+}
+
+export const slotSettled: ModHooks['slotSettled'] = settling => {
+  const ctx = settling.lateNight ? settling : withCast(settling)
   const { before, lateNight } = ctx
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
@@ -272,6 +304,7 @@ function settleSlot(ctx: SlotSettled) {
   if (ledger) airRumors()
   settleHeld(slotOf(before.date, before.time))
   forgetTexting()
+  if (Object.keys(relationships.read().rewrites).length) relationships.set({ ...relationships.read(), rewrites: {} })
   if (ledger && relationships.read().closing.length) relationships.set({ ...relationships.read(), closing: [] })
   if (lateNight || before.replaying || before.createdScene) return
   if (before.time === 1) introduce(before.playerFirstName)

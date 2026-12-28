@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { formatNumericGameDate, interludeNow, openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
-import { letterBy, lettersOf, longDate, openLetter, paragraphs } from './letters'
+import { letterBy, lettersOf, longDate, openLetter, paragraphs, stands } from './letters'
 import { relationships } from './preferences'
 
 export function LetterPanel({ theme, arg, onClose }: GameModalProps) {
@@ -50,9 +50,10 @@ export function LetterOpener({ sceneMode, cinematic, covered, uiHidden, blocked,
 /** On the landing: a letter not opened yet, then the hearing one opened gave. */
 export function LetterStatus({ Status, date }: ScreenSlotProps['landingStatus']) {
   const now = useClock()
-  const letters = lettersOf(date, relationships.use())
+  const state = relationships.use()
+  const letters = lettersOf(date, state)
   if (!now || !letters.length) return null
   if (letters.some(({ letter }) => !letter.read)) return <Status>Unread letter</Status>
-  const hearing = letters.findLast(({ letter, own }) => letter.kind === 'notice' && own.hearing! >= date)?.own.hearing
+  const hearing = letters.findLast(one => one.letter.kind === 'notice' && one.own.hearing! >= date && stands(one, state))?.own.hearing
   return hearing === undefined ? null : <Status>{`Hearing ${formatNumericGameDate(hearing, now.season)}`}</Status>
 }

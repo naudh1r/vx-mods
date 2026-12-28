@@ -134,7 +134,7 @@ it('records a text off a loaded save, and settles as the report read back into t
   pregnant()
   const date = firstDay(day => readyToTell(ann, lover(), day))
   useGameStore.setState({ date, time: 0 })
-  afterReachOut({ charId: 'ann', character: ann, reply: { [toldField]: true } })
+  afterReachOut({ charId: 'ann', character: ann, reply: { [`${toldField}_ann`]: true } })
   expect(expecting('ann', date)!.stage).toBe('told')
 
   relationships.set({ ...relationships.read(), pregnancies: {}, told: {}, habit: 'condoms' })
@@ -159,6 +159,11 @@ it('reports what settling then does, spending nothing itself', () => {
 it('counts a condom that broke as none, and still spends it', () => {
   relationships.set({ ...relationships.read(), pills: { ann: false } })
   const broke = scene({ condom: 'classic', broke: true, condomLine: 'You roll on one of your classic condoms.' })
+  const shown = scene({ condom: 'classic', broke: true, condomLine: 'You roll on one of your classic condoms.' })
+  // A break nobody sees is none, and the wrapper tearing is not one.
+  shown.before.sceneLog.push(...['You tear the wrapper of the condom.', 'You rip a condom open with your teeth.', 'The torn foil lands on the floor.'].map(text => ({ speaker: '', text })))
+  expect(slotStatusLines({ nextSlot: 82, ...shown })[0].text).not.toContain('broke')
+  broke.before.sceneLog.push({ speaker: '', text: 'The condom breaks.' })
   expect(slotStatusLines({ nextSlot: 82, ...broke })[0].text).toContain('broke')
   slotSettled(broke, spendPackage)
   expect(relationships.read().outcomes.ann).toMatchObject({ condom: 'classic', broke: true })

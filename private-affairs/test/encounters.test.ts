@@ -84,9 +84,32 @@ it('believes a break unless the scene says the condom held', () => {
   expect(play([worn], { lines: ['You feel it give.'] }).outcomes.ann.broke).toBe(true)
   for (const lines of [
     ['The condom never broke before, but it tore tonight.'], ['The latex gives way.', 'She didn’t break the kiss.'],
+    ['You feel it break.'], ['You pull out and stare at the torn condom.'], ['The condom breaks. "Did you feel that?" she whispers.'],
     ['The condom slid off inside her, and she held your gaze.'], ['The condom snapped, you realise, as she held it up to the light.']
   ]) expect(play([worn], { lines }).outcomes.ann.broke).toBe(true)
   expect(play([worn], { lines: ['Her heart breaks a little.', 'You check: the condom is intact.'] }).outcomes.ann).toMatchObject({ condom: 'classic', percent: 0 })
+})
+
+it('takes a scene with nothing but that at its word when the model names no act', () => {
+  const none = (...log: string[]) => play([], { state: without, log })
+  for (const log of ['She takes you in her mouth until you finish.', 'You go down on her until she shakes.', 'It is a slow blowjob, and you finish.']) {
+    expect(none(log)).toMatchObject({ outcomes: { ann: { kind: 'other', percent: 0 } }, chances: 0 })
+  }
+  // One that says nothing, or more than that, is still left to the setting.
+  for (const log of [['You sleep together.'], ['She takes you in her mouth.', 'Then you push inside her.'], ['She takes you in her mouth.', 'Then she climbs on top and sinks down.'],
+    ['You go down on her until she shakes.', 'You enter her slowly, and finish deep.']]) expect(none(...log).outcomes.ann.percent).toBe(30)
+})
+
+it('spends one condom for one, however many rows and lines speak of it', () => {
+  const line = 'You roll on one of your classic condoms and sink inside her.'
+  const spent = (rows: object[], lines: string[] = []) => play(rows as never, { lines }).left.classic
+  expect(spent([{ condom: 'classic', act: line }, { condom: 'classic', act: 'one of your classic condoms and sink inside her' }])).toBe(2)
+  expect(spent([{ condom: 'classic', act: 'You sink inside her.', line: 'You roll on one of your classic condoms.' }, { condom: 'classic', act: 'You move inside her, the classic condom snug.' }])).toBe(2)
+  const off = ['You roll on one of your classic condoms.', 'You sink inside her.', 'You move inside her, the classic condom snug.', 'You pull the condom off.', 'You finish inside her.']
+  expect(play([{ condom: 'classic', act: off[1], line: off[0], bare: off[4] }, { condom: 'classic', act: off[2], line: off[2] }], { log: off }).left.classic).toBe(2)
+  // A second round with one put on for it is a second one, whatever became of the first.
+  const rounds = ['You put on one of your classic condoms.', 'An hour later she wants you again. You put on one of your classic condoms.']
+  expect(spent(rounds.map((put, i) => ({ condom: 'classic', act: `You sink inside her, round ${i + 1}.`, line: put })))).toBe(1)
 })
 
 it('settles every partner of a shared line, and spends one condom for one line', () => {

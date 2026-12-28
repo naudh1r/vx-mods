@@ -97,7 +97,15 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       cases[carrier] = { until, letters: [{ kind: 'warning', on, ...to }], ...((along ?? 0) + until - date >= lateFrom ? { late: true } : {}) }
     } else if (held.hearing === undefined && date >= held.until) {
       const on = officeDay(date + post, season)
-      cases[carrier] = { ...held, hearing: hearingDay(on + ahead, season), letters: [...held.letters, { kind: 'notice', on, ...to }] }
+      // No two hearings share a morning, so nobody answers for another's case.
+      const taken = Object.entries(cases).flatMap(([other, one]) => other !== carrier && one.hearing !== undefined ? [one.hearing] : [])
+      let hearing = hearingDay(on + ahead, season)
+      while (taken.includes(hearing)) hearing = hearingDay(hearing + 1, season)
+      if (hearing > lastDay) {
+        delete cases[carrier]
+        continue
+      }
+      cases[carrier] = { ...held, hearing, letters: [...held.letters, { kind: 'notice', on, ...to }] }
     }
   }
   relationships.set({ ...state, cases, record })
@@ -150,6 +158,10 @@ function markRead(carrier: string, at: number) {
   relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, letters: own.letters.map((one, i) => i === at ? { ...one, read: true } : one) } } })
 }
 
+/** Whether a letter is still about something, or as far as the reader can tell. */
+export const stands = ({ carrier, own }: { carrier: string; own: Case }, state: State = relationships.read()): boolean =>
+  !own.closed || (carrier !== reader && hasNews(carrier, state))
+
 /** Opens a letter over whatever stands, which is reading it. */
 export function openLetter(carrier: string, at: number) {
   if (openPanel(letterPanel, letterId(carrier, at))) markRead(carrier, at)
@@ -163,6 +175,7 @@ export const stuffCards: ModHooks['stuffCards'] = () => {
     name: 'Letter from the Dean',
     emoji: '✉️',
     description: !letter.read ? 'From the Office of the Dean of Students. You haven’t opened it yet.'
+      : !stands({ carrier, own }) ? 'This has been settled.'
       : letter.kind === 'warning' ? `Register by ${longDate(own.until, now.season)}.` : `Hearing on ${longDate(own.hearing!, now.season)} at 10:00 a.m.`,
     from: `Came ${formatNumericGameDate(letter.on, now.season)}`,
     word: 'Read',

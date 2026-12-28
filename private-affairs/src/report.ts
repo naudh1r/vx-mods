@@ -30,6 +30,11 @@ const pools = {
       'No condom, but {name} is on the pill. Nothing to worry about.'
     ]
   },
+  /** What she said in this scene, which holds from the next one on. */
+  change: {
+    started: ['No condom, and {name} has only just started the pill. She could still get pregnant...'],
+    stopped: ['No condom, but the pill still covered {name} this time. She has stopped taking it...']
+  },
   yours: {
     off: [
       'You didn’t use a condom with {name}, and you’re not on the pill. You could get pregnant...',
@@ -79,8 +84,9 @@ function wording({ npc, outcome }: Reported, { before, ledger, closingCast }: Sl
   // What she said of them in this very scene is known by now, and filed once it settles.
   const key = charKeyOf(npc.firstName, npc.lastName)
   const said = closingCast.length === 1 && ledger
-    && pillsSaid(npc, ledger, sceneLines(before).filter(line => line.speaker === key).map(line => line.text)) !== undefined
-  const pills = state.sharedPills[npc.charId] !== true && !said ? 'unknown' : npcPills(npc) ? 'on' : 'off'
+    ? pillsSaid(npc, ledger, sceneLines(before).filter(line => line.speaker === key).map(line => line.text)) : undefined
+  if (said !== undefined && said !== npcPills(npc) && !mishap) return said ? [pools.change.started, 'loss'] : [pools.change.stopped, 'gain']
+  const pills = state.sharedPills[npc.charId] !== true && said === undefined ? 'unknown' : npcPills(npc) ? 'on' : 'off'
   return [(mishap ?? pools.hers)[pills], pills === 'on' ? 'gain' : 'loss']
 }
 

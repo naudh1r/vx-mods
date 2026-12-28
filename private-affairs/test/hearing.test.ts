@@ -130,6 +130,18 @@ it('offers whoever knows and likes the reader, a lover even out of class', () =>
   expect(list()).toEqual([['bea', true]])
 })
 
+it('tells whoever comes along of no father they have not heard of', () => {
+  start(true)
+  const { characters, charInfo: info } = game()
+  const told = (by: string) => { sit(reader, by); return modRequest('scene', { cast: [characters[by]], state: { date: day, charInfo: info } as never, query: '' }, { system: '', user: 'YOUR TURN', schema: { name: 'scene', schema: {
+    required: ['lines'], properties: { lines: { type: 'array', items: { required: [], properties: { speaker: { enum: [''] } } } } } } } } as never).user }
+  relationships.set({ ...state(), confided: { bea: '2/13', cat: '2/13' } })
+  expect(told('cat')).toContain('never told who the father is')
+  expect(told('bea')).not.toContain('never told who the father is')
+  relationships.set({ ...state(), rumors: { [reader]: { who: { cat: { on: 60, said: 0, father: true } } } } })
+  expect(told('cat')).not.toContain('never told who the father is')
+})
+
 it('asks for marks only while he still listens, and lets the scene end only once he has decided', () => {
   const carrier = start(false)
   const { characters, charInfo: info } = game()

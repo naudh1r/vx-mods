@@ -132,6 +132,28 @@ it('keeps in touch with somebody who spent the evening with the reader anyway, a
   expect([visit! % 7, charAwayNow('ann', visit!), charAwayNow('ann', visit! + 1)]).toEqual([5, false, true])
 })
 
+it('has the morning after written from what was said the night before', () => {
+  const asked = (choice?: Choice) => {
+    start()
+    settle()
+    at(last, 1)
+    if (choice) stage.set({ item: null, goodbye: { who: 'ann', choice } })
+    const who = modReachOut({ date: last + 1, time: 0, ledger: null, canText: () => true })?.charId
+    stage.set({ item: null })
+    return who
+  }
+  expect([asked('money'), asked('heart'), asked('over'), asked()]).toEqual(['ann', 'ann', undefined, undefined])
+})
+
+it('settles an ending resumed from a save with the cast it was saved with', () => {
+  start()
+  settle()
+  at(last, 1)
+  useGameStore.setState({ cast: ['ann'] })
+  slotSettled(ctx(), spendPackage)
+  expect(state().away.ann.stand).toBe('seen')
+})
+
 it('gives two who are told on the same morning a day each', () => {
   start()
   relationships.set({ ...state(), pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } }, told: { ann: '2/13', bea: '2/13' }, cases: { ...state().cases, bea: state().cases.ann } })
