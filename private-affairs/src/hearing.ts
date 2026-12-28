@@ -8,6 +8,7 @@ import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
 import { calledFor, mayTest, putOff, sampleBy } from './proof'
 import { heardOf } from './rumors'
+import { learnOfEach } from './saturdays'
 import { atHearing, blames, denials, hersWays, marks, moods, questions, sides, stage, type Hearing, type Blame, type Denial, type Hers, type Mark, type Mood, type Question, type Side } from './stage'
 import angry from './dean/angry.webp'
 import face from './dean/face.webp'
@@ -475,6 +476,8 @@ export function settleHearings(ctx: SlotSettled) {
   const confided = { ...state.confided }
   if (hearing?.with && hearing.carriers.includes(reader)) confided[hearing.with] ??= formatNumericGameDate(date, before.calendar.season)
   relationships.set({ ...state, cases, decisions, record, confided, ...(hearing ? { sat: { on: date } } : {}), fate: fateOf(hearing, absent, date) })
+  // Before the evening has anybody who came along find out from somebody else.
+  if (hearing) learnOfEach(calledIn(hearing.carriers), [...calledIn(hearing.carriers), ...(hearing.with ? [hearing.with] : [])], date)
   if (!hearing || backs || !hearing.notes.some(({ denial }) => denial && denial !== 'owned')) return
   const owned = denialIn(hearing) === 'owned'
   for (const carrier of calledIn(hearing.carriers)) {

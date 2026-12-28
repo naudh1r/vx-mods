@@ -214,6 +214,17 @@ it('lets the father go with her only where he came along and loves her', () => {
     .toEqual(['father', 'alone', 'alone', 'missed', undefined])
 })
 
+it('leaves whoever came along nothing to find out afterwards', () => {
+  sit(start(false), 'bea')
+  say(honest)
+  slotSettled(ctx(), spendPackage)
+  stage.set({ item: null })
+  expect([state().rumors.ann.who.bea, state().rumors.ann.who.cat.seen]).toEqual([expect.objectContaining({ father: true, seen: true }), undefined])
+  useGameStore.setState({ time: 1 })
+  slotSettled(ctx(), spendPackage)
+  expect(state().rumors.ann.who.bea.hurt).toBeUndefined()
+})
+
 it('puts the decision off for a DNA test both agree to, and calls the reader back over it', () => {
   const deny = (hearingDenial: string, more: object = {}, answers = honest) => sceneReplyLanded({ at: at += 5, modReply: {}, spot: { spot: 'continue', cast: [] } as never,
     reply: { deanMood: 'stern', hearingDenial, hearingAnswers: answers.map(([question, answer]) => ({ question, answer })), ...more } })

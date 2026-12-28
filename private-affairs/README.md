@@ -417,7 +417,7 @@ On the morning of a hearing *Go to your hearing* stands above the day's plans. I
 now. The letter opens it too. Spending the morning on anything else is not going, and that means expulsion.
 
 - **Who may come.** One of up to three contacts who know of the pregnancy and like the player. Somebody close skips class or
-  work for it, anybody else who is busy is greyed out. When the player is called in as the father, she always comes too.
+  work for it, anybody else who is busy is greyed out. Whoever was there knows of it from then on, and never comes to the player as if they had only heard. When the player is called in as the father, she always comes too.
 - **The scene.** An ordinary scene in the Dean's office with free typing. The Dean is written by the scene call itself, with a
   name box and a picture at his desk in three moods; whoever has come speaks without a sprite. The call is given the facts of the
   case, and the Dean finds out three things in any order: whether the player knew, why it was not registered and whether anybody

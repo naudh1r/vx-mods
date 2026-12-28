@@ -328,8 +328,8 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
   }
 }
 
-/** Whoever sat in the waiting room, brought along by the reader or there for a check-up, knows of every pregnancy seen to. */
-function learnOfEach(checks: readonly string[], cast: readonly string[], date: number) {
+/** Whoever was there, in the waiting room or before the Dean, knows of every pregnancy it was about, and that the reader knows they do. */
+export function learnOfEach(checks: readonly string[], cast: readonly string[], date: number) {
   const state = relationships.read()
   const rumors = { ...state.rumors }
   for (const carrier of checks) {
