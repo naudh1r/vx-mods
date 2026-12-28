@@ -1,5 +1,6 @@
 import { addMemory, character, characterInfo, clock, conversation, leaveCampus, readerCommitment, scene, startStagedScene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { clinic } from './clinic'
 import { expecting } from './expecting'
 import { id } from './mod'
 import { reader } from './conception'
@@ -178,7 +179,7 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const many = who.length > 1
   const checks = checkedUp(cast, date, time).map(nameOf)
   const where = `This scene is not in Veridan. The reader has taken the tram out to where ${many ? `${names} live now, near enough to each other for one day` : `${name} lives now`}: keep to what is known of that, and otherwise let it be a modest, ordinary place that fits ${many ? 'their backgrounds' : 'her background'}. None of Veridan's streets, shops or buildings are there, Student Health included, so name none of them and take only backgrounds that could be anywhere. Nobody else from campus is there, comes by or is run into, whatever the reader's action says.`
-  const checked = checks.length ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${listed(checks)} ${checks.length > 1 ? 'each have' : 'has'} a check-up for the pregnancy, and wanted the reader there. All is well. Nobody names a due date, shows a birth or decides anything about the pregnancy.${checks.length > 1
+  const checked = checks.length ? [`It begins in the small waiting room of an ordinary doctor's practice out there: ${listed(checks)} ${checks.length > 1 ? 'each have' : 'has'} a check-up for the pregnancy, and wanted the reader there. Show it on the ${clinic.name} background, which stands in for the practice here. All is well. Nobody names a due date, shows a birth or decides anything about the pregnancy.${checks.length > 1
     ? ` Unless SCENE SO FAR has them past it, this is where ${listed(checks)} learn of each other: both are pregnant, both by the reader, and both are sitting right here. They speak of it openly, and each takes it as she really would.` : ''}`] : []
   if (time === 0) return [where, ...checked, `${many ? 'They have' : 'The two have'} the whole Saturday: ${checks.length ? 'once that is done, ' : ''}${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}. Let the day go by at an easy pace, over several replies.`,
     `As it gets dark, ${many ? 'one of them brings' : `${name} brings`} up that the last tram to Veridan leaves at nine, and asks whether the reader is taking it or staying the evening${many ? `, and at whose place, ${listed(who.map(nameOf)).replace(' and ', "'s or ")}'s` : ' at her place'}. ${many ? 'They ask' : 'She asks'} it once, in ${many ? 'their' : 'her'} own way, and that reply stops there: the answer is the reader's alone, so nobody assumes it and nothing plays past it. Do not end the scene before the reader has answered. Once they have, it ends soon: with a goodbye at the tram stop if they go back, or with the walk to the place they are staying at. The evening itself is a scene of its own, so do not play it.`]
@@ -215,7 +216,7 @@ export function planLines(charKeys: readonly string[]): string[] {
   return [
     `PLANS counts the reader taking the tram out to see ${listed(who.map(nameOf))} on the coming Saturday, ${who.length > 1 ? 'who live' : 'who lives'} out of town: once the reader has said yes and to which half of it, it is a plan like any other. "Morning", "daytime" and "afternoon" are the day slot, "evening" and "night" the night slot. A yes with no time to it, once she has asked about both, is the day slot. No other day counts.`,
     ...who.map(charId => `Title ${nameOf(charId)}'s "${checks.includes(charId) ? 'Check-up' : 'Saturday'} with ${nameOf(charId)}".`),
-    ...(who.length > 1 ? [`Where the reader has told them they are all to come together at one time, it is one plan with every one of them in "chars", titled "${checks.length > 1 ? 'Check-ups' : 'Saturday'} with ${listed(who.map(nameOf))}". Otherwise each has a plan of her own, at one time or another.`] : [])
+    ...(who.length > 1 ? [`Where each of them has said yes to coming together at one time, it is one plan with every one of them in "chars", titled "${checks.length > 1 ? 'Check-ups' : 'Saturday'} with ${listed(who.map(nameOf))}". If any of them has not, each has only the plan she agreed to herself.`] : [])
   ]
 }
 
@@ -263,6 +264,19 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
   }
   const when = next === date ? 'today, Saturday' : next === date + 1 ? 'tomorrow, Saturday' : 'on the coming Saturday'
   return [`The reader can come out to see ${name} ${when}, by day or in the evening, whichever they choose; she never comes to Veridan. ${check === next ? 'She has a check-up for the baby then, at either time. ' : ''}Once it is settled she says the time back in plain words, like "tomorrow morning then". If they cannot make it, she lets them off.`]
+}
+
+const shares = /\b(?:check(?:ed|[ -]?ups?)?|bab(?:y|ies)|pregnan\w*|clinic|doctor|appointments?|together|both)\b/i
+/** Tells one of two with a check-up on the same Saturday that they can share it, once the reader brings the other one up. */
+export function askShared(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
+  const next = saturdayFrom(date)
+  if (tooSoon(date, time) || (next === date && time === 1)) return request
+  const checks = checkUps(next, relationships.read())
+  if (!checks.includes(npc.charId)) return request
+  const said = [text, ...(conversation(npc.charId)?.messages ?? []).filter(message => message.sender === 'player' && message.date === date && message.time === time).map(message => message.text)].join('\n')
+  const others = checks.filter(charId => charId !== npc.charId && new RegExp(`(?<!\\p{L})${nameOf(charId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:['’]?s)?(?!\\p{L})`, 'iu').test(said)).map(nameOf)
+  if (!others.length || !shares.test(said)) return request
+  return { ...request, user: `${request.user}\n${listed(others)} had to leave campus too and ${others.length > 1 ? 'have check-ups' : 'has a check-up'} the same day. One practice can see them all together, if everybody is willing. ${npc.firstName} says yes or no to that as she really would.` }
 }
 
 export const hangoutCheck: ModHooks['hangoutCheck'] = ({ date, time }) => !outOfTown(date, time)

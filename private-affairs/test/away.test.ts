@@ -169,6 +169,8 @@ it('has two of them ask at once, and be seen one after the other or together', (
   expect(both.map(({ charId, about }) => [charId, about.includes('check-up')])).toEqual([['ann', true], ['bea', true]])
   for (const one of cast) afterReachOut({ charId: one.charId, character: one, reply: {} })
   const before = JSON.parse(JSON.stringify(game().toGameSave()))
+  const told = (text: string) => modRequest('dm', { character: cast[0], info: game().charInfo.ann, state: { date: saturday - 1, time: 1, charInfo: {} } as never, newMessage: text }, { user: '', schema: { schema: {} } } as never).user
+  expect([told('Can Beas checkup be with yours?'), told('Bea says hi.')].map(text => text.includes('One practice'))).toEqual([true, false])
   // By day with one, back on the last tram, and the evening with the other.
   plays(saturday, 0, 'ann')
   over('home')
