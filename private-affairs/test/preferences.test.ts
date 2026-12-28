@@ -38,7 +38,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const useClock = () => ({ date: game().date })
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
   const conversation = (key: string) => game().bunnyboard.conversations[key]
-  return { clock, conversation, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useCharacter: character, useCharacterInfo: characterInfo }
+  return { clock, conversation, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true

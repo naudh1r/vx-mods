@@ -21,11 +21,16 @@
   font: 16px/1.5 var(--font-body);
 }
 
+/* Who the reader is stands on the tab before this one already. */
+.vu-bb-scroll:has(.pa-owned) > .vu-bb-me { display: none; }
+
 /* The card My stuff draws, at the size of the tiles around it. */
-.pa-owned { gap: 22px 26px; margin-bottom: 12px; }
-.pa-owned .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
+.pa-owned, .pa-encounters { gap: 22px 26px; margin-bottom: 12px; }
+.pa-owned .vu-item, .pa-encounters .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
 .pa-owned .vu-item-pocket { font-size: 44px; }
-.pa-owned .vu-item-name { font-size: 17px; }
+.pa-owned .vu-item-name, .pa-encounters .vu-item-name { font-size: 17px; }
+.pa-encounters .vu-item-body { justify-content: center; gap: 4px; }
+.pa-encounters .vu-arch { width: 58px; height: 70px; margin-left: 12px; background: var(--vu-surface); }
 .pa-owned .vu-item-foot { min-height: 0; }
 
 .pa-owned:empty::before {
