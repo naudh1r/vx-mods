@@ -4,7 +4,7 @@ import { daysAlong, reader } from './conception'
 import { hasNews, mayEnd } from './decide'
 import { id } from './mod'
 import { relationships, type Case, type Letter, type State } from './preferences'
-import { calledFor, resultOn, stepTest, testGist, testParagraphs } from './proof'
+import { calledFor, stepTest, testGist, testParagraphs } from './proof'
 import { isOut } from './rumors'
 
 /** What the Dean's office does about a pregnancy campus talks of and nobody has registered. */
@@ -183,15 +183,6 @@ export function mail(date: number, state: State = relationships.read()): Mail[] 
 
 /** Whom a letter is about, which the letter itself leaves out as it may be shown around. */
 export const aboutWhom = (carrier: string) => carrier === reader ? 'About you' : `About ${character(carrier)?.firstName ?? 'somebody'}`
-
-/** What a letter comes down to, in a line. */
-export function inShort({ carrier, letter, own }: Mail, season: Season): string {
-  if (!letter.read) return 'You haven’t opened it yet.'
-  if (!stands({ carrier, own })) return 'This has been settled.'
-  return letter.kind === 'warning' ? `Register by ${longDate(own.until, season)}.`
-    : letter.kind === 'test' ? own.test!.refused ? 'You gave no sample.' : own.test!.given === undefined ? `Give your sample by ${longDate(own.test!.by, season)}.` : `The result comes on ${longDate(resultOn(own.test!.given, season), season)}.`
-    : letter.kind === 'result' ? `Second hearing on ${longDate(own.test!.hearing!, season)} at 10:00 a.m.` : `Hearing on ${longDate(own.hearing!, season)} at 10:00 a.m.`
-}
 
 /** What a letter says, a paragraph each. It never says whose pregnancy it is. */
 export function paragraphs(carrier: string, letter: Letter, own: Case, season: Season): string[] {

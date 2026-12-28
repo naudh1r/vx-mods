@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { formatNumericGameDate, gestures, interludeNow, lift, openPanel, panelUnderTab, press, TitleTab, useClock, useGameFacts, useModalShell, veilIn, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
 import paper from './letter/letter.webp'
 import { dueNow, hearingPanel } from './hearing'
-import { aboutWhom, inShort, letterBy, lettersOf, longDate, mail, mailPanel, openLetter, paragraphs, stands } from './letters'
+import { aboutWhom, letterBy, lettersOf, longDate, mail, mailPanel, openLetter, paragraphs, stands } from './letters'
 import { relationships } from './preferences'
 import { calls, mayOwnUp, ownUp, testStatus } from './proof'
 
@@ -66,7 +66,7 @@ export function MailPanel({ theme, onClose }: GameModalProps) {
           <span className="vu-item-pocket" aria-hidden="true">✉️</span>
           <div className="vu-item-body">
             <span className="vu-item-name">Letter from the Dean</span>
-            <p className="vu-item-desc">{aboutWhom(one.carrier)}. {inShort(one, now.season)}</p>
+            <p className="vu-item-desc">{aboutWhom(one.carrier)}</p>
             <div className="vu-item-foot"><div className="vu-item-answers">
               <span className="vu-item-from">Came {formatNumericGameDate(one.letter.on, now.season)}</span>
               <motion.button type="button" className="vu-btn vu-btn--primary vu-paper vu-item-btn" aria-label={`Read the letter ${aboutWhom(one.carrier).toLowerCase()}`} {...gestures(false, lift, press)}
