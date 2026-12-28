@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, READER_SPEAKER, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { expecting } from './expecting'
-import { examRoom, hospital, waitingRoom } from './hospital'
+import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
 import { id } from './mod'
 import { reader } from './conception'
 import { relationships, type Away, type State } from './preferences'
@@ -154,6 +154,9 @@ function sharedVisit(checks: readonly string[]): string | undefined {
   return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, on the ${examRoom.name} background from that line on. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
 }
 
+/** Whether a visit is only beginning, at a check-up. */
+export const justThere = (cast: readonly string[], date: number) => turnsIn() === 0 && checkedUp(cast, date).length > 0
+
 /** Whether a scene is a Saturday away. */
 export const isTrip = (cast: readonly string[], date: number): boolean => waiting(date).some(charId => cast.includes(charId))
 
@@ -264,7 +267,8 @@ const placed = /\b(?:check[ -]?ups?|clinic|hospital|doctor|appointments?|student
 /** Tells whoever the reader texts about a check-up where it is, so nobody is left to guess at the place. */
 export function askPlace(request: StructuredRequest, npc: Character, date: number, time: number, text: string): StructuredRequest {
   const next = saturdayFrom(date)
-  const said = sayShared(request, npc, date, time, text)
+  const shared = sayShared(request, npc, date, time, text)
+  const said = { ...shared, user: [shared.user, ...hospitalLines(text, false)].join('\n') }
   const { away } = relationships.read()
   if (!placed.test(text) || (next === date && time === 1 && !visiting().length) || !Object.values(away).some(({ check }) => check === next)) return said
   const [doctor] = doctorNow().split(',')

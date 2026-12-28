@@ -1,4 +1,4 @@
-import { examRoom, waitingRoom } from './hospital'
+import { examRoom, hospitalLines, waitingRoom } from './hospital'
 import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from './Items'
 import { clinic, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
@@ -16,7 +16,7 @@ import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, office, openingBl
 import { DeanAtDesk, HearingOpener, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
-import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
+import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, justThere, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
@@ -160,6 +160,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
+        lines.push(...hospitalLines(query, state.bg === waitingRoom.name || state.bg === examRoom.name || (away && justThere(cast.map(one => one.charId), state.date))))
         return lines
       }
     },

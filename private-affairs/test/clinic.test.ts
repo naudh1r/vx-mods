@@ -4,6 +4,7 @@ import { relaxRows, setHookRules, settleSceneStats, slotSettled } from '@game/sr
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { clinicLines, results } from '../src/clinic'
+import { hospitalLines } from '../src/hospital'
 import { reader } from '../src/conception'
 import { id } from '../src/mod'
 import { relationships } from '../src/preferences'
@@ -139,4 +140,9 @@ it('describes the clinic only where a scene brings it up or stands in it', () =>
   expect(clinicLines('Ann says she should see a nurse.', null)).toHaveLength(1)
   expect(clinicLines('', 'student_health')).toHaveLength(1)
   expect(clinicLines('', 'student_health')[0]).not.toMatch(/velvet|pregnan/i)
+})
+
+it('gives no pregnancy away by naming the hospital', () => {
+  expect(hospitalLines('They study in the library.', false)).toEqual([])
+  expect(hospitalLines('I was at the hospital.', false)[0]).not.toMatch(/matern|pregnan|baby/i)
 })
