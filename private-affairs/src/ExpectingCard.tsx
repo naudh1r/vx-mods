@@ -1,7 +1,8 @@
-import { formatShortGameDate, useCharacter, useProfileImageUrl } from '@vx/modkit/renderer'
+import { formatShortGameDate } from '@vx/modkit/renderer'
 import type { Season } from '@vx/modkit/shared'
 import { checkEvery, lastMorning } from './checkups'
 import { writtenOut } from './dates'
+import { Face } from './Face'
 import { hospital } from './hospital'
 import { longDate } from './letters'
 import type { State, What } from './preferences'
@@ -12,12 +13,6 @@ import { lastSaturday } from './saturdays'
 /** How many days a pregnancy takes from the day it began. */
 const term = 266
 const tags: Record<What, string> = { register: 'Registered', hide: 'Not registered', end: 'Ending it' }
-
-function Face({ charId }: { charId: string }) {
-  const npc = useCharacter(charId)
-  const face = useProfileImageUrl(charId)
-  return <span className="pa-face"><span className="vu-arch"><span className="vu-crop">{face && <img className="vu-crop-img" src={face} alt="" />}</span></span>{npc?.firstName}</span>
-}
 
 /** When she was last seen by a doctor and when she is next, as far as the reader goes along. */
 function checkUps(charId: string, along: number, registered: boolean, now: { date: number; season: Season }, state: State): string | undefined {
