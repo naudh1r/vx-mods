@@ -26,12 +26,13 @@
 
 /* The card My stuff draws, at the size of the tiles around it. */
 .pa-owned, .pa-encounters { gap: 22px 26px; margin-bottom: 12px; }
-.pa-owned .vu-item, .pa-encounters .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
-.pa-owned .vu-item-pocket { font-size: 44px; }
-.pa-owned .vu-item-name, .pa-encounters .vu-item-name { font-size: 17px; }
+.pa-owned .vu-item, .pa-encounters .vu-item, .pa-choice .vu-item { --item-pocket: 96px; --paper-face: var(--vu-recessed); --paper-offset: 7px 6px; min-height: 118px; padding: 16px 20px 14px 0; }
+.pa-owned .vu-item-pocket, .pa-choice .vu-item-pocket { font-size: 44px; }
+.pa-owned .vu-item-name, .pa-encounters .vu-item-name, .pa-choice .vu-item-name { font-size: 17px; }
 .pa-encounters .vu-item-body { justify-content: center; gap: 4px; }
 .pa-encounters .vu-arch { width: 58px; height: 70px; margin-left: 12px; background: var(--vu-surface); }
 .pa-owned .vu-item-foot { min-height: 0; }
+.pa-choice [aria-pressed='true'] { --paper-face: var(--vu-accent); --paper-shadow: var(--vu-accent-shadow); }
 
 .pa-owned:empty::before {
   content: 'Nothing from Velvet yet.';
@@ -102,25 +103,38 @@
 }
 
 .pa-habit-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 26px;
+  margin-top: 14px;
 }
 
-.pa-habit-row .vu-btn {
-  border-radius: 999px;
-  padding-inline: 24px;
-}
+.pa-choice { position: relative; display: grid; }
+.pa-choice .vu-item { border-block: 0; border-inline: 0; text-align: left; cursor: pointer; }
+.pa-choice .vu-item:disabled { opacity: 0.6; cursor: default; }
+.pa-choice .vu-item-body { justify-content: center; gap: 4px; }
+.pa-choice [aria-pressed='true'] :is(.vu-item-name, .vu-item-desc) { color: var(--vu-accent-ink); }
 
-.pa-habit-row .vu-btn:disabled {
-  opacity: 0.6;
+/* The whole of a choice, over what is below it for as long as the card is pointed at. */
+.pa-tip {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 20px;
+  z-index: 5;
+  width: 340px;
+  padding: 14px 18px;
+  border: 2.5px solid var(--vu-border);
+  border-radius: 0 20px 20px 20px;
+  background: var(--vu-surface);
+  box-shadow: 0 10px 30px #0004;
+  color: var(--vu-text-body);
+  font: 500 15px/1.5 var(--font-body);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease 120ms, visibility 0s linear 260ms;
 }
-
-.pa-habit-row [aria-pressed='true'] {
-  background: var(--vu-accent);
-  color: var(--vu-accent-ink);
-}
+.pa-choice:hover .pa-tip, .pa-choice:has(:focus-visible) .pa-tip { opacity: 1; visibility: visible; transition-delay: 120ms, 0s; }
 
 .pa-habit p {
   margin: 10px 0 0;

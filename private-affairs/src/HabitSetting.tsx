@@ -3,10 +3,12 @@ import { readerGenderOf } from '@vx/modkit/shared'
 import { remaining } from './pills'
 import { habits, relationships, type Habit } from './preferences'
 
-const hints: Record<Habit, string> = {
-  ask: 'Only what the scene shows is recorded.',
-  condoms: 'If a scene never mentions protection, one of your condoms is used.',
-  without: 'If a scene never mentions protection, it counts as unprotected when your partner is fine with that.'
+const rest = ' What the scene shows always comes first, and your partner can say no.'
+/** The mark of each choice, what it comes down to, and the whole of it. */
+const choices: Record<Habit, { mark: string; short: string; hint: string }> = {
+  ask: { mark: '💬', short: 'Only what the scene shows', hint: 'Only what the scene shows is recorded.' },
+  condoms: { mark: '🛡️', short: 'Uses one of yours', hint: `If a scene never mentions protection, one of your condoms is used.${rest}` },
+  without: { mark: '🔥', short: 'If your partner is fine with it', hint: `If a scene never mentions protection, it counts as unprotected when your partner is fine with that.${rest}` }
 }
 
 export function HabitSetting() {
@@ -25,11 +27,19 @@ export function HabitSetting() {
       <div className="vu-bb-section">My protection{inScene ? ' · Locked during a scene' : ''}</div>
       <div className="pa-habit-row">
         {(Object.keys(habits) as Habit[]).map(key => (
-          <button type="button" key={key} className="vu-btn vu-btn--quiet" aria-pressed={habit === key}
-            disabled={inScene} onClick={() => choose(key)}>{habits[key]}</button>
+          <div className="pa-choice" key={key}>
+            <button type="button" className="vu-item vu-paper" aria-pressed={habit === key} aria-describedby={`pa-habit-${key}`}
+              disabled={inScene} onClick={() => choose(key)}>
+              <span className="vu-item-pocket" aria-hidden="true">{choices[key].mark}</span>
+              <span className="vu-item-body">
+                <span className="vu-item-name">{habits[key]}</span>
+                <span className="vu-item-desc">{choices[key].short}</span>
+              </span>
+            </button>
+            <span className="pa-tip" role="tooltip" id={`pa-habit-${key}`}>{choices[key].hint}</span>
+          </div>
         ))}
       </div>
-      <p>{hints[habit]}{habit !== 'ask' && ' What the scene shows always comes first, and your partner can say no.'}</p>
       {habit === 'without' && gender === 'female' && now && !remaining(now.date, until) &&
         <p><strong>You have no active pill pack, so this can carry a risk.</strong></p>}
       {habit !== 'ask' && gender === null &&
