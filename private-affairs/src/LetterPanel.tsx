@@ -58,7 +58,7 @@ export function MailPanel({ theme, onClose }: GameModalProps) {
   if (!host || !now) return null
   const letters = mail(now.date, state)
   return createPortal(<motion.div className="vu-veil" data-theme={theme} variants={veilIn} initial="hidden" animate="shown" exit="gone" {...overlayProps}>
-    <motion.div className="vu-inv vu-paper pa-mail" role="dialog" aria-modal="true" aria-label="Letters" variants={panelUnderTab} {...primaryProps}>
+    <motion.div className="vu-inv vu-paper" role="dialog" aria-modal="true" aria-label="Letters" variants={panelUnderTab} {...primaryProps}>
       <TitleTab>Letters</TitleTab>
       <p className="vu-inv-count">{letters.length} {letters.length === 1 ? 'LETTER' : 'LETTERS'}</p>
       <div className="vu-inv-grid">
