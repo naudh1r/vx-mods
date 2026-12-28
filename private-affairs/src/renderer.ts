@@ -13,15 +13,15 @@ import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPer
 import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
 import { LetterOpener, LetterPanel, MailPanel, MailTool } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
-import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, slotExpels } from './hearing'
+import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, settleSceneStats as heartAtHearing, slotExpels } from './hearing'
 import { DeanAtDesk, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
 import { askPlace, goesOn, hangoutCheck, checkedUp, isTrip, justThere, keepSaturday, letAsk, planLines, settleVisit, tripBlock, tripLines, tripNote } from './saturdays'
 import { ProofOpener, ProofPanel } from './ProofPanel'
-import { proofPanel } from './proof'
+import { letterHeart, proofPanel } from './proof'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
-import { sampleLines, sampleRow, sampleStats } from './sample'
+import { sampleBlock, sampleLines, sampleRow, sampleStats } from './sample'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
@@ -75,7 +75,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
   const request = letAsk(asked, asksNow())
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger)
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + sampleBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger)
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
@@ -116,7 +116,7 @@ registerHooks(id, {
   botContact: studentHealth,
   relaxRows: ctx => [...hearingRow(ctx), ...sampleRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
-  settleSceneStats,
+  settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
   landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(MailTool, props)),

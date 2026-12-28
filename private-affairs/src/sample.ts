@@ -2,6 +2,7 @@ import { character, clock, scene, submitAction, type ModHooks, type RelaxRow, ty
 import { READER_SPEAKER, type SceneLine } from '@vx/modkit/shared'
 import { doctor } from './checkups'
 import { clinicExam } from './clinic'
+import { relationships } from './preferences'
 import { giveSample, sampleDue } from './proof'
 
 /** The morning the reader gives a sample for the DNA test, a scene they have to themselves. */
@@ -36,6 +37,12 @@ function giving(): boolean {
 
 /** Going through with it takes heart, whatever the ledger made of the hour. */
 export const sampleStats: NonNullable<ModHooks['exercisedStats']> = (ledger, { solo }) => solo && giving() ? { brain: false, body: false, heart: true } : ledger
+
+/** What the evening's opening is told of it, written while the morning is still being settled. */
+export function sampleBlock(date: number, time: number): string {
+  if (time !== 1 || !(giving() || Object.values(relationships.read().cases).some(({ test }) => test?.given === date))) return ''
+  return 'DNA TEST\nThat the reader gave a sample for a DNA test at Student Health this morning is confidential, and nobody saw them there. The narration may show how it left the reader. No post and no text may mention or hint at it.\n\n'
+}
 
 /** Files the sample once the scene that gave it is over. */
 export function settleSample({ before, closingCast }: SlotSettled) {

@@ -136,6 +136,8 @@ export type State = {
   fate?: Fate
   /** The reader has been at a hearing before, and the day of it while its semester lasts. */
   sat?: { on?: number }
+  /** That the reader has owned up to the Dean by letter, until the slot has paid the Heart for it. */
+  honest?: true
   /** How far along the reader was on finding out. */
   learned?: number
   /** A visit booked to end the reader's pregnancy. */
@@ -404,6 +406,7 @@ export const relationships = saveField<State>(id, {
       away: Object.fromEntries(Object.entries(entries(data.away, awayFrom)).map(([key, one]) => [key, sinceSaturdays(one)])),
       blamed: entries(data.blamed, blames),
       sat: data.sat && typeof data.sat === 'object' ? { ...(Number.isSafeInteger(data.sat.on) ? { on: data.sat.on } : {}) } : undefined,
+      honest: data.honest === true ? true : undefined,
       learned: Number.isSafeInteger(data.learned) && carries ? data.learned : undefined,
       appointment: data.appointment === true && carries ? true : undefined,
       asking: (data.asking === 'register' || data.asking === 'end') && carries ? data.asking : undefined,

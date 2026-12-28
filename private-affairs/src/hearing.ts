@@ -373,8 +373,37 @@ export const sceneStaging: ModHooks['sceneStaging'] = () => {
   } finally { looking = false }
 }
 
-/** An hour with the Dean and nobody else trains nothing. */
-export const exercisedStats: ModHooks['exercisedStats'] = (ledger, { solo }) => solo && atHearing() ? undefined : ledger
+/** The most one hearing can take. */
+const mostHeart = 3
+
+/** What the reader's conduct does to their Heart, by their last word on everything. */
+function heartOf(hearing: Hearing): number {
+  const { notes } = hearing
+  const said = answered(hearing)
+  const denial = denialIn(hearing)
+  const denies = !!denial && denial !== 'owned'
+  const alone = denies && notes.findLast(note => note.side)?.side !== 'backs'
+  const blame = blamed(notes)
+  const lost = Number(questions.some(q => said[q] === 'lie')) + (alone ? 2 : 0) + (blame === 'her' ? 2 : 0)
+  if (lost) return -Math.min(lost, mostHeart)
+  return blame === 'self' && !denies && questions.every(q => said[q] === 'honest') ? 1 : 0
+}
+
+/** An hour with the Dean and nobody else trains nothing, and one that costs Heart does not train it either. */
+export const exercisedStats: ModHooks['exercisedStats'] = (ledger, { solo }) => {
+  const hearing = atHearing()
+  if (!hearing) return ledger
+  return solo ? undefined : ledger && heartOf(hearing) < 0 ? { ...ledger, heart: false } : ledger
+}
+
+/** Adds what the hearing did to the reader's Heart. */
+export const settleSceneStats: NonNullable<ModHooks['settleSceneStats']> = (resolved, { ctx }) => {
+  const hearing = atHearing()
+  const heart = hearing ? heartOf(hearing) : 0
+  if (!heart || (ctx.sick && heart > 0)) return resolved
+  return { deltas: { ...resolved.deltas, heart: resolved.deltas.heart + heart },
+    lines: [...resolved.lines, { text: `Heart went ${heart > 0 ? 'up' : 'down'} by ${Math.abs(heart)}.`, polarity: heart > 0 ? 'positive' : 'negative' }] }
+}
 
 type Before = Pick<SlotSettled, 'before'>
 const ordinary = ({ before }: Before) => !before.replaying && !before.createdScene

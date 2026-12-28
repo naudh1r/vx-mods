@@ -1,4 +1,4 @@
-import { addMemory, character, clock, gameFacts } from '@vx/modkit/renderer'
+import { addMemory, character, clock, gameFacts, type SceneStats } from '@vx/modkit/renderer'
 import { readerGenderOf, type Season } from '@vx/modkit/shared'
 import { reader } from './conception'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
@@ -75,8 +75,18 @@ export function ownUp(carrier: string, date: number) {
   const now = clock()
   if (!now) return
   const { hearing: _hearing, ...test } = own.test
-  relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, closed: true, test: { ...test, told: true }, letters: [...own.letters.filter(({ on }) => on <= date), { kind: 'thanks', on: officeDay(date + 1, now.season), reader: true }] } } })
-  if (!test.backed) addMemory(id, carrier, { date, type: 'liked', desc: 'the reader wrote to the Dean and owned up to being the father after all' })
+  relationships.set({ ...state, honest: true, cases: { ...state.cases, [carrier]: { ...own, closed: true, test: { ...test, told: true }, letters: [...own.letters.filter(({ on }) => on <= date), { kind: 'thanks', on: officeDay(date + 1, now.season), reader: true }] } } })
+  addMemory(id, carrier, { date, type: 'liked', desc: `the reader wrote to the Dean and owned up to being the father after all${test.backed ? ', asking him not to hold it against her that she had backed the denial' : ''}` })
+}
+
+/** Pays the Heart that writing to him took, with whatever the slot it was sent in comes to. */
+export const letterHeart = (resolved: SceneStats): SceneStats => !relationships.read().honest ? resolved
+  : { deltas: { ...resolved.deltas, heart: resolved.deltas.heart + 1 }, lines: [...resolved.lines, { text: 'It took courage to write to the Dean. Heart went up by 1.', polarity: 'positive' }] }
+
+/** The slot is over, and that has been paid. */
+export function settleHonest() {
+  const { honest, ...state } = relationships.read()
+  if (honest) relationships.set(state)
 }
 
 /** What the landing says of it. */

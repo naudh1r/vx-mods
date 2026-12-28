@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { gameOverWords, modRequest, sceneCut, sceneReplyLanded, sceneStaging, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { gameOverWords, modRequest, sceneCut, sceneReplyLanded, sceneStaging, setHookRules, settleSceneStats, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { charKeyOf } from '@shared/types'
@@ -231,6 +231,9 @@ it('puts the decision off for a DNA test both agree to, and calls the reader bac
     reply: { deanMood: 'stern', hearingDenial, hearingAnswers: answers.map(([question, answer]) => ({ question, answer })), ...more } })
   const verdict = (denial: string, by?: string) => { sit(start(false), by); deny(denial); return out() }
   expect([verdict('denied'), verdict('refused'), verdict('refused', 'bea'), verdict('hers'), verdict('owned'), verdict('agreed')]).toEqual([false, true, false, false, false, false])
+  const heart = (denial: string, more: object, answers = honest) => { sit(start(false)); deny(denial, more, answers)
+    return settleSceneStats({ deltas: { brain: 0, body: 0, heart: 0 }, lines: [] }, { ledger: undefined, ctx: { solo: false } as never }).deltas.heart }
+  expect([heart('denied', { hearingHerSide: 'backs' }), heart('agreed', { hearingHerSide: 'against' }), heart('refused', { hearingBlame: 'her' }, [['knew', 'lie']]), heart('owned', { hearingHerSide: 'against', hearingBlame: 'self' })]).toEqual([0, -2, -3, 1])
   // Agreed to, nothing is held against anybody yet, and she is registered.
   const agreed = () => {
     sit(start(false))
@@ -284,8 +287,12 @@ it('puts the decision off for a DNA test both agree to, and calls the reader bac
   evenings(day + 1, day + 3)
   expect([mayOwnUp(own(), day + 7), mayOwnUp(own(), day + 8)]).toEqual([true, false])
   ownUp('ann', day + 4)
+  // The slot it was sent in pays for it, once.
+  const paid = () => settleSceneStats({ deltas: { brain: 0, body: 0, heart: 0 }, lines: [] }, { ledger: undefined, ctx: { solo: false } as never }).deltas.heart
+  expect(paid()).toBe(1)
   // His answer comes on the next day the office is open, and is all there is left to read.
   evenings(day + 4, day + 6)
+  expect(paid()).toBe(0)
   expect([lettersOf(day + 6), lettersOf(day + 7).map(({ letter }) => letter.kind)]).toEqual([[], ['thanks']])
   evenings(day + 7, day + 10)
   expect(state().cases).toEqual({})

@@ -430,10 +430,13 @@ now. The letter opens it too. Spending the morning on anything else is not going
   Dean offers a DNA test, which takes a yes from both. With both, nothing is decided about the player that day and the pregnancy is
   registered; a denial left standing counts as one bad answer, turning the test down as two, and hers to refuse as none. There are
   three weekday mornings to give a sample at Student Health, from the top of the day's plans, with a window on the last, and letting them
-  pass is refusing. Giving it is a scene of the player's own that takes the morning and trains Heart. The result
+  pass is refusing. Giving it is a scene of the player's own that takes the morning and trains Heart, and no post or text that evening hints at it. The result
   comes a week later by letter and calls a second hearing, over the denial alone. Until it comes, *Write back* on the Dean's
-  letter calls it all off. She remembers being denied unless she had backed it. No test is offered where the result would come after
+  letter calls it all off, and gives 1 Heart at the end of that slot. She remembers being denied unless she had backed it. No test is offered where the result would come after
   the last day of classes, or to a player who carries; a denial is then a lie like any other.
+- **What it does to Heart.** Nothing more is asked of the model: the marks above decide. Any lie left standing costs 1, denying the child
+  without her backing it 2 and putting it on her 2, never more than 3 in all, and a hearing that costs Heart trains none. All three answers
+  honest, with the blame taken on oneself, give 1.
 - **Whoever was called in too.** The Dean decides about her apart. If the player is expelled, she can stay, unless she gave him no
   straight answer or the player put it all on her; taking the blame speaks for her. If the player stays, she goes on the same terms: see part 2A.
 - **Without the player.** Somebody the player is not called in with goes alone, off screen. The next report says how it went if
