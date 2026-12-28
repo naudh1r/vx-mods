@@ -463,7 +463,8 @@ No model call is added. It needs the game's `leaveCampus`.
   evening or takes the last tram. They answer in the scene, in their own words, and its ending files which. Staying opens the
   evening in her room, where a scene with her begins by itself. Going back leaves the evening for another plan, and so does ending the
   scene without an answer. An evening out always lasts until Sunday. Her room stands behind the evening's opening, where she has a
-  picture of one, and Sunday's opening begins there. Two at the same check-up learn of each other, and the player says whose
+  picture of one, and Sunday's opening begins there. A check-up opens in the Student Health picture, standing in for a practice out there,
+  with a doctor in the narration as a professor is in class, the same one every time. Two at the same check-up learn of each other, and the player says whose
   place they stay at.
 - **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
   Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she
