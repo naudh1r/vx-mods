@@ -8,10 +8,12 @@ import { hospitalLines } from '../src/hospital'
 import { reader } from '../src/conception'
 import { id } from '../src/mod'
 import { relationships } from '../src/preferences'
+import { alsoWaiting, feelsIll } from '../src/sick'
 import { queasy, queasyLines } from '../src/sickness'
+import { stage } from '../src/stage'
 import '../src/renderer'
 
-const { said } = vi.hoisted(() => ({ said: [] as string[][] }))
+const { said, folk, opened } = vi.hoisted(() => ({ said: [] as string[][], folk: {} as Record<string, { nameKnown?: boolean; cold?: object }>, opened: [] as (readonly string[])[] }))
 vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
   const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
@@ -19,7 +21,9 @@ vi.mock('@vx/modkit/renderer', async () => {
   const gameFacts = () => ({ playthroughId: useGameStore.getState().playthroughId, readerPronouns: useGameStore.getState().playerPronouns })
   const clock = () => ({ date: useGameStore.getState().date, time: useGameStore.getState().time })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
-  return { formatNumericGameDate, registerHooks, saveField, recordField, sceneField, gameFacts, clock, characterInfo: () => undefined, character: () => undefined, rosterIds: () => [],
+  return { formatNumericGameDate, registerHooks, saveField, recordField, sceneField, gameFacts, clock, characterInfo: (key: string) => folk[key], character: (key: string) => folk[key] && { charId: key, firstName: key, lastName: 'Vale' }, rosterIds: () => Object.keys(folk),
+    readerCommitment: () => null, freeForInvitation: () => true, scene: () => null, conversation: () => undefined,
+    startStagedScene: async (_: string, cast: readonly string[], _action: string, initialize: () => void) => { opened.push(cast); initialize() },
     botSays: (_: string, lines: string[]) => { said.push([...lines]); return true }, bunnybotSays: () => true }
 })
 
@@ -38,12 +42,15 @@ const morning = (date: number) => {
   useGameStore.setState({ date, time: 0 })
   return relaxRows({ date, time: 0 })
 }
-const end = (over = {}) => slotSettled({ before: { ...game(), ...over }, ledger: null, closingCast: [] }, spendPackage)
+const end = (over = {}) => { slotSettled({ before: { ...game(), ...over }, ledger: null, closingCast: [] }, spendPackage); stage.set({ item: null }) }
 
 beforeEach(() => {
   setHookRules({ isOn: key => key === id, order: () => 0 })
   start('she')
   said.length = 0
+  opened.length = 0
+  for (const key of Object.keys(folk)) delete folk[key]
+  stage.set({ item: null })
 })
 
 it('is queasy one morning in thirty, and one in three from day 18 to week 8', () => {
@@ -89,7 +96,7 @@ it('offers a visit only for a reason, and texts the result once the morning is o
   pregnant(0)
   const date = 26
   const [row] = morning(date)
-  expect(row).toMatchObject({ label: 'Go to Student Health', picture: { day: expect.any(String) } })
+  expect(row).toMatchObject({ label: 'Go to Student Health', opens: true })
   expect(relaxRows({ date, time: 1 })).toEqual([])
   row.onPick()
   expect(said).toEqual([])
@@ -103,6 +110,7 @@ it('offers a visit only for a reason, and texts the result once the morning is o
 it('leaves nothing from a visit whose morning never ended', () => {
   pregnant(0)
   morning(26)[0].onPick()
+  stage.set({ item: null })
   useGameStore.setState({ date: 27, time: 0 })
   end()
   expect(said).toEqual([])
@@ -127,10 +135,15 @@ it('finds a cold for any reader, and never a pregnancy in a man', () => {
   useGameStore.setState({ date: 2, time: 1 })
   end({ readerCold: cold })
   expect(relationships.read().cold).toEqual([6, 19])
+  // A dose every half-day is over in four.
+  end({ readerCold: { ...cold, doseSlots: [6, 7, 8, 9] } })
+  expect(relationships.read().cold).toEqual([6, 9])
+  end({ readerCold: cold })
   const [row] = morning(4)
   row.onPick()
   end({ readerCold: cold })
-  expect(said.at(-1)!.join(' ')).toContain('cold')
+  // The doctor has told him to his face.
+  expect([opened, said.flat().join().includes('Thanks for coming')]).toEqual([[[]], false])
   pregnant(0)
   expect(results(30, relationships.read()).found).toBe(false)
 })
@@ -145,4 +158,20 @@ it('describes the clinic only where a scene brings it up or stands in it', () =>
 it('gives no pregnancy away by naming the hospital', () => {
   expect(hospitalLines('They study in the library.', false)).toEqual([])
   expect(hospitalLines('I was at the hospital.', false)[0]).not.toMatch(/matern|pregnan|baby/i)
+})
+
+it('seats whoever is ill that morning, those he knows first and one stranger at most', () => {
+  const cold = (more = {}) => ({ strain: 0, since: 10, incubation: 2, ...more })
+  // Felt from the 13th half-day on: ten of them, six where it is mild, and none after a dose in the last stage.
+  const days = (one: object) => Array.from({ length: 20 }, (_, i) => 10 + i).filter(slot => feelsIll(one as never, slot))
+  expect([days(cold()), days(cold({ mild: true })), days(cold({ mild: true, doseSlots: [15] }))].map(all => [all[0], all.length])).toEqual([[13, 10], [13, 6], [13, 3]])
+  start('he')
+  Object.assign(folk, { ann: { nameKnown: true }, dee: { cold: cold() }, eve: { cold: cold() }, fay: { cold: cold({ since: 15 }) } })
+  const quiet = Array.from({ length: 3 }, (_, i) => 7 + i).find(date => !queasy('ann', date, relationships.read()))!
+  const here = () => alsoWaiting(quiet)
+  expect([here().length, ['dee', 'eve'].includes(here()[0]), here()]).toEqual([1, true, here()])
+  Object.assign(folk, { bea: { nameKnown: true, cold: cold() } })
+  expect([here().length, here()[0]]).toEqual([2, 'bea'])
+  Object.assign(folk, { cat: { nameKnown: true, cold: cold() } })
+  expect([...here()].sort()).toEqual(['bea', 'cat'])
 })

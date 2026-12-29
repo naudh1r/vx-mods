@@ -303,15 +303,18 @@ as usual. A morning scene is told that a queasy character feels unwell, and neve
 It has nothing to do with the game's colds.
 
 **Go to Student Health** stands under Relax in the morning after a queasy morning in
-the last week, with a late period or with a cold. It spends the slot, and Student Health texts the
+the last week, with a late period or with a cold. It is a scene of its own, written like any other: the player waits
+among whoever else is unwell that morning, sees the doctor alone and hears what it is. The save decides who sits there:
+at most two, of those whose cold is felt or who woke up queasy and whose name the player knows, and only then one
+stranger with a cold (`startStagedScene` with `strangers`). Why somebody is queasy is never said.
+
+The doctor says a cold or an upset stomach to the player's face. For a female player she also takes blood, and Student Health texts the
 result that evening:
 
 - A pregnancy from day 10, which the player then knows of.
 - Too early to tell, for anybody whose last risk was under ten days ago, pregnant or not.
-- A cold. How long one shows is estimated, so a treated cold can still be named near its end.
+- A cold, for as long as it shows, cold medicine taken against it included.
 - Otherwise a period that is only late, or something eaten.
-
-The visit is not in the scene history the model reads.
 
 The clinic is a background too, `student_health`, in Change BG and the lorebook's Add BG, with day,
 night and rainy pictures. The writer has its name in every scene, as it has every background's, and is

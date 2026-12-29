@@ -28,6 +28,7 @@ import { sampleBlock, sampleLines, sampleRow, sampleStats } from './sample'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
+import { atDoctor, sickLines, staysIll } from './sick'
 import { NameOpener, NamePanel, namePanel } from './NamePanel'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
 import { BodyStatus } from './LandingStatus'
@@ -133,7 +134,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
+    ledger: (request, ctx) => askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -156,10 +157,11 @@ registerHooks(id, {
         lines.push(...goodbyeLines())
         const away = !state.createdScene && isTrip(cast.map(one => one.charId), state.date)
         if (away) lines.push(...tripLines(cast.map(one => one.charId), state.date, state.time))
+        else if (!state.createdScene && atDoctor()) lines.push(...sickLines(cast.map(one => one.charId), state.date))
         else if (!state.createdScene) lines.push(...checkUpLines(cast.map(one => one.charId), state.date, state.time, query))
         if (cast.length === 1 && !state.createdScene && checkUpIn([cast[0].charId], state.date, state.time, query) === undefined) lines.push(...checkUpNote(cast[0].charId, state.date, 1, query))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
-        if (cast.length && (lines.length || intimate.test(query))) {
+        if (cast.length && !atDoctor() && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)

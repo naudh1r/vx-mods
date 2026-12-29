@@ -127,7 +127,7 @@ const doctors = ['Dr. Halloran, a brisk, kind woman in her fifties', 'Dr. Okonjo
 const doctorNow = () => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFacts().playthroughId}:${Object.keys(relationships.read().away)[0]}`)() * doctors.length)]
 
 /** How many turns the reader has had in this scene since the one that began it. */
-const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
+export const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
 const visit = (name: string) => `Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her.`
 const wellFor = (charId: string, date: number) => `All is well. Nobody, the doctor included, names a due date, shows a birth or decides anything about the pregnancy. ${sexAtCheckUp(charId, date)}`
 /** Whether they come by a plan they share, which takes a yes from each. */

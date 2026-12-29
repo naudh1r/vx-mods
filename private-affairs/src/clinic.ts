@@ -10,6 +10,7 @@ import { ownCycle } from './cycle'
 import { checkupDue, finish, mayEnd } from './decide'
 import { id } from './mod'
 import { foundOut, relationships, type State } from './preferences'
+import { atDoctor, coldShows, sickRow } from './sick'
 import { queasy } from './sickness'
 
 const pictures = { day, dayRain, night, nightRain }
@@ -27,13 +28,9 @@ export function clinicLines(query: string, bg: string | null): string[] {
 
 // A blood test, so it finds one days before a home test is sure to.
 const findable = 10
-// The longest a cold shows once it stops incubating; the case itself is the game's.
-const coldSlots = 14
-
-const line = 'You wait on one of the green chairs until a nurse calls your name. A few questions and a small blood sample later, they promise to text you by tonight.'
 
 /** What brings the reader in this morning: a queasy one this week, a late period or a cold. */
-function reasons(date: number, state: State) {
+export function reasons(date: number, state: State) {
   const { playthroughId, readerPronouns } = gameFacts()
   const own = readerGenderOf(readerPronouns) === 'female'
   const now = slotOf(date, 0)
@@ -66,7 +63,7 @@ export const relaxRows: ModHooks['relaxRows'] = ({ date, time }) => {
   return [
     ...(state.appointment && along !== undefined && mayEnd(along) ? [row('end', 'Go to your appointment', quietLine, 'APPOINTMENT')] : []),
     ...(checkupDue(state, date) ? [row('checkup', 'Go to your check-up', checkupLine, 'CHECK-UP')]
-      : why.queasy || why.late || why.cold ? [row(undefined, 'Go to Student Health', line)] : [])
+      : why.queasy || why.late || why.cold ? [sickRow()] : [])
   ]
 }
 
@@ -95,11 +92,12 @@ export function results(date: number, state: State): { lines: string[]; found: b
 /** Texts the result once the morning is over. A visit whose slot never ended leaves nothing. */
 export function settleVisit({ before }: SlotSettled) {
   const caught = before.readerCold
-  const cold: State['cold'] = caught ? [caught.since + caught.incubation + 1, caught.since + caught.incubation + coldSlots] : undefined
+  const cold: State['cold'] = caught ? coldShows(caught) : undefined
   let state = relationships.read()
   if (String(cold) !== String(state.cold)) relationships.set(state = { ...state, cold })
-  if (state.visit === undefined) return
-  const now = state.visit === slotOf(before.date, before.time)
+  const seenDoctor = before.time === 0 && atDoctor()
+  if (state.visit === undefined && !seenDoctor) return
+  const now = seenDoctor || state.visit === slotOf(before.date, before.time)
   if (now && state.visitFor === 'end' && state.known) {
     relationships.set({ ...state, visit: undefined, visitFor: undefined })
     finish(reader, formatNumericGameDate(before.date, before.calendar.season), before.date)
@@ -114,5 +112,6 @@ export function settleVisit({ before }: SlotSettled) {
   const seen = now && own?.what === 'register' && along !== undefined
     ? { decisions: { ...state.decisions, [reader]: { ...own, seen: along, nagged: undefined } } } : {}
   relationships.set({ ...state, visit: undefined, visitFor: undefined, ...seen, ...(now && found && !state.known ? foundOut(state) : {}) })
-  if (now) botSays(id, lines)
+  // Only a blood test takes until the evening. Anything else the doctor has said already.
+  if (now && !(seenDoctor && readerGenderOf(gameFacts().readerPronouns) !== 'female')) botSays(id, lines)
 }
