@@ -205,11 +205,17 @@ The model says whether she has told of it, in whatever words; starting or stoppi
 takes words of her own that hold from now on, a plain promise included, and no maybe, wish, condition or later day. Both are read in
 eligible DMs and one-on-one scenes. Scene changes apply after the current encounter. The contact tab hides use until disclosed.
 
-Each girl on the pill has a reason of her own for it, seeded like the rest and told to the model once pills come up. One in three also
-comes to think of starting or stopping by herself on some day of a semester, and one time in six something that has just happened brings
-her to it: a pregnancy of the reader's she has heard of, which has a devoted girl wish it were hers, a condom that broke, a period three
-days late or more, getting together or breaking up. For two weeks scenes alone with her and DMs carry one line about it, and what she does is the
-model's. Speaking of it settles it, and leaves her alone for two weeks. The tab shows the reason she gave, never the seeded one.
+Each girl on the pill has a reason of her own for it, seeded like the rest and told to the model once pills come up. The tab shows the
+one she gave, never the seeded one.
+
+One new cycle in eight has a girl start or stop by herself, if the reader is sleeping with her: a lover or a friend with benefits, or
+anybody within the last month. She texts them so on the evening it begins, or on one of the four after it where somebody has weightier
+news or a check-up to ask about, and nothing changes before that text has landed. Girls the reader is not sleeping with stay as they are.
+
+One time in six something that has just happened has a girl think of it instead: a pregnancy of the reader's she has heard of, which has a
+devoted girl wish it were hers, a condom that broke, a period three days late or more, getting together or breaking up. For two weeks
+scenes alone with her and DMs carry one line about it, and what she does is the model's. Speaking of her pills either way leaves her
+alone with them for two weeks.
 
 ## Phase 3B · Scene items
 

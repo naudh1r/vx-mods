@@ -1,7 +1,7 @@
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { bunnybotSays } from '@vx/modkit/renderer'
 import { npcCovered, npcPills, pillField, readerCovered, remaining } from '../src/pills'
-import { turnOf } from '../src/pillReasons'
+import { cycleTurn } from '../src/pillReasons'
 import { habitLine } from '../src/habit'
 import { PeriodStatus } from '../src/LandingStatus'
 import { cycleAt, cycleField, npcCycle, playerOffset } from '../src/cycle'
@@ -20,7 +20,7 @@ import { DEFAULT_MEMORY_BUDGETS } from '@shared/settingsRules'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { sceneCallTags, sceneCut, sceneReplyLanded, gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
+import { sceneCallTags, sceneCut, sceneReplyLanded, gameEntered, profileTabs, contactTabs, slotSettled, afterDmReply, afterReachOut, modReachOut, characterFromDraft, editorFields, editorWrites, promptFields, promptRequired, setHookRules } from '@game/src/renderer/mods/hooks'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { id } from '../src/mod'
 import { knownPreference, relationships, baseline, changePreference, currentPreference, draw, labels, valid } from '../src/preferences'
@@ -39,7 +39,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const useClock = () => ({ date: game().date })
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
   const conversation = (key: string) => game().bunnyboard.conversations[key]
-  return { clock, conversation, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
+  return { clock, conversation, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -832,18 +832,29 @@ it('takes her word for a decision on her pills, and no maybe, wish or later day'
   for (const text of ['maybe i’ll stop', 'I will not stop.', 'I’ll stop next month', 'i’ll stop after finals', 'I want to stop', 'If you want, I’ll stop.', 'should I stop?', 'I’m not on the pill.', 'I almost stopped once']) expect([text, stops(text)]).toEqual([text, false])
 })
 
-it('has one girl in three think again about the pill by herself in a semester, and leaves it once she has said so', () => {
+it('has a girl the reader sleeps with start or stop the pill with one new cycle in eight, once she has texted so', () => {
   freshRun('he')
+  const { npc } = setup(charInfo())
   const info = charInfo()
-  const { npc } = setup(info)
-  const girls = Array.from({ length: 300 }, (_, i) => ({ ...npc, charId: `girl${i}` }))
-  const seen = (one: typeof npc) => Array.from({ length: 123 }, (_, date) => date).filter(date => turnOf(one, info, date))
-  const days = girls.map(seen)
-  const those = days.filter(all => all.length)
-  expect(those.length).toBeGreaterThan(80)
-  expect(those.length).toBeLessThan(120)
-  expect(new Set(those.map(all => all.length))).toEqual(new Set([14]))
+  info.flags.hadSex = info.flags.isLover = true
+  const girls = Array.from({ length: 400 }, (_, i) => ({ ...npc, charId: `girl${i}` }))
+  const seen = (one: typeof npc, of = info) => Array.from({ length: 120 }, (_, date) => date).filter(date => cycleTurn(one, of, date))
+  const days = girls.map(one => seen(one))
+  const changes = days.flat().length / 5
+  expect(changes / (girls.length * 4)).toBeGreaterThan(0.1)
+  expect(changes / (girls.length * 4)).toBeLessThan(0.15)
+  expect(girls.flatMap(one => seen(one, charInfo()))).toEqual([])
   const at = days.findIndex(all => all.length)
-  relationships.set({ ...relationships.read(), pillsSaid: { [girls[at].charId]: days[at][3] } })
-  expect(turnOf(girls[at], info, days[at][4])).toBeUndefined()
+  const [day] = days[at]
+  const { charId } = girls[at]
+  const was = npcPills(girls[at])
+  useGameStore.setState({ chars: [charId], characters: { [charId]: girls[at] }, charInfo: { [charId]: info }, date: day, time: 1 })
+  const [asked] = modReachOut({ date: day, time: 1, ledger: null, canText: () => true })
+  expect(asked?.charId).toBe(charId)
+  const told = (said: boolean) => afterReachOut({ charId, reply: { [`privateAffairsPillNews_${charId}`]: said } } as never)
+  told(false)
+  expect(npcPills(girls[at])).toBe(was)
+  told(true)
+  expect([npcPills(girls[at]), npcCovered(girls[at], day), npcCovered(girls[at], day + 3)]).toEqual([!was, was, !was])
+  expect(cycleTurn(girls[at], info, day)).toBeUndefined()
 })

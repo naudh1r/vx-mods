@@ -3,7 +3,7 @@ import { affectionFor, dispositionOf, genderOf, seededRand, type Character, type
 import { indexOf, npcDelayOf } from './cycle'
 import { dayOf } from './dates'
 import { id } from './mod'
-import { npcPills, pillField } from './pills'
+import { npcPills, pillField, turned } from './pills'
 import { relationships, type State } from './preferences'
 
 /** Why somebody takes the pill, and what has them think of starting or stopping. The save alone decides that they do; what comes of it is the scene's. */
@@ -49,16 +49,18 @@ export function whyLine(npc: Character): string[] {
   return taking && !Object.hasOwn(relationships.read().pillsSaid, npc.charId) ? [`${npc.firstName} takes them ${reasons[pick(usual, rollOf(npc, 'why'))].text}. The reader does not know that unless she says it.`] : []
 }
 
-/** How often a semester brings her to it by herself, and something that happens does. */
-const own = 1 / 3
+/** How often a new cycle has her start or stop by herself, and something that happens has her think of it. */
+const byCycle = 1 / 8
 const byEvent = 1 / 6
-/** The days it stays on her mind, and the least she leaves it alone after speaking of it. */
+/** The days something that happened stays on her mind, and the least she leaves it alone after speaking of it. */
 const lasts = 14
-const lately = 28
+/** The evenings a cycle's change has to reach the reader, and how long ago they may last have slept together to be told. */
+const evenings = 5
+const lately = 30
 
 type Turn = { on: number; to: 'start' | 'stop'; because: string }
 
-/** What has her thinking of starting or stopping on `date`, what happened to her coming before what she came to by herself. */
+/** What has happened to her that has her thinking of starting or stopping on `date`. */
 export function turnOf(npc: Character, info: CharInfo | undefined, date: number, state: State = relationships.read()): Turn | undefined {
   const { charId } = npc
   const run = gameFacts().playthroughId
@@ -81,14 +83,48 @@ export function turnOf(npc: Character, info: CharInfo | undefined, date: number,
   if (flags.isLover) events.push(['lovers', info.datingSince, 'start', 'she and the reader are together now'])
   else if (flags.brokenUp) events.push(['over', info.brokeUpOn, 'stop', 'she and the reader broke up, and there seems to be no point in them'])
   const found = events.flatMap(([kind, on, to, because]): Turn[] => on !== undefined && rollOf(npc, `${kind}:${state.term}:${on}`) < byEvent ? [{ on, to, because }] : [])
-  if (rollOf(npc, `own:${state.term}`) < own) {
-    const recent = last !== undefined && date - last < lately
-    const because = pick(taking ? ['lately they have been giving her headaches and bad moods', 'she is tired of remembering one every day', 'she wonders how she would feel without them', ...(recent ? [] : ['she has not needed them in a while'])]
-      : ['her cramps have been getting worse', 'a friend of hers had a scare', 'she would like one thing less to worry about'], rollOf(npc, `because:${state.term}`))
-    found.push({ on: 7 + Math.floor(rollOf(npc, `day:${state.term}`) * 90), to: taking ? 'stop' : 'start', because })
-  }
   const said = Object.hasOwn(state.pillsSaid, charId) ? state.pillsSaid[charId] : undefined
   return found.find(({ on, to }) => date >= on && date < on + lasts && (to === 'stop') === taking && (said === undefined || on >= said + lasts))
+}
+
+type Change = { to: Turn['to']; why: Key; because: string }
+
+/**
+ * What she has done about the pill of her own accord with the cycle that has just begun, until she has told
+ * the reader: nothing of it holds before. Only somebody they are sleeping with has it to tell.
+ */
+export function cycleTurn(npc: Character, info: CharInfo | undefined, date: number, state: State = relationships.read()): Change | undefined {
+  const { charId } = npc
+  const run = gameFacts().playthroughId
+  if (!run || !info?.flags.hadSex || genderOf(npc) !== 'female' || Object.hasOwn(state.pregnancies, charId) || Object.hasOwn(state.away, charId)) return undefined
+  const last = Object.hasOwn(state.last, charId) ? dayOf(state.last[charId], clock()) : undefined
+  if (!info.flags.isLover && !info.flags.benefits && (last === undefined || date - last > lately)) return undefined
+  const start = date - indexOf(date, info.moodCycleOffset ?? 0)
+  const on = start + npcDelayOf(run, charId, state.term, start)
+  if (date < on || date >= on + evenings || (Object.hasOwn(state.pillsSaid, charId) && on < state.pillsSaid[charId] + lasts)) return undefined
+  if (rollOf(npc, `cycle:${state.term}:${start}`) >= byCycle) return undefined
+  const taking = npcPills(npc)
+  const devoted = dispositionOf(affectionFor(info, date, npc)) === 'devoted'
+  const [why, because] = pick<readonly [Key, string]>(taking
+    ? [['sideEffects', 'they gave her headaches and bad moods all month'], ['hassle', 'she is tired of remembering one every day'], ['curious', 'she wants to know how she feels without them'], ...(devoted ? [['baby', 'she would not mind having a baby with the reader'] as const] : [])]
+    : [['cramps', 'her cramps have been getting worse'], ['scare', 'a friend of hers had a scare'], ['careful', 'she would like one thing less to worry about']], rollOf(npc, `because:${state.term}:${start}`))
+  return { to: taking ? 'stop' : 'start', why, because }
+}
+
+/** What she texts the reader of it. */
+export const cycleNews = ({ to, because }: Change): string => to === 'start'
+  ? `telling the reader that she has started taking the pill today, as ${because}. It needs three days to work, and until then it does not protect her`
+  : `telling the reader that she has stopped taking the pill today, as ${because}. It still protects her for three days, and then no longer does`
+
+/** Files it once the reader has been told. */
+export function tellCycle(npc: Character, info: CharInfo | undefined, date: number) {
+  const state = relationships.read()
+  const change = cycleTurn(npc, info, date, state)
+  if (!change) return
+  const { charId } = npc
+  const taking = change.to === 'start'
+  relationships.set({ ...state, pills: { ...state.pills, [charId]: taking }, sharedPills: { ...state.sharedPills, [charId]: true },
+    pillsFrom: turned(state, charId, !taking, date), pillsSaid: { ...state.pillsSaid, [charId]: date }, pillsWhy: { ...state.pillsWhy, [charId]: change.why } })
 }
 
 export function turnLine(npc: Character, info: CharInfo | undefined, date: number): string[] {
