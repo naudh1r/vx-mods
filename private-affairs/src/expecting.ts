@@ -202,7 +202,7 @@ let asking: readonly string[] = []
 /** Who texts about a check-up in it. */
 let about: readonly { charId: string; about: string }[] = []
 /** And who about a baby. */
-let births: readonly { charId: string; about: string }[] = []
+let births: ReturnType<typeof birthTexts> = []
 /** Who may ask to meet in the opening being written. */
 export const asksNow = () => asking
 /** Whoever is picked next starts afresh. */
@@ -224,7 +224,7 @@ const heardOver = (charId: string, carrier: string) => `${ownField(charId, heard
 /** Whoever has a check-up to speak of and everybody who asks about Saturday text at once; without either, one at most has something to say. */
 export const reachOut: ModHooks['reachOut'] = ctx => {
   const { date, time, ledger, canText } = ctx
-  births = birthTexts(date, time).filter(({ charId }) => canText(charId))
+  births = birthTexts(date, time, ledger).filter(({ charId }) => canText(charId))
   about = [...births, ...checkUpTexts(date, time, ledger), ...greetings(date, relationships.read())].filter(({ charId }, i, all) => canText(charId) && all.findIndex(one => one.charId === charId) === i).slice(0, Math.max(3, births.length))
   const first = saysFirst(ctx)
   // Anything else can wait for another evening, a check-up cannot.
@@ -294,7 +294,7 @@ function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHo
 export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
   const now = clock()
   if (!now) return
-  saidBirth(charId, now.date, reply)
+  saidBirth(charId, reply)
   const wait = () => {
     const state = relationships.read()
     relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
@@ -340,7 +340,8 @@ const textingField = () => texting && (texting.carrier ? heardOver(texting.charI
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
-    if (births.some(({ charId }) => charId === npc.charId)) return birthRules(npc.charId)
+    const birth = births.find(({ charId }) => charId === npc.charId)
+    if (birth) return birthRules(birth)
     // Where she lives now, and why, is what she is writing about.
     if (npc.charId !== texting?.charId && relationships.read().away[npc.charId]?.moved && about.some(({ charId }) => charId === npc.charId)) return [`  ${npc.firstName} names no day for a visit in these texts.`]
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),

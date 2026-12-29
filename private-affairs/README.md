@@ -507,6 +507,7 @@ No model call is added. It needs the game's `leaveCampus`.
   six weeks, and is then met on Saturdays as before.
 - **Its looks.** The colour of its hair and eyes is settled at birth and kept: each is its mother's or one of a few common ones, as the game never says how the player looks.
 - **Photos.** With Photo Feature on, a mother can send one of the baby when the talk comes to it, with her in it or of the baby alone. It is always an everyday one, drawn again or not, and the baby looks the same in each.
+  The first comes by itself: at the landing right after the birth for a player who was there, with the news for one who missed it, and with her first text back after a break.
   Nothing with the baby goes on the feed, and a day at the hospital leaves no photo behind.
 
 No model call is added. The player's own pregnancy is left as it was.

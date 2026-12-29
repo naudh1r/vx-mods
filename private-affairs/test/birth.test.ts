@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthTexts, hospitalStay, keepBirths, laborOf, photoRule, saidBirth, settleBirths } from '../src/birth'
+import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthRules, birthTexts, hospitalStay, keepBirths, laborOf, photoRule, saidBirth, settleBirths } from '../src/birth'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { expose, reader } from '../src/conception'
 import { relationships } from '../src/preferences'
@@ -63,7 +63,7 @@ it('lets whoever missed it come after, and remembers whoever never does', () => 
   const { end } = roll(true)
   expect([live(end), texts(end + 1).length]).toEqual([1, 1])
   expect([babyOf('ann')?.came, now.remembers]).toEqual(['missed', ['disliked']])
-  saidBirth('ann', now.date, { privateAffairsBabyName: 'Max', privateAffairsBabySex: 'boy' })
+  saidBirth('ann', { privateAffairsBabyName: 'Max', privateAffairsBabySex: 'boy' })
   expect([babyOf('ann'), texts(end + 1).length, birthRow({ date: now.date, time: now.time }).length]).toMatchObject([{ name: 'Max', sex: 'boy' }, 0, 1])
   const missed = relationships.read()
   live(end + 1, ['ann'])
@@ -85,7 +85,7 @@ it('asks nobody who has been let go of, and has them hear of it once', () => {
   expect(birthRow({ date: now.date, time: now.time })).toEqual([])
   live(end)
   expect([babyOf('ann')?.came, now.remembers, now.quiet, texts(end + 1).length]).toEqual(['away', [], [false], 1])
-  saidBirth('ann', now.date, {})
+  saidBirth('ann', {})
   expect([now.quiet, texts(end + 1).length]).toEqual([[false, true], 0])
 })
 
@@ -123,4 +123,22 @@ it('keeps the baby off the feed and out of everything but an everyday picture it
   expect(text('She holds the baby by the window')).toMatchObject({ look: `The baby has a wisp of ${look.hair} hair and ${look.eyes} eyes.` })
   expect(text('In a baby blue dress')).toBeUndefined()
   expect([text('She holds the baby', 'bea'), text('She holds the baby', 'ann', 'post')]).toEqual(['none', 'none'])
+})
+
+it('sends the first picture of the baby right after the birth, once, and never while it is still coming', () => {
+  for (const cast of [['ann'], []]) {
+    const { start, end } = roll(true)
+    at(start - 1)
+    const [coming] = texts(start)
+    expect(coming).toMatchObject({ labor: true })
+    at(end, cast)
+    const [first, ...others] = birthTexts(Math.floor((end + 1) / 2), (end + 1) % 2, { privateAffairsBabyName: 'June', privateAffairsBabySex: 'girl' })
+    expect([first.photo, first.labor, others]).toEqual([true, undefined, []])
+    if (cast.length) expect(first.about).toContain('June')
+    // Her pregnancy is still on the save while this is asked.
+    expect(birthRules(first)).not.toEqual(birthRules(coming))
+    live(end, cast)
+    saidBirth('ann', {})
+    expect(texts(end + 5)).toEqual([])
+  }
 })
