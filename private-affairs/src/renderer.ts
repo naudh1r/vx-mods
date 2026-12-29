@@ -126,7 +126,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askPlace(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : seenFirst(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time), 'slot-intro': introRequest },
+    ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : seenFirst(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time, ctx.query), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -147,7 +147,7 @@ registerHooks(id, {
         lines.push(...goodbyeLines())
         const away = !state.createdScene && isTrip(cast.map(one => one.charId), state.date)
         if (away) lines.push(...tripLines(cast.map(one => one.charId), state.date, state.time))
-        else if (!state.createdScene) lines.push(...checkUpLines(cast.map(one => one.charId), state.date, state.time))
+        else if (!state.createdScene) lines.push(...checkUpLines(cast.map(one => one.charId), state.date, state.time, query))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
         if (cast.length && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))

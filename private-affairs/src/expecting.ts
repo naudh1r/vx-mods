@@ -228,7 +228,7 @@ export const reachOut: ModHooks['reachOut'] = ctx => {
     // Her pills can wait for another evening, a check-up cannot.
     if (!hers || taken || !canText(hers)) return one ?? pillNews(ctx)
     asking = [hers]
-    return { charId: hers, about: along }
+    return { charId: hers, about: along(hers, date) }
   }
   if (!news) texting = undefined
   return news ? [news, ...asks] : asks

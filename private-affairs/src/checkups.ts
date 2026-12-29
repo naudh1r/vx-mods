@@ -34,20 +34,37 @@ function busy(charId: string, date: number): boolean {
   return !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
 }
 
-/** Who asks the reader along to a check-up tomorrow morning: one at a time, whoever has waited longest. */
+/** How many mornings she looks ahead for a better one. */
+const week = 7
+
+/** What a check-up on the morning of `date` costs: nothing, the reader's class, whatever she has then, or both. Undefined where there can be none. */
+function cost(charId: string, date: number, state: State): number | undefined {
+  if (date % 7 > 4 || date >= lastMorning) return undefined
+  if (clock()?.season === 'spring' && date >= springBreak[0] && date < springBreak[1]) return undefined
+  if (sampleDue(date, state) || Object.values(state.cases).some(own => calledFor(own) === date)) return undefined
+  // A class can be missed. A shift and a plan with somebody else are not hers to ask for.
+  const reader = readerCommitment(date, 0)
+  return reader && reader.kind !== 'class' ? undefined : (reader ? 1 : 0) + (busy(charId, date) ? 2 : 0)
+}
+
+/** Who asks the reader along to a check-up tomorrow morning, where no other of the week costs the two less: one at a time, whoever has waited longest. */
 export function asksAlong(date: number, time: number, state: State = relationships.read()): string | undefined {
+  if (time !== 1) return undefined
   const next = date + 1
-  if (time !== 1 || next % 7 > 4 || next >= lastMorning || readerCommitment(next, 0)) return undefined
-  if (clock()?.season === 'spring' && next >= springBreak[0] && next < springBreak[1]) return undefined
-  if (sampleDue(next, state) || Object.values(state.cases).some(own => calledFor(own) === next)) return undefined
   const since = (charId: string) => (daysAlong(state, charId, next) ?? 0) - (Object.hasOwn(state.visits, charId) ? state.visits[charId] : state.decisions[charId].along - checkEvery + 2)
   return Object.keys(state.decisions).filter(charId => {
     const info = characterInfo(charId)
-    return registered(charId, date, state) && !!info?.nameKnown && !info.flags.blocked && !busy(charId, next) && since(charId) >= checkEvery
+    if (!registered(charId, date, state) || !info?.nameKnown || info.flags.blocked || since(charId) < checkEvery) return false
+    const costs = Array.from({ length: week }, (_, i) => cost(charId, next + i, state))
+    return costs[0] !== undefined && costs.every(one => one === undefined || one >= costs[0]!)
   }).sort((a, b) => since(b) - since(a))[0]
 }
 
-export const about = 'asking the reader to come along to a check-up for the baby at Student Health tomorrow morning, as she would rather not sit there alone'
+/** What she texts the reader about it. */
+export function about(charId: string, date: number): string {
+  const between = [readerCommitment(date + 1, 0) ? 'the reader has a class then' : '', busy(charId, date + 1) ? 'she would have to be elsewhere herself and is skipping it' : ''].filter(Boolean).join(' and ')
+  return `asking the reader to come along to a check-up for the baby at Student Health tomorrow morning, as she would rather not sit there alone${between ? `. She knows that ${between}, but it is the only morning, so she asks all the same and leaves it to the reader` : ''}`
+}
 
 /** Files that she has asked, once her text has landed; whether it was that text. */
 export function askedAlong(charId: string, date: number, time: number): boolean {
@@ -76,18 +93,22 @@ export function checkUpPlans(charKeys: readonly string[]): string[] {
 }
 
 /** Whose check-up the scene being played is, where the reader came for it. */
-export function checkUpIn(cast: readonly string[], date: number, time: number): string | undefined {
+export function checkUpIn(cast: readonly string[], date: number, time: number, query = ''): string | undefined {
   const charId = time === 0 ? cast.find(one => checkUpOn(one, date)) : undefined
-  const plan = charId && readerCommitment(date, 0)
-  return plan && plan.kind === 'plan' && plan.with.includes(charId) ? charId : undefined
+  const has = charId && readerCommitment(date, 0)
+  if (!has) return undefined
+  if (has.kind === 'plan') return has.with.includes(charId) ? charId : undefined
+  // A class is named before any plan beside it, so what the reader set out to do tells the two apart: the scene's first line, or the one about to open it.
+  const [first] = (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER)
+  return has.kind === 'class' && !scene()?.classCode && /\b(?:check-?ups?|student health)\b/i.test(first?.text ?? query) ? charId : undefined
 }
 
 /** How many turns the reader has had in this scene since the one that began it. */
 const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
 
 /** What the reply about to be written plays of a check-up: the waiting room, the exam room, and out again. */
-export function checkUpLines(cast: readonly string[], date: number, time: number): string[] {
-  const charId = checkUpIn(cast, date, time)
+export function checkUpLines(cast: readonly string[], date: number, time: number, query = ''): string[] {
+  const charId = checkUpIn(cast, date, time, query)
   const turn = turnsIn()
   if (!charId || turn > 2) return []
   const name = nameOf(charId)
@@ -103,9 +124,9 @@ export function checkUpLines(cast: readonly string[], date: number, time: number
 }
 
 /** Keeps a check-up from ending before she has been seen. */
-export function seenFirst<T extends StructuredRequest>(request: T, cast: readonly string[], date: number, time: number): T {
+export function seenFirst<T extends StructuredRequest>(request: T, cast: readonly string[], date: number, time: number, query = ''): T {
   const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
-  if (!checkUpIn(cast, date, time) || turnsIn() >= 2 || !properties || !('end_scene' in properties)) return request
+  if (!checkUpIn(cast, date, time, query) || turnsIn() >= 2 || !properties || !('end_scene' in properties)) return request
   const { end_scene: _end, ...rest } = properties
   return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
 }
