@@ -502,7 +502,7 @@ No model call is added. It needs the game's `leaveCampus`.
 - **The scene** is staged by the mod and written as any other: the two in her room, one line of narration over the birth, which is never shown, and the quiet after. She asks the player
   for a name and picks none herself.
 - **Boy or girl** is settled as the pregnancy begins. The doctor says it at the first check-up from week 18 on, at Student Health or Hartwell. Where the player was not there she texts it, and where nobody has been told by then it is a surprise at the birth.
-- **The name** is the player's. One given in the scene stands, and a window on the next landing asks for it or has it confirmed; after a missed birth or a break it waits until her text has been read. Put away, it stays
+- **The name** is the player's. One given in the scene stands, and can be changed once on her page. Without one, a window on the next landing asks for it; after a missed birth or a break it waits until her text has been read. Put away, it stays
   open to them on her page. Only somebody who was let go names the baby herself.
 - **Missing it.** The player can still come at the next two landings and meet the baby. Coming, coming late, missing it and never coming are each remembered. A cold is held against nobody.
 - **Over a break** the player was there, and she writes of it as the semester opens. Somebody who was let go writes once that it has been born, and no more. One who never told the player keeps it to herself.

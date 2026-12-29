@@ -43,11 +43,11 @@ export function NamePanel({ theme, onClose, arg: charId }: Pick<GameModalProps, 
   </motion.div>, host)
 }
 
-/** Opens the window by itself once the reader has met the baby, or read her text about it. */
+/** Opens the window by itself for a baby nobody has named, once the reader has met it or read her text about it. */
 export function NameOpener({ sceneMode, cinematic, covered, uiHidden, blocked, awaitingInput }: ScreenSlotProps['stageLayer']) {
   useClock()
   const state = relationships.use()
-  const due = unnamed(state).find(charId => !later.get(currentRun())?.has(keyOf(charId)) && (['there', 'late'].includes(babyOf(charId, state)!.came) || !conversation(charId)?.unread))
+  const due = unnamed(state).find(charId => !babyOf(charId, state)!.name && !later.get(currentRun())?.has(keyOf(charId)) && (['there', 'late'].includes(babyOf(charId, state)!.came) || !conversation(charId)?.unread))
   const free = awaitingInput && !sceneMode && !cinematic && !covered && !uiHidden && !blocked && !interludeNow()
   useEffect(() => {
     if (!free || due === undefined) return
