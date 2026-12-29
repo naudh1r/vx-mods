@@ -5,7 +5,7 @@ import { clinic, clinicExam, reasons } from './clinic'
 import { daysAlong, reader, slotOf } from './conception'
 import { id } from './mod'
 import { relationships, type State } from './preferences'
-import { turnsIn } from './saturdays'
+import { pace, turnsIn } from './pace'
 import { queasy } from './sickness'
 import { stage } from './stage'
 
@@ -103,11 +103,13 @@ export function sickLines(cast: readonly string[], date: number): string[] {
       : `${name} is there because she has felt queasy since waking up. She makes nothing of it, and if asked says that it is nothing.`
   })
   return [
-    `This scene is at Student Health this morning, and the reader has come because of ${reason}. The waiting room is on the ${clinic.name} background and the exam room on ${clinicExam.name}. A few other students cough and wait there, and none of them has a name or says anything that matters.`,
-    ...(turnsIn() ? [] : [`The scene opens with the reader coming in and giving their name at the front desk, and nobody calls them in yet.${cast.length ? ` In the waiting room they happen to run into ${met}.` : ''}`]),
+    `This scene is at Student Health this morning, and the reader has come because of ${reason}. The waiting room is on the ${clinic.name} background. A few other students cough and wait there, and none of them has a name or says anything that matters.`,
+    `${pace('the reader comes in')}${cast.length && !turnsIn() ? ` In the waiting room they happen to run into ${met}.` : ''}`,
     ...(cast.length ? [company.join(' ')] : []),
-    `Whenever it fits, the reader is called in and sees the doctor alone, once. The doctor is ${doctor}. She has no character key, so narration tells what she does and quotes what she says. She asks the reader how they have been and since when, has a look at them, and then says what it is. ${finding(date, state)}${cast.length ? ` ${listed(cast.map(nameOf))} ${cast.length > 1 ? 'stay' : 'stays'} outside, neither seen nor heard: put ${keys('hide')} on the line that enters the exam room, and ${keys('show')} on the one that comes back to the waiting room.` : ''}`,
-    `On the way out the reader pays $${visitCosts} at the front desk, medicine included, in a line of narration and no more. The scene does not end before all that. Whatever SCENE SO FAR shows of it already is done and not played again.`
+    ...(turnsIn() ? [
+      `Whenever it fits, the reader is called in and sees the doctor alone, once, in the exam room on the ${clinicExam.name} background. The doctor is ${doctor}. She has no character key, so narration tells what she does and quotes what she says. She asks the reader how they have been and since when, has a look at them, and then says what it is. ${finding(date, state)}${cast.length ? ` ${listed(cast.map(nameOf))} ${cast.length > 1 ? 'stay' : 'stays'} outside, neither seen nor heard: put ${keys('hide')} on the line that enters the exam room, and ${keys('show')} on the one that comes back to the waiting room.` : ''}`,
+      `On the way out the reader pays $${visitCosts} at the front desk, medicine included, in a line of narration and no more. The scene does not end before all that.`
+    ] : [])
   ]
 }
 

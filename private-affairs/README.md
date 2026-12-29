@@ -305,7 +305,8 @@ It has nothing to do with the game's colds.
 **Go to Student Health** stands under Relax in the morning after a queasy morning in
 the last week, with a late period or with a cold. Being seen settles it until
 the next queasy morning, and a late period for a week. It is a scene of its own, written like any other: the mod tells it who the player runs into
-in the waiting room, what the doctor finds and what it costs, and leaves the rest to the writer. It cannot end before the doctor. The save decides who
+in the waiting room, what the doctor finds and what it costs, and leaves the rest to the writer. It cannot end before the doctor. Every visit to a doctor, a check-up on campus or at Hartwell and the day a baby comes unfold at
+one pace (`src/pace.ts`): the first reply only gets them there, being called in waits for the reader's answer, and nothing after the visit is told of before then. The save decides who
 sits there: at most two, of those whose cold is felt or who woke up queasy, with one the player has never met first (`startStagedScene` with
 `strangers`). Whoever has decided to end a pregnancy is not among them. Why somebody is queasy is said only where the player knows.
 

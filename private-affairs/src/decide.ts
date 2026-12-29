@@ -7,6 +7,7 @@ import { birthCosts, hospital } from './hospital'
 import { id } from './mod'
 import { gist, latest, lettersOf, mayRegisterLate, weekdays } from './letters'
 import { heardOf, isOut, overheardLine } from './rumors'
+import { unhurried } from './pace'
 import { relationships, type Decision, type Effects, type State, type What } from './preferences'
 
 export const decideField = 'privateAffairsDecides'
@@ -118,7 +119,7 @@ function goesWhen(decision: Decision, along: number): string {
   const now = clock()
   return days <= 0 ? 'this morning' : days === 1 || !now ? 'tomorrow morning' : `on ${weekdays[(now.date + days) % 7]} morning`
 }
-const appointment = (name: string) => `If this scene has the reader at Student Health with her, it is for that. They come in together, she gives her name at the front desk and they wait until she is called. Whether the reader goes in with her or waits outside is up to the two of them. What is done there is never shown or described: a line of narration passes over it, and the scene goes on after, with ${name} tired and the two of them on their way. ${fair}`
+const appointment = (name: string) => `If this scene has the reader at Student Health with her, it is for that. They come in together, she gives her name at the front desk and they wait until she is called. Whether the reader goes in with her or waits outside is up to the two of them. What is done there is never shown or described: a line of narration passes over it, and the scene goes on after, with ${name} tired and the two of them on their way. ${unhurried} ${fair}`
 
 /** Where her decision stands, for a scene or text in which the reader knows she is pregnant. */
 export function decisionLine(npc: Character, along: number, where: 'scene' | 'group' | 'dm'): string {
