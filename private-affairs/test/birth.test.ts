@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthRules, birthTexts, hospitalStay, keepBirths, laborOf, nameBaby, photoRule, properName, saidBirth, settleBirths, unnamed } from '../src/birth'
+import { askBills } from '../src/bills'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { expose, reader } from '../src/conception'
 import { relationships } from '../src/preferences'
@@ -163,4 +164,24 @@ it('gives a name to the one baby it was said of', () => {
   relationships.set({ ...relationships.read(), pregnancies: {}, babies: { ann: [baby], bea: [baby] } })
   live(100, ['bea', 'ann'], { privateAffairsBabyName: 'June' })
   expect([babyOf('bea')?.name, babyOf('ann')?.name]).toEqual(['June', undefined])
+})
+
+it('bills whoever was at the birth or came after it, once, and nobody else', () => {
+  const request = { user: '', schema: { name: 'x', schema: { type: 'object', properties: { spent: { type: 'integer', minimum: 0 } }, required: ['spent'] } } } as never
+  const least = () => (askBills(request).schema.schema as { properties: { spent: { minimum: number } } }).properties.spent.minimum
+  const { start, end } = roll(true)
+  at(start - 1, ['ann'])
+  expect(least()).toBe(0)
+  at(start, ['bea'])
+  expect(least()).toBe(0)
+  at(start, ['ann'])
+  expect(least()).toBe(1000)
+  live(end)
+  at(end + 1, ['ann'])
+  expect(least()).toBe(1000)
+  live(end + 1, ['ann'])
+  at(end + 2, ['ann'])
+  expect(least()).toBe(0)
+  stage.set({ item: null, sick: true })
+  expect(least()).toBe(40)
 })

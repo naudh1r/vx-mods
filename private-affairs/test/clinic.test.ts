@@ -13,7 +13,7 @@ import { queasy, queasyLines } from '../src/sickness'
 import { stage } from '../src/stage'
 import '../src/renderer'
 
-const { said, folk, opened } = vi.hoisted(() => ({ said: [] as string[][], folk: {} as Record<string, { nameKnown?: boolean; cold?: object }>, opened: [] as (readonly string[])[] }))
+const { said, folk, opened, treated } = vi.hoisted(() => ({ said: [] as string[][], folk: {} as Record<string, { nameKnown?: boolean; cold?: object }>, opened: [] as (readonly string[])[], treated: [] as string[] }))
 vi.mock('@vx/modkit/renderer', async () => {
   const { registerHooks } = await import('@game/src/renderer/mods/hooks')
   const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
@@ -24,6 +24,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   return { formatNumericGameDate, registerHooks, saveField, recordField, sceneField, gameFacts, clock, characterInfo: (key: string) => folk[key], character: (key: string) => folk[key] && { charId: key, firstName: key, lastName: 'Vale' }, rosterIds: () => Object.keys(folk),
     readerCommitment: () => null, freeForInvitation: () => true, scene: () => null, conversation: () => undefined,
     startStagedScene: async (_: string, cast: readonly string[], _action: string, initialize: () => void) => { opened.push(cast); initialize() },
+    treatReaderCold: (mod: string) => { treated.push(mod) },
     botSays: (_: string, lines: string[]) => { said.push([...lines]); return true }, bunnybotSays: () => true }
 })
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   start('she')
   said.length = 0
   opened.length = 0
+  treated.length = 0
   for (const key of Object.keys(folk)) delete folk[key]
   stage.set({ item: null })
 })
@@ -141,7 +143,10 @@ it('finds a cold for any reader, and never a pregnancy in a man', () => {
   end({ readerCold: cold })
   const [row] = morning(4)
   row.onPick()
-  end({ readerCold: cold })
+  expect(treated).toEqual([id])
+  end({ readerCold: { ...cold, treatedIn: 8 } })
+  // Over with the morning he was treated in.
+  expect(relationships.read().cold).toEqual([6, 8])
   // The doctor has told him to his face.
   expect([opened, said.flat().join().includes('Thanks for coming')]).toEqual([[[]], false])
   pregnant(0)

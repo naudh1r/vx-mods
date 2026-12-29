@@ -5,7 +5,7 @@ By naudh1r. Standalone development mod for Venus University 0.9.4.
 Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`,
 `botContact`, `slotStatusLines` with its scene, `noPeriod`, `reachOut` and `stuffCards`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out`, `hooks/stuff-cards` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out`, `hooks/stuff-cards`, `hooks/cold-cure` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -308,6 +308,9 @@ among whoever else is unwell that morning, sees the doctor alone and hears what 
 at most two, of those whose cold is felt or who woke up queasy and whose name the player knows, and only then one
 stranger with a cold (`startStagedScene` with `strangers`). Why somebody is queasy is never said.
 
+A visit costs $40, medicine included, which the closing report counts as money spent (`src/bills.ts`). It ends a cold with that morning, its
+cough and all (`treatReaderCold`), where cold medicine only ends the stage it is taken in.
+
 The doctor says a cold or an upset stomach to the player's face. For a female player she also takes blood, and Student Health texts the
 result that evening:
 
@@ -363,7 +366,8 @@ Every pregnancy, and every chance still waiting, pauses over breaks between seme
 ## Phase 4B, part 3 · Decisions
 
 A pregnancy can be registered with Student Health until week 8, ended until week 10, or left
-unregistered, at the risk of a letter from the Dean.
+unregistered, at the risk of a letter from the Dean. While she is undecided and could still end it, she knows what a birth costs, and only what the player
+tells her of how they would pay. Nothing reads the player's balance.
 
 **The player's own.** Once she knows, Student Health's chat offers *What are my options?*, *Register* and
 *End the pregnancy*, the last two after a second yes. Somebody who finds out later than week 8 may still
@@ -507,6 +511,8 @@ No model call is added. It needs the game's `leaveCampus`.
 - **Boy or girl** is settled as the pregnancy begins. The doctor says it at the first check-up from week 18 on, at Student Health or Hartwell. Where the player was not there she texts it, and where nobody has been told by then it is a surprise at the birth.
 - **The name** is the player's. One given in the scene stands, and can be changed once on her page. Without one, a window on the next landing asks for it; after a missed birth or a break it waits until her text has been read. Put away, it stays
   open to them on her page. Only somebody who was let go names the baby herself.
+- **The bill** is $1,000, check-ups included, for whoever was there or came late. Somebody brings it before the player leaves and the closing report counts it as money spent, into debt if need be. One who never came
+  has left her to pay alone, which she remembers, and a birth over a break costs nothing.
 - **Missing it.** The player can still come at the next two landings and meet the baby. Coming, coming late, missing it and never coming are each remembered. A cold is held against nobody.
 - **Over a break** the player was there, and she writes of it as the semester opens. Somebody who was let go writes once that it has been born, and no more. One who never told the player keeps it to herself.
 - **After.** The baby is on her page and in what her scenes and texts are told, never shown or mentioned around anything intimate. She keeps to herself for four days, cannot conceive for

@@ -39,6 +39,7 @@ import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { askBills } from './bills'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
@@ -134,7 +135,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId)), 'slot-intro': introRequest },
+    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,

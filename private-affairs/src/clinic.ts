@@ -81,7 +81,7 @@ export function results(date: number, state: State): { lines: string[]; found: b
   // Said to anybody whose last risk is this recent, pregnant or not: neither can be told apart yet.
   const early = along !== undefined || (why.own && state.risk !== undefined && date - state.risk < findable)
   const lines = [
-    ...(why.cold ? ['It’s a cold. Rest, drink plenty of water and give it a few days.'] : []),
+    ...(why.cold ? ['It was a cold. The medicine you had this morning should have seen it off by now.'] : []),
     ...(early ? ['Your pregnancy test is negative, but it may be too early to tell. Come back in a week if your period hasn’t come.'] : []),
     ...(why.late && !early ? ['Your pregnancy test is negative. Periods can run a few days late for all sorts of reasons.'] : [])
   ]

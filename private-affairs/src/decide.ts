@@ -3,6 +3,7 @@ import { botSays, character, characterInfo, clock, gameFacts } from '@vx/modkit/
 import { affectionFor, charKeyOf, dispositionOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { expecting, readyToTell } from './expecting'
+import { birthCosts, hospital } from './hospital'
 import { id } from './mod'
 import { gist, latest, lettersOf, mayRegisterLate } from './letters'
 import { heardOf, isOut, overheardLine } from './rumors'
@@ -101,6 +102,9 @@ function lateFor(carrier: string): boolean {
   return !!now && mayRegisterLate(carrier, now.date)
 }
 
+// She goes by the reader's word alone, as she cannot know what they have.
+const money = `Having a baby at ${hospital} costs about $${birthCosts.toLocaleString('en-US')}, more than she can easily pay alone. She knows that and may wonder aloud how the two of them would manage. She does not know what money the reader has, only what they tell her, and neither narration nor she says how much it is. A plan, a job, a joke or silence each tell her something, beside how the reader has treated her, and none of them settles it by itself. `
+
 /** Where her decision stands, for a scene or text in which the reader knows she is pregnant. */
 export function decisionLine(npc: Character, along: number, where: 'scene' | 'group' | 'dm'): string {
   const { charId } = npc
@@ -113,7 +117,7 @@ export function decisionLine(npc: Character, along: number, where: 'scene' | 'gr
   const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
   if (!decision) {
     const open = openTo(along, lateFor(charId))
-    return `She has not decided what to do. ${where === 'group' ? '' : `If they talk it through she may decide to ${open.map(what => settledOn[what]).join(', or to ')}. It is hers to decide, ${written ? '' : 'she needs no hurry, '}and the reader cannot decide it for her. `}${bounds}`
+    return `She has not decided what to do. ${where === 'group' ? '' : `If they talk it through she may decide to ${open.map(what => settledOn[what]).join(', or to ')}. It is hers to decide, ${written ? '' : 'she needs no hurry, '}and the reader cannot decide it for her. ${open.includes('end') ? money : ''}`}${bounds}`
   }
   if (!decision.known) {
     return `She has decided to ${settledOn[decision.what]}. The reader does not know that yet${where === 'group' ? ', and she says nothing of it here' : `, unless ${source(where === 'dm')} shows it, and she says so once there is a moment for it. ${notGoodbye}`}. ${bounds}`

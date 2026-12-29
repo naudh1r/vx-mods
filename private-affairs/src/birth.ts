@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, modIsOn, readerCommitment, readerSick, scene, startStagedScene, type RelaxRow, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { registerPhotoRule, seededRand, type Character, type PhotoAsk, type PhotoRule, type SceneLine, type Season, type StructuredRequest } from '@vx/modkit/shared'
 import { reader, slotOf } from './conception'
-import { examRoom, hospital, waitingRoom } from './hospital'
+import { birthCosts, examRoom, hospital, waitingRoom } from './hospital'
 import { longDate, midterms } from './letters'
 import { id } from './mod'
 import { knownSex, sexOf } from './sex'
@@ -120,7 +120,7 @@ export function birthRow({ date, time }: { date: number; time: number }): RelaxR
 
 /** How one pregnancy or late visit stands once the half-day `slot` is over, `cast` being who the reader spent it with. */
 type Turn = { charId: string; how: 'there' | 'missed' | 'away' | 'late' | 'never' }
-function turns(slot: number, cast: readonly string[], state: State): Turn[] {
+export function turns(slot: number, cast: readonly string[], state: State): Turn[] {
   const born = Object.keys(state.pregnancies).flatMap((charId): Turn[] => {
     const labor = laborOf(charId, state)
     if (!labor || slot < labor.start) return []
@@ -213,7 +213,7 @@ export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'l
         const { away } = relationships.read()
         if (has(away, charId)) relationships.set({ ...relationships.read(), away: { ...away, [charId]: { ...away[charId], stand: 'heart', misses: 0 } } })
         remember('liked', 'the reader came to the hospital after all, to see her and meet their baby')
-      } else if (!ill) remember('hated', 'the reader never came to the hospital to see her or their baby')
+      } else if (!ill) remember('hated', 'the reader never came to the hospital to see her or their baby, and left her to pay for it alone')
     }
   }
   for (const charId of cast) {
@@ -317,9 +317,10 @@ export function birthLines(cast: readonly string[], date: number, time: number, 
   const labor = laborOf(charId, state)
   const where = `This scene is in the maternity ward of ${hospital}, up the tram line from Veridan: the waiting room on the ${waitingRoom.name} background and ${name}'s room on ${examRoom.name}. ${others ? `${others} waits outside until ${name} asks for company. ` : ''}Midwives and doctors have no character key, so narration tells what they do and quotes what they say. Nobody from campus is run into.`
   const child = `The baby is a newborn with ${looks(lookOf(charId, state, !!labor))}: it sleeps, blinks, holds on to a finger and makes small noises, wrapped in a blanket. Nothing in this scene is sexual or suggestive, and nobody flirts.`
+  const bill = `Late in the scene, once the talk turns to going home and never in the middle of a tender moment, somebody from the front desk brings the reader the bill for the birth: $${birthCosts.toLocaleString('en-US')}, her check-ups included. It comes once, the reader pays it there and then, on credit if need be, and nobody is turned away over money. ${name} has a word to say on it that is all her own.`
   if (!labor) {
     const baby = babyOf(charId, state)!
-    return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ` It has no name yet: ${asksName}`} ${child}`]
+    return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ` It has no name yet: ${asksName}`} ${child}`, bill]
   }
   const exam = exams && examIn(slot, exams)
   const late = slot > labor.start
@@ -328,6 +329,7 @@ export function birthLines(cast: readonly string[], date: number, time: number, 
     'The birth itself is never shown or described. Once its time has come, a single line of narration passes over it, and the scene goes on in the quiet after: both are well, and the baby lies in her arms. '
       + `It is a ${sexOf(charId, state)}, ${knownSex(charId, state) ? 'as the two have known for a while' : state.pregnancies[charId].seen === 'hers' ? 'which she has known since a check-up and the reader learns only now' : 'which nobody knew until this moment'}. The baby has no name yet: ${asksName} The scene does not end before the reader has had the chance to answer.`,
     `${child} Everybody is healthy, and nothing goes wrong.`,
+    bill,
     ...(exam ? [`The reader has the ${exam} exam at this very time and has let it go to be here. ${name} knows, and it means something to her.`] : [])]
 }
 
