@@ -128,6 +128,14 @@ it('waits for the weekday she has named, and has nothing to tell whoever went wi
   }
 })
 
+it('counts no check-up as missed on the late night before it', () => {
+  hers()
+  set({ decisions: { ann: { what: 'register', along: 31, known: true } }, checks: { ann: { next: 34 } } })
+  at(44)
+  const report = (nextSlot: number) => slotStatusLines({ nextSlot, before: { ...game(), sceneLog: [], pendingLines: [] }, ledger: null, closingCast: [] }).map(({ text }) => text)
+  expect([report(88), report(89).length]).toEqual([[], 1])
+})
+
 it('ends hers the day after she decides to, and keeps only that', () => {
   hers()
   at(41)

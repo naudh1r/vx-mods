@@ -107,7 +107,8 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   const { before, ledger, closingCast } = ctx
   const run = gameFacts().playthroughId
   const slot = slotOf(before.date, before.time)
-  const lines: SceneLine[] = [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...sexReport(ctx), ...awayReport(ctx)]
+  // A held night reports from the morning it opens on, before anything of that has happened.
+  const lines: SceneLine[] = ctx.nextSlot === slot ? [] : [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...sexReport(ctx), ...awayReport(ctx)]
   for (const one of foresee(ctx)) {
     const { npc, outcome, left } = one
     const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'

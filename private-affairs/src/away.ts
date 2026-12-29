@@ -1,5 +1,5 @@
 import { addMemory, character, characterInfo, clock, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { genderOf, globalSlotOf, PRONOUNS, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
+import { genderOf, PRONOUNS, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { babyOf } from './birth'
 import { expecting } from './expecting'
 import { longDate } from './letters'
@@ -124,8 +124,7 @@ const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => 
 
 /** What an evening's report says of whoever left on it. */
 export function awayReport(ctx: SlotReport): SceneLine[] {
-  const { date, time } = ctx.before
-  if (!ordinary(ctx) || ctx.nextSlot === globalSlotOf(date, time)) return []
+  if (!ordinary(ctx)) return []
   const state = relationships.read()
   const goodbye = atGoodbye()
   const name = goodbye && nameOf(goodbye.who)

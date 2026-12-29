@@ -449,8 +449,7 @@ function toldToLeave(date: number): string[] {
 /** What the closing report says of a hearing held this morning. */
 export function hearingReport(ctx: SlotReport): SceneLine[] {
   const { date, time } = ctx.before
-  // A held night reports from the morning it opens on, before anything of that has happened.
-  if (!ordinary(ctx) || ctx.nextSlot === globalSlotOf(date, time)) return []
+  if (!ordinary(ctx)) return []
   const state = relationships.read()
   const hearing = atHearing()
   const called = calledIn(hearing?.carriers ?? [])
