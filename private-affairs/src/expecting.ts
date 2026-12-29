@@ -208,8 +208,21 @@ let sexes: readonly string[] = []
 let births: ReturnType<typeof birthTexts> = []
 /** Who may ask to meet in the opening being written. */
 export const asksNow = () => asking
+/** Who has something to say in it that waits for no class or shift to be over. */
+const pressing = new Set<string>()
+const busyAt = (charId: string, date: number, time: number): boolean => {
+  const info = characterInfo(charId)
+  const slot = date % 7 * 2 + time
+  return !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
+}
+/** Whoever texts first through a class or a shift can be answered there too, for as long as that half-day lasts. */
+export const textWhileBusy: ModHooks['textWhileBusy'] = ({ charId }) => {
+  const now = clock()
+  return pressing.has(charId) || (!!now && !!conversation(charId)?.messages.some(message => message.reachOut && message.sender === 'contact' && message.date === now.date && message.time === now.time))
+}
+
 /** Whoever is picked next starts afresh. */
-export const forgetTexting = () => { texting = undefined; asking = []; about = []; births = []; sexes = [] }
+export const forgetTexting = () => { pressing.clear(); texting = undefined; asking = []; about = []; births = []; sexes = [] }
 
 // Every girl texting first answers the same fields, so hers carries her own name.
 const ownField = (charId: string, field = toldField) => `${field}_${charId.replace(/\W/g, '')}`
@@ -226,14 +239,21 @@ const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills') 
 const heardOver = (charId: string, carrier: string) => `${ownField(charId, heardField)}_about_${carrier.replace(/\W/g, '')}`
 
 /** Whoever has a check-up to speak of and everybody who asks about Saturday text at once; without either, one at most has something to say. */
-export const reachOut: ModHooks['reachOut'] = ctx => {
-  const { date, time, ledger, canText } = ctx
+const pickTexts = (ctx: Parameters<NonNullable<ModHooks['reachOut']>>[0]): readonly { charId: string; about: string }[] => {
+  const { date, time, ledger } = ctx
+  pressing.clear()
+  const canText = (charId: string) => {
+    pressing.add(charId)
+    if (ctx.canText(charId)) return true
+    pressing.delete(charId)
+    return false
+  }
   births = birthTexts(date, time, ledger).filter(({ charId }) => canText(charId))
   const learned = untold(date, time, ledger).filter(canText)
   const checks = checkUpTexts(date, time, ledger).map(one => learned.includes(one.charId) ? { ...one, about: `${one.about}. ${sexAdded(one.charId)}` } : one)
   about = [...births, ...checks, ...learned.map(charId => ({ charId, about: sexText(charId) })), ...greetings(date, relationships.read())].filter(({ charId }, i, all) => canText(charId) && all.findIndex(one => one.charId === charId) === i).slice(0, Math.max(3, births.length))
   sexes = learned.filter(charId => about.some(one => one.charId === charId && !births.some(birth => birth.charId === charId)))
-  const first = saysFirst(ctx)
+  const first = saysFirst(ctx, canText)
   // Anything else can wait for another evening, a check-up cannot.
   const one = about.length ? undefined : first
   if (about.length) texting = undefined
@@ -242,9 +262,15 @@ export const reachOut: ModHooks['reachOut'] = ctx => {
   const news = one && texting?.charId === one.charId && (texting.kind === 'news' || texting.kind === 'told') && Object.hasOwn(relationships.read().away, one.charId) ? one : undefined
   const asks = out.filter(charId => charId !== news?.charId).map(charId => ({ charId, about: asksFor(charId, date) }))
   asking = asks.map(({ charId }) => charId)
-  if (!asks.length) return about.length ? about : one ?? pillNews(ctx)
+  if (!asks.length) return about.length ? about : [one ?? pillNews(ctx) ?? []].flat()
   if (!news) texting = undefined
   return [...(news ? [news] : []), ...about, ...asks]
+}
+export const reachOut: ModHooks['reachOut'] = ctx => {
+  const picked = pickTexts(ctx)
+  // Of everybody asked after, only those who do write keep their thread open.
+  for (const charId of pressing) if (!picked.some(one => one.charId === charId)) pressing.delete(charId)
+  return picked.map(({ charId, about }) => ({ charId, about: busyAt(charId, ctx.date, ctx.time) ? `${about}. She is in class or at work right now and writes all the same, in a few words` : about }))
 }
 
 /** On an evening nobody has anything weightier, whoever has started or stopped the pill with her new cycle says so. */
@@ -261,7 +287,7 @@ function pillNews({ date, time, canText }: Parameters<NonNullable<ModHooks['reac
 }
 
 /** Whoever is ready to tell the reader and has not found the moment texts first. */
-function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHooks['reachOut']>>[0]): { charId: string; about: string } | undefined {
+function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHooks['reachOut']>>[0], presses: (charId: string) => boolean): { charId: string; about: string } | undefined {
   texting = undefined
   // The scene just finished may have told him, and has not settled yet.
   if (ledger && [toldField, newsField].some(field => (ledger as unknown as Record<string, unknown>)[field] === true)) return undefined
@@ -269,8 +295,8 @@ function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHo
   for (const charId of rosterIds({ alumni: true })) {
     const npc = character(charId)
     const news = hasNews(charId, state)
-    if (!npc || partingWith(charId) || !(news || readyToTell(npc, characterInfo(charId), date, state)) || !canText(charId)) continue
-    if (Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < quietSlots) continue
+    if (!npc || partingWith(charId) || !(news || readyToTell(npc, characterInfo(charId), date, state))) continue
+    if ((Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < quietSlots) || !presses(charId)) continue
     texting = { charId, kind: news ? 'news' : 'told' }
     return { charId, about: news ? newsOf(charId, state) : `telling the reader that she found out she is pregnant, in week ${expecting(charId, date, state)!.week}, and that the reader is the father${state.away[charId]?.moved ? `. Over the break she ${state.away[charId].moved === 'graduated' ? 'moved' : 'gave up campus because of it and moved'} to a small town up the tram line` : ''}` }
   }

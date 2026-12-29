@@ -5,7 +5,7 @@ By naudh1r. Standalone development mod for Venus University 0.9.4.
 Requires a game build with `shopVendor`, `profileTab`, `inventoryAction`, `landingStatus`,
 `botContact`, `slotStatusLines` with its scene, `noPeriod`, `reachOut` and `stuffCards`. Use the
 fork's `main-next` integration including `hooks/inventory-actions`,
-`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out`, `hooks/stuff-cards`, `hooks/cold-cure` and the editor field placement change. Rebuild the game and the kit before loading
+`hooks/landing-status`, `hooks/bot-contact`, `hooks/relax-scene`, `hooks/mod-backgrounds`, `hooks/slot-report`, `hooks/no-period`, `hooks/reach-out`, `hooks/stuff-cards`, `hooks/cold-cure`, `hooks/busy-reach-out` and the editor field placement change. Rebuild the game and the kit before loading
 this package. The stock 0.7.0 kit and earlier vendor-only builds lack these
 extensions.
 
@@ -386,7 +386,8 @@ Student Health about every two weeks, and the player is expected at it as at a s
 invites the player out then, no plan can be moved onto it, and the landing of that morning reads **CHECK-UP**. It goes on a weekday morning both have free, or else on a Saturday,
 or else on one the player has class or she has to skip something herself; never on one with a shift, a plan, another's check-up, a hearing, a DNA sample or
 somebody out of town to visit. It moves if one of the Dean's does come to fall on it. She reminds the player the evening before, and the scene is an ordinary one, with one doctor of its own.
-Missing one is a strike unless the player has a cold, and she texts about it that evening, in the opening's own call, or at the next landing she can. Coming takes a strike
+Missing one is a strike unless the player has a cold, and she texts about it that evening, in the opening's own call, or at the next landing she can. What cannot wait, like this, the evening-before reminder and news of the pregnancy or the baby,
+she texts through a class or a shift too, and can be answered there: `textWhileBusy` opens her thread for that half-day, and her reply comes at the next landing. Coming takes a strike
 back. After the third she ends things, or goes without the player if they are no couple; what her text says is read by the game's own bookkeeping. A lover who is still there a week
 later gives them another chance, on two strikes. The Dean's hearings are on the calendar too. Ten days after telling the player she
 settles it herself, two weeks after finding out if she has not told (three where she means to and has the player's number), and then says so in person, by DM or

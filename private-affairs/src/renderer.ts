@@ -12,7 +12,7 @@ import { acceptsWithout, habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext, pillTopic } from './pills'
 import { turnLine, whyLine } from './pillReasons'
 import { cycleContext, cycleTopic } from './cycle'
-import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle } from './expecting'
+import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle, textWhileBusy } from './expecting'
 import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
 import { LetterOpener, LetterPanel, MailPanel, MailTool } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
@@ -138,6 +138,7 @@ registerHooks(id, {
     ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
+  textWhileBusy,
   afterReachOut,
   noPeriod,
   slotStatusLines: ctx => statusLines!(withCast(ctx)),
