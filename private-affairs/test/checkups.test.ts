@@ -122,7 +122,12 @@ it('tells whether it is a boy or a girl at the first check-up from the 18th week
   now.date = friday; along(119); keepCheckUps(friday, 1); morning()
   expect([knownSex('ann'), untold(now.date, 1, null)]).toEqual([undefined, ['ann']])
   saidSex('ann', false, ['See you'])
+  saidSex('ann', undefined, undefined)
   expect(knownSex('ann')).toBeUndefined()
   saidSex('ann', false, [`It's a ${sexOf('ann')}`])
   expect([knownSex('ann'), untold(now.date, 1, null)]).toEqual([sexOf('ann'), []])
+  // Or in words the game cannot read, as the opening says.
+  relationships.set({ ...relationships.read(), pregnancies: { ann: { ...relationships.read().pregnancies.ann, seen: 'hers' } } })
+  saidSex('ann', true, ['Es wird ein Mädchen'])
+  expect(knownSex('ann')).toBe(sexOf('ann'))
 })

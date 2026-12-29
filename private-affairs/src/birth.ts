@@ -184,17 +184,22 @@ function put(charId: string, more: Partial<Baby>) {
   if (all?.length) relationships.set({ ...state, babies: { ...state.babies, [charId]: [...all.slice(0, -1), { ...all.at(-1)!, ...more }] } })
 }
 
+/** Whose baby the end of a scene is asked the name of: whoever has it in this half-day, then one that has none yet. */
+const asksAfter = (cast: readonly string[], slot: number, state: State) =>
+  cast.find(one => inLabor(slot, state).includes(one)) ?? cast.find(one => { const baby = babyOf(one, state); return !!baby?.knows && !baby.name })
+
 /** Files what a half-day came to for everybody whose baby came or was waiting in it. */
 export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'ledger'>) {
   const { date, time, cast } = before
   const slot = slotOf(date, time)
-  const said = told(ledger)
+  const named = asksAfter(cast, slot, relationships.read())
+  const saidOf = (charId: string) => charId === named ? told(ledger) : {}
   for (const { charId, how } of turns(slot, cast, relationships.read())) {
     const knows = has(relationships.read().told, charId)
     const remember = (type: 'liked' | 'loved' | 'disliked' | 'hated', desc: string) => { addMemory(id, charId, { date, type, desc }) }
     if (how === 'there') {
       const exam = examIn(slot, before)
-      born(charId, { on: date, came: 'there', knows: true, ...said })
+      born(charId, { on: date, came: 'there', knows: true, ...saidOf(charId) })
       remember('loved', `the reader was at the hospital with her when their baby was born${exam ? `, and gave up the ${exam} exam to be there` : ''}`)
     } else if (how === 'missed') {
       const ill = readerSick(date, time as 0 | 1)
@@ -203,7 +208,7 @@ export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'l
     } else if (how === 'away') born(charId, { on: date, came: 'away', ...(knows ? { knows: true as const } : {}) })
     else {
       const ill = babyOf(charId)?.ill
-      put(charId, { open: undefined, came: how === 'late' ? 'late' : ill ? 'missed' : 'never', ...(how === 'late' ? said : {}) })
+      put(charId, { open: undefined, came: how === 'late' ? 'late' : ill ? 'missed' : 'never', ...(how === 'late' && !babyOf(charId)?.name ? saidOf(charId) : {}) })
       if (how === 'late') {
         const { away } = relationships.read()
         if (has(away, charId)) relationships.set({ ...relationships.read(), away: { ...away, [charId]: { ...away[charId], stand: 'heart', misses: 0 } } })
@@ -213,7 +218,7 @@ export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'l
   }
   for (const charId of cast) {
     const baby = babyOf(charId)
-    if (baby && !baby.name) put(charId, said)
+    if (baby && !baby.name) put(charId, saidOf(charId))
   }
 }
 
@@ -255,9 +260,9 @@ export function birthTexts(date: number, time: number, ledger: object | null = n
     const where = `She is at ${hospital}, up the tram line`
     return [{ charId, labor: true, about: labor.start === slot
       ? `the baby, which is coming now. ${where}, and wants the reader there. ${labor.fast ? 'It is going very fast: the doctor says the baby will not wait, and only somebody who drops everything and comes right now will be there for it' : 'The doctor says it will be hours yet, so there is time, but not all day'}${examNote(slot)}`
-      : `the baby, which is not there yet but will be soon. ${where} since the last time she wrote, the reader has not come, and this is the last moment to${examNote(slot)}` }]
+      : `the baby, which is not there yet but will be soon. ${where}. She has written once already and the reader has not come, and this is the last moment to${examNote(slot)}` }]
   }
-  const missed = (baby: Pick<Baby, 'name' | 'sex'>, ill?: boolean) => `the baby, ${asBaby(baby)}, which was born without the reader. ${ill ? 'She knows they are ill and holds nothing against them' : 'She had asked them to come, and lets them know what that was like in her own way'}. She says that it is a ${baby.sex ?? 'healthy baby'} and that the two are still at ${hospital} until tomorrow.${nameless(baby)}`
+  const missed = (baby: Pick<Baby, 'name' | 'sex'>, ill?: boolean, home = false) => `the baby, ${asBaby(baby)}, which was born without the reader. ${ill ? 'She knows they are ill and holds nothing against them' : 'She had asked them to come, and lets them know what that was like in her own way'}. She says that it is a ${baby.sex ?? 'healthy baby'} and that the two are ${home ? 'home by now' : `still at ${hospital} until tomorrow`}.${nameless(baby)}`
   const there = (baby: Pick<Baby, 'name' | 'sex' | 'on'>): string => {
     const home = date > baby.on + 1
     return `the baby, ${asBaby(baby)}, which the reader was there for. ${home ? 'She is home with it now' : `The reader had to go back to campus, and the two are still at ${hospital}: it is quiet now, and she cannot stop looking at it`}.${nameless(baby)}`
@@ -273,7 +278,7 @@ export function birthTexts(date: number, time: number, ledger: object | null = n
         : baby.came === 'break' ? `the baby, ${asBaby(baby)}, born over the break on ${longDate(((baby.on % 7) + 7) % 7, clock()?.season ?? 'spring').split(',')[0]} with the reader beside her, and how the two have been since.${nameless(baby)}`
         : baby.came === 'away' ? `the baby, which has been born. She lets the reader know this once, as it is theirs too, and wants nothing from them. She says that it is a ${baby.sex ?? 'healthy baby'} and what she has named it`
         : baby.came === 'late' ? `being home with the baby, ${asBaby(baby)}, now that the reader has met it.${nameless(baby)}`
-        : missed(baby, baby.ill) }]
+        : missed(baby, baby.ill, baby.open === undefined || slot > baby.open) }]
     })
   ]
 }
@@ -317,7 +322,7 @@ export function birthLines(cast: readonly string[], date: number, time: number, 
   return [where,
     `${name} is having the reader's baby. ${late ? 'She has been in labor for hours, and the reader only just makes it' : labor.fast ? 'It is going fast' : 'It has hours to go, and the waiting is long'}. First the two of them are together in her room: she is scared, brave, furious or funny as she really would be, and what the reader says and does matters to her. Stay with that for a few replies, without anything medical or graphic.`,
     'The birth itself is never shown or described. Once its time has come, a single line of narration passes over it, and the scene goes on in the quiet after: both are well, and the baby lies in her arms. '
-      + `It is a ${sexOf(charId, state)}, ${knownSex(charId, state) ? 'as the two have known for a while' : 'which nobody knew until this moment'}. The baby has no name yet: ${asksName} The scene does not end before the reader has had the chance to answer.`,
+      + `It is a ${sexOf(charId, state)}, ${knownSex(charId, state) ? 'as the two have known for a while' : state.pregnancies[charId].seen === 'hers' ? 'which she has known since a check-up and the reader learns only now' : 'which nobody knew until this moment'}. The baby has no name yet: ${asksName} The scene does not end before the reader has had the chance to answer.`,
     `${child} Everybody is healthy, and nothing goes wrong.`,
     ...(exam ? [`The reader has the ${exam} exam at this very time and has let it go to be here. ${name} knows, and it means something to her.`] : [])]
 }
@@ -329,7 +334,7 @@ export function askBirth(request: StructuredRequest): StructuredRequest {
   const { properties, required } = request.schema.schema
   if (now === undefined || !view || view.created || view.replay || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
   const state = relationships.read()
-  const charId = view.cast.find(one => { const baby = babyOf(one, state); return inLabor(now, state).includes(one) || (!!baby?.knows && !baby.name) })
+  const charId = asksAfter(view.cast, now, state)
   return charId === undefined ? request : { ...request, user: `${request.user}\nFor ${nameField}, write the first name alone that the reader has given ${nameOf(charId)}'s baby in SCENE SO FAR, in the reader's own words or by agreeing to one. Write an empty string if the reader has not, whatever anybody else calls it.`,
     schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, ...birthFields }, required: [...required, nameField] } } }
 }

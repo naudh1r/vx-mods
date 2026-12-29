@@ -91,9 +91,9 @@ export const sexText = (charId: string) => `what the doctor told her at the chec
 export const sexAdded = (charId: string) => `She also tells them what the doctor said there: it is a ${sexOf(charId)}`
 
 const words = { boy: /\b(?:boy|son)\b/i, girl: /\b(?:girl|daughter)\b/i }
-/** Files that her texts have said it. `asked` is that they were written to. */
-export function saidSex(charId: string, asked: boolean, texts: unknown) {
+/** Files that her texts have said it. `answer` is what the opening made of them, where it was asked. */
+export function saidSex(charId: string, answer: unknown, texts: unknown) {
   const state = relationships.read()
   if (seen(charId, state) !== 'hers') return
-  if (asked || (Array.isArray(texts) && texts.some(text => typeof text === 'string' && words[sexOf(charId, state)].test(text)))) put(charId, 'both')
+  if (answer === true || (Array.isArray(texts) && texts.some(text => typeof text === 'string' && words[sexOf(charId, state)].test(text)))) put(charId, 'both')
 }

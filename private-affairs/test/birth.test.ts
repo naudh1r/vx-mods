@@ -155,3 +155,11 @@ it('leaves the name to the reader, who has the last word on it, and one who was 
   expect([babyOf('ann')?.came, babyOf('ann')?.name, unnamed(relationships.read())]).toEqual(['away', 'Rose', []])
   expect([' mae  lee ', 'Jean-Luc', '', '42', 'x'.repeat(31)].map(properName)).toEqual(['Mae lee', 'Jean-Luc', undefined, undefined, undefined])
 })
+
+it('gives a name to the one baby it was said of', () => {
+  put('a')
+  const baby = { on: 40, came: 'there' as const, knows: true as const }
+  relationships.set({ ...relationships.read(), pregnancies: {}, babies: { ann: [baby], bea: [baby] } })
+  live(100, ['bea', 'ann'], { privateAffairsBabyName: 'June' })
+  expect([babyOf('bea')?.name, babyOf('ann')?.name]).toEqual(['June', undefined])
+})

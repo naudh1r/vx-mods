@@ -220,6 +220,7 @@ const heardField = 'privateAffairsHeardOf'
 const blamesField = 'privateAffairsBlames'
 const lastField = 'privateAffairsLastWord'
 const pillsField = 'privateAffairsPillNews'
+const sexField = 'privateAffairsSaidWhich'
 const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills') => kind === 'pills' ? pillsField : kind === 'last' ? lastField : kind === 'told' ? toldField : kind === 'news' ? newsField : kind === 'blames' ? blamesField : heardField
 /** Which pregnancy a text was about rides in the field's name, as she may have another to bring up by the time it lands. */
 const heardOver = (charId: string, carrier: string) => `${ownField(charId, heardField)}_about_${carrier.replace(/\W/g, '')}`
@@ -301,7 +302,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
   const now = clock()
   if (!now) return
   saidBirth(charId, reply)
-  saidSex(charId, sexes.includes(charId), reply.texts)
+  saidSex(charId, reply[ownField(charId, sexField)], reply.texts)
   const wait = () => {
     const state = relationships.read()
     relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
@@ -364,8 +365,10 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     const low = quietLine(npc, date)
     return stage && !(low && stage === 'unaware') ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : low ? [`  ${low}`] : []
   },
-  fields: () => ({ ...(births.some(({ names }) => names) ? birthFields : {}), ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
-  required: () => [...(births.some(({ names }) => names) ? Object.keys(birthFields) : []), ...(texting ? [textingField()!] : [])]
+  fields: () => ({ ...(births.some(({ names }) => names) ? birthFields : {}),
+    ...Object.fromEntries(sexes.map(charId => [ownField(charId, sexField), { type: 'boolean', description: `true only in ${character(charId)?.firstName}'s own entry, where her texts tell the reader whether the baby is a boy or a girl.` }])),
+    ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
+  required: () => [...(births.some(({ names }) => names) ? Object.keys(birthFields) : []), ...sexes.map(charId => ownField(charId, sexField)), ...(texting ? [textingField()!] : [])]
 }
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */
