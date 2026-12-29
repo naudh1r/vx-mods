@@ -169,7 +169,12 @@ export function nightPrompt(contact: Contact): string {
   return `It is late at night, and students are expected to be in their own dorm rooms by now. ${contact.firstName} and the reader are both in their rooms, and neither is going anywhere tonight, so ${p.subject} does not suggest meeting up now. Making plans for another time is fine. It is just the hour, not something to remark on.`
 }
 
-export const stayOverPrompt = "This is the evening. If the scene ends in another character's dorm room or the reader's, and both of them want it, they can spend the night there together. It is only an option, never a goal."
+/** Lets an evening end with somebody staying the night, once the reader has said so, and leaves the morning to its own opening. */
+export const stayOverPrompt = [
+  "This is the evening. If the scene winds down in another character's dorm room or the reader's, and everybody it concerns wants it, they can spend the night there together. It is only an option, never a goal, and nobody brings it up before the evening gets that far.",
+  'Whether anybody spends the night is the reader\'s to decide. Unless the reader has already said so in this scene, one character asks or offers, once, in their own words and for everybody who would stay, and the reply ends right there: it does not give the reader\'s answer, put anybody to bed for the night or end the scene.',
+  'After a yes, the evening goes on for as long as it has something left, and whenever the scene then ends, it ends that same night, with everybody settling in or asleep: no line goes on to the morning, which is written later. After a no, they say goodnight and the reader spends the night alone.'
+].join(' ')
 
 /** Lets a scene of three or more play out whole, then keeps two at most for the night. */
 export const stayOverCapPrompt = "However many are in the scene, it plays out with all of them. Only when it ends and they settle in for the night can at most two characters stay with the reader; anyone else finds a reason to head home then, never the one whose room it is."

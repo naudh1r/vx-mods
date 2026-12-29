@@ -104,6 +104,8 @@ A Busy status for Bunnyboard, and a night in your room after the evening to text
 
 - An evening scene in their room or yours can end with you spending the night together, if
   both of you want it. It is an option, never a goal.
+- It is yours to decide. Unless you have said so already, somebody asks once, for everybody who would
+  stay, and leaves the answer to you. The scene then ends that same night, not in the morning.
 - Two of them can stay with you. A bigger evening plays out with everyone in it, but when it ends
   and you settle in for the night, everyone past two finds a reason to head home. The one whose
   room it is always stays.
