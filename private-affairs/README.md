@@ -474,7 +474,7 @@ hearing of her own. She never studies at VU again.
 - **Three days.** She has no more classes or shifts and packs in her dorm room. Her place on the roster is free for a transfer student.
 - **The last evening.** A window opens by itself: go with her, be there for her, or let her go. It
   opens again from the tram button on the landing. Each is said to her in a scene at the tram stop that takes the evening.
-  Going with her ends the game with a goodbye of its own. Spending the evening on anything else leaves her without one, and she
+  Going with her ends the game with a goodbye of its own, and a look at the two of them some months later: a baby, no jobs and no regrets. Spending the evening on anything else leaves her without one, and she
   remembers it, unless it is spent with her. Nobody asks for a goodbye over somebody who never told the player and is no lover.
 - **Afterwards.** She has moved away as a graduate has: she texts and posts, her memories stay, and everybody's prompts know how
   she left. What she does now comes from the goodbye. Somebody let go is no longer a partner and never texts first.

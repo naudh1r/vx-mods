@@ -2,11 +2,14 @@ import { character, scene, type ModHooks } from '@vx/modkit/renderer'
 import { genderOf, PRONOUNS, READER_SPEAKER, type StructuredRequest } from '@vx/modkit/shared'
 import { fateOf, heldOn } from './hearing'
 import { relationships, type Fate } from './preferences'
+import { sexOf } from './sex'
 import { atGoodbye, atHearing } from './stage'
 
 /** The words a playthrough ends on once the Dean has expelled the reader. */
 
 const farewellField = 'privateAffairsFarewell'
+/** What follows the goodbye of a reader who went along: the two of them with the baby, some months on. */
+const laterField = 'privateAffairsLater'
 /** How many lines a written goodbye has to have, and how many are played. */
 const least = 4
 const most = 10
@@ -129,6 +132,25 @@ const scenes: Record<Fate['kind'], Scene> = {
   }
 }
 
+/** The ending of a reader who gives up their seat for somebody, with the baby she is expecting. */
+export function goingWith(charId: string): Fate {
+  const state = relationships.read()
+  return { kind: 'with', who: [charId], ...(Object.hasOwn(state.pregnancies, charId) ? { baby: sexOf(charId, state) } : {}) }
+}
+
+/** The same, where none was written. */
+function later({ who: [one], baby }: Fate): string[] {
+  if (!baby) return []
+  const [They, them, child] = baby === 'boy' ? ['He', 'him', 'son'] : ['She', 'her', 'daughter']
+  return [
+    'Some months later, home is two rooms above a laundromat, and the rent is due on Friday.',
+    'Neither of you has a job. The stroller is from a yard sale, and one of its wheels has a mind of its own.',
+    `Your ${child} sleeps in a laundry basket lined with your old VU hoodie. ${They} doesn’t know what that hoodie cost you.`,
+    `${nameOf(one)} counts the money on the table twice, gives up and looks at ${them} instead.`,
+    `"${They} has your frown," she says. You decide to take that as a compliment.`
+  ]
+}
+
 const told: Record<Fate['kind'], (names: string) => string> = {
   together: names => `The reader and ${names} have both been expelled at the hearing, and leave Veridan on the same tram tonight.`,
   apart: names => `The reader and ${names} have both been expelled at the hearing, ${names} because the reader put it all on her. They do not leave together: she takes a tram of her own and does not wait. Nothing is made up between them tonight.`,
@@ -142,11 +164,11 @@ const told: Record<Fate['kind'], (names: string) => string> = {
 /** Has the opening nobody will play write the reader's goodbye instead. */
 export function farewellRequest(request: StructuredRequest, date: number, time: number): StructuredRequest | undefined {
   const goodbye = atGoodbye()
-  const fate: Fate | undefined = goodbye?.choice === 'with' ? { kind: 'with', who: [goodbye.who] } : time === 1 ? fateOf(atHearing(), atHearing() ? [] : heldOn(date, true), date) : undefined
+  const fate: Fate | undefined = goodbye?.choice === 'with' ? goingWith(goodbye.who) : time === 1 ? fateOf(atHearing(), atHearing() ? [] : heldOn(date, true), date) : undefined
   const { properties, required } = request.schema.schema
   if (!fate || !properties || typeof properties !== 'object' || !Array.isArray(required)) return undefined
   const names = listed(fate.who)
-  const { kind, by, gone } = fate
+  const { kind, by, gone, baby } = fate
   const said = atHearing() ? (scene()?.lines ?? []).filter(({ speaker }) => speaker === READER_SPEAKER).slice(1).slice(-quoted).map(({ text }) => text.slice(0, longest)) : []
   return {
     ...request,
@@ -156,18 +178,19 @@ export function farewellRequest(request: StructuredRequest, date: number, time: 
       `For ${farewellField}, write the reader's goodbye to Venus University in six to nine lines of narration, one entry each, one or two short sentences apiece: ${kind === 'with' ? 'giving up the room, leaving the gates without being made to, and the Loop tram out of Veridan with her' : 'packing up, who comes to see them off or does not, the walk to the gates with campus security, and the Loop tram out of Veridan'}. Second person, present tense, dry and warm rather than sentimental, with small things only this story would have. Take from RECENTLY what was really said and done. Every student got in by a lottery draw held once a year, so this seat goes to a stranger in next year's and cannot be won back; let one line touch on that, without saying when the reader's own number was drawn. End on a quiet image.`,
       ...(said.length ? [`In the Dean's office the reader said, in this order: ${said.map(line => `"${line}"`).join(' ')}`] : []),
       ...(names ? [`How ${names} and the reader part follows from how the reader has treated her in all of this, and from who she is. Somebody who was stood by may be close. Somebody who was lied about, blamed or left to it is hurt, cold or angry, and shows it: no hand held, no leaning on the reader and no quiet forgiveness that was not earned.`] : []),
-      'Nobody brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.',
-      'Only this is read. Keep every other field as short as it may be, with one short line in "lines" and empty lists.'
+      `${baby ? `In ${farewellField}, nobody` : 'Nobody'} brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.`,
+      ...(baby ? [`For ${laterField}, go on from there with three to five more lines of the same kind, some months later: ${names} and the reader have a healthy baby ${baby} and share a small, cheap place far from Veridan. Neither has a job or a degree and the money does not stretch, which one or two small things show with dry humor. Let it pick up something the two of them really said, did or wanted in RECENTLY, and let ${names} be who she is. They are tired and may bicker, but they are good to each other and to the baby, and neither would undo it. Nothing is solved: no job, win or help turns up. The birth itself is not told of. Give the baby a first name that fits ${names} and this story, and use it. End on a small moment between the three of them.`] : []),
+      `Only ${baby ? 'these two are' : 'this is'} read. Keep every other field as short as it may be, with one short line in "lines" and empty lists.`
     ].join('\n'),
     schema: { ...request.schema, schema: {
-      ...request.schema.schema, properties: { ...properties, [farewellField]: { type: 'array', items: { type: 'string' } } }, required: [...required, farewellField]
+      ...request.schema.schema, properties: { ...properties, [farewellField]: { type: 'array', items: { type: 'string' } }, ...(baby ? { [laterField]: { type: 'array', items: { type: 'string' } } } : {}) }, required: [...required, farewellField, ...(baby ? [laterField] : [])]
     } }
   }
 }
 
-/** The goodbye as it was written, or nothing where it was not. */
-function written(opening: Readonly<Record<string, unknown>> | null): string[] | undefined {
-  const raw = opening?.[farewellField]
+/** What was written into a field, or nothing where it was not. */
+function written(opening: Readonly<Record<string, unknown>> | null, field: string, least: number, most: number): string[] | undefined {
+  const raw = opening?.[field]
   const lines = (Array.isArray(raw) ? raw : []).flatMap(one => typeof one === 'string' && one.trim() && one.trim().length <= longest ? [one.trim()] : [])
   return lines.length >= least ? lines.slice(0, most) : undefined
 }
@@ -176,5 +199,8 @@ export const gameOverWords: ModHooks['gameOverWords'] = ({ reason, opening }) =>
   const { fate } = relationships.read()
   if (reason !== 'expulsion' || !fate) return undefined
   const { title, over, lines } = scenes[fate.kind]
-  return { title, lines: written(opening) ?? lines(fate), message: [`Your university life is over. ${over(listed(fate.who), fate.gone)} You can load an earlier save from the main menu.`] }
+  const { baby } = fate
+  const after = baby && written(opening, laterField, 2, 6)
+  return { title, lines: [...(written(opening, farewellField, least, most) ?? lines(fate)), ...(after ?? later(fate))],
+    message: [`Your university life is over. ${over(listed(fate.who), fate.gone)} You can load an earlier save from the main menu.`] }
 }

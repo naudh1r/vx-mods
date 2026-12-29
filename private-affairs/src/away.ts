@@ -4,6 +4,7 @@ import { babyOf } from './birth'
 import { expecting } from './expecting'
 import { longDate } from './letters'
 import { id } from './mod'
+import { goingWith } from './endings'
 import { relationships, type Away, type State } from './preferences'
 import { missedNews, settleSaturday } from './saturdays'
 import { atGoodbye, stage, type Choice } from './stage'
@@ -161,7 +162,7 @@ export function settleAway(ctx: SlotSettled) {
   const { date, time } = before
   const { season } = before.calendar
   const goodbye = atGoodbye()
-  if (goodbye?.choice === 'with') return relationships.set({ ...relationships.read(), fate: { kind: 'with', who: [goodbye.who] } })
+  if (goodbye?.choice === 'with') return relationships.set({ ...relationships.read(), fate: goingWith(goodbye.who) })
   if (relationships.read().fate) return
   for (const [carrier, { verdict }] of Object.entries(relationships.read().cases)) {
     const state = relationships.read()

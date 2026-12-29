@@ -14,7 +14,7 @@ import { acceptsWithout } from '../src/habit'
 import { checkedUp, planLines, settleVisit, tripBlock, tripLines } from '../src/saturdays'
 import { id } from '../src/mod'
 import { changePreference, relationships } from '../src/preferences'
-import { settleSexes } from '../src/sex'
+import { settleSexes, sexOf } from '../src/sex'
 import { stage, type Choice } from '../src/stage'
 import '../src/renderer'
 
@@ -336,9 +336,14 @@ it('ends the game for a reader who goes along', () => {
   stage.set({ item: null, goodbye: { who: 'ann', choice: 'with' } })
   expect(slotExpels({ ...ctx(), caught: false })).toBe(true)
   const request = { user: 'x', schema: { schema: { properties: {}, required: [] } } } as never
-  expect(modRequest('slot-intro', { input: { date: last + 1, time: 0 }, ledger: null } as never, request).schema.schema.required).toEqual(['privateAffairsFarewell'])
+  expect(modRequest('slot-intro', { input: { date: last + 1, time: 0 }, ledger: null } as never, request).schema.schema.required).toEqual(['privateAffairsFarewell', 'privateAffairsLater'])
   slotSettled(ctx(), spendPackage)
   expect(gameOverWords({ lines: [], title: '', message: '' } as never, { reason: 'expulsion', opening: null }).title).toBe('Nobody made you')
+  // Some months on there is a baby, written with the goodbye or not.
+  const words = (opening: object | null) => gameOverWords({ lines: [], title: '', message: [] }, { reason: 'expulsion', opening: opening as never }).lines
+  const own = ['One.', 'Two.']
+  expect([words({ privateAffairsLater: own }).slice(-2), state().fate?.baby]).toEqual([own, sexOf('ann')])
+  expect(words({ privateAffairsLater: ['One.'] })).toEqual(words(null))
   // Nothing of it goes on a save.
   load(JSON.parse(JSON.stringify(game().toGameSave())))
   expect(state().fate).toBeUndefined()
