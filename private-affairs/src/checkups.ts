@@ -26,6 +26,8 @@ export const strikesOut = 3
 const relents = 7
 // From when the finals fill everybody's mornings.
 const lastMorning = 112
+/** The days she may have gone away on, the Saturday they leave to the Sunday they are back. */
+const springBreak = [47, 55] as const
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
@@ -65,7 +67,7 @@ const taken = (on: number, state: State) =>
 function cost(charId: string, on: number, state: State): number | undefined {
   const now = clock()
   const saturday = on % 7 === 5
-  if (!now || on >= lastMorning || taken(on, state) || (!saturday && hearingDay(on, now.season) !== on)) return undefined
+  if (!now || on >= lastMorning || (now.season === 'spring' && on >= springBreak[0] && on < springBreak[1]) || taken(on, state) || (!saturday && hearingDay(on, now.season) !== on)) return undefined
   const info = characterInfo(charId)
   const slot = on % 7 * 2
   const hers = !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)

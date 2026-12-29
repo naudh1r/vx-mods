@@ -6,11 +6,11 @@ import { relationships } from '../src/preferences'
 import { stage } from '../src/stage'
 
 type Said = { sender: string; date: number; time: number }
-const now = vi.hoisted(() => ({ date: 60, time: 1, classes: [] as number[], shifts: [] as number[], sick: false, lover: false, messages: [] as Said[], schedule: {} as Record<number, string>, remembers: [] as string[] }))
+const now = vi.hoisted(() => ({ season: 'fall', date: 60, time: 1, classes: [] as number[], shifts: [] as number[], sick: false, lover: false, messages: [] as Said[], schedule: {} as Record<number, string>, remembers: [] as string[] }))
 vi.mock('@vx/modkit/renderer', async () => ({
   ...await import('@game/packages/modkit/src/renderer/saveField'), ...await import('@game/packages/modkit/src/renderer/sceneField'),
   conversation: () => ({ messages: now.messages }), rosterIds: () => ['ann', 'bea'],
-  clock: () => ({ date: now.date, time: now.time, season: 'fall' }),
+  clock: () => ({ date: now.date, time: now.time, season: now.season }),
   gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
   character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female' }),
   characterInfo: () => ({ nameKnown: true, flags: { hadSex: true, blocked: false, isLover: now.lover }, schedule: now.schedule, moodCycleOffset: 0 }),
@@ -27,7 +27,7 @@ const next = (charId = 'ann') => nextCheckUp(charId, now.date)
 beforeEach(() => {
   stage.set({ item: null })
   useGameStore.setState({ playthroughId: 'x' })
-  Object.assign(now, { date: friday, time: 1, classes: [], shifts: [], sick: false, lover: false, messages: [], schedule: {}, remembers: [] })
+  Object.assign(now, { season: 'fall', date: friday, time: 1, classes: [], shifts: [], sick: false, lover: false, messages: [], schedule: {}, remembers: [] })
   put('ann')
 })
 /** Lives through the morning of her next one, and the evening after it. */
@@ -96,6 +96,13 @@ it('is done with the reader after the third, but for a lover who relents', () =>
   keepCheckUps(now.date, 1)
   keepCheckUps(now.date, 1)
   expect([next() !== undefined, relationships.read().checks.ann.strikes]).toEqual([true, 2])
+})
+
+it('waits for the end of spring break, when she may be away', () => {
+  Object.assign(now, { season: 'spring', date: 36, classes: [0, 1, 2, 3, 4] })
+  relationships.set({ ...relationships.read(), visits: { ann: 36 - 20 } })
+  for (; now.date < 55 && next() === undefined; now.date++) keepCheckUps(now.date, 1)
+  expect(next()).toBeGreaterThan(54)
 })
 
 it('keeps the one a save from before had asked the reader along to', () => {
