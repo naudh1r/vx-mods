@@ -209,12 +209,15 @@ function checksOf(v: unknown): v is Checks {
  * asked them to be. `open` is the last half-day they can still come to the hospital, `ill` that a cold kept them,
  * `knows` that they know of it and `said` that its mother has texted them about it.
  */
-export type Baby = { on: number; came: 'there' | 'break' | 'late' | 'missed' | 'never' | 'away'; name?: string; sex?: 'boy' | 'girl'; open?: number; ill?: true; knows?: true; said?: true }
+export type Baby = { on: number; came: 'there' | 'break' | 'late' | 'missed' | 'never' | 'away'; name?: string; sex?: 'boy' | 'girl'; open?: number; ill?: true; knows?: true; said?: true; look?: BabyLook }
+/** The colours of the baby's hair and eyes, in words. */
+export type BabyLook = { hair: string; eyes: string }
 function babiesOf(v: unknown): v is Baby[] {
   return Array.isArray(v) && v.length > 0 && v.every(one => {
-    const { on, came, name, sex, open, ill, knows, said } = (one ?? {}) as Baby
+    const { on, came, name, sex, open, ill, knows, said, look } = (one ?? {}) as Baby
     return Number.isSafeInteger(on) && ['there', 'break', 'late', 'missed', 'never', 'away'].includes(came) && (name === undefined || typeof name === 'string')
       && (sex === undefined || sex === 'boy' || sex === 'girl') && optional(open) && [ill, knows, said].every(flag)
+      && (look === undefined || (typeof look?.hair === 'string' && typeof look.eyes === 'string'))
   })
 }
 

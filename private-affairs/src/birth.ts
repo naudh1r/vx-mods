@@ -1,10 +1,10 @@
-import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, readerCommitment, readerSick, scene, startStagedScene, type RelaxRow, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { seededRand, type Character, type SceneLine, type Season, type StructuredRequest } from '@vx/modkit/shared'
+import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, modIsOn, readerCommitment, readerSick, scene, startStagedScene, type RelaxRow, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { registerPhotoRule, seededRand, type Character, type PhotoAsk, type PhotoRule, type SceneLine, type Season, type StructuredRequest } from '@vx/modkit/shared'
 import { reader, slotOf } from './conception'
 import { examRoom, hospital, waitingRoom } from './hospital'
 import { longDate, midterms } from './letters'
 import { id } from './mod'
-import { relationships, type Baby, type State } from './preferences'
+import { relationships, type Baby, type BabyLook, type State } from './preferences'
 import { stage } from './stage'
 
 /** The day a baby comes: her text, getting to the hospital in time or not, and what is kept of it. The birth itself is never shown. */
@@ -39,6 +39,25 @@ export function laborOf(charId: string, state: State): Labor | undefined {
   const fast = rand() < 1 / fastOne
   return { start, end: start + (fast ? 0 : 1), fast }
 }
+
+const hairs = ['black', 'dark brown', 'brown', 'blonde']
+const eyes = ['brown', 'blue', 'green', 'grey']
+/** A colour among her looks: "light_brown_hair" is "light brown". */
+const colourOf = (charId: string, part: 'hair' | 'eyes') => character(charId)?.baseAppearance?.map(tag =>
+  new RegExp(`^((?:(?:light|dark|pale|platinum)[ _])?(?:black|brown|blonde|red|white|grey|silver|orange|pink|blue|purple|green|aqua|yellow))[ _]${part}$`).exec(tag)?.[1].replace(/_/g, ' ')).find(Boolean)
+/** How the baby she has looks, or the one she is having where it is `unborn`: each half hers or, as the save never says how the reader looks, one of a few. */
+function lookOf(charId: string, state: State, unborn = false): BabyLook {
+  const baby = unborn ? undefined : babyOf(charId, state)
+  if (baby?.look) return baby.look
+  const carried = unborn ? state.pregnancies[charId] : undefined
+  const rand = seededRand(`${id}:look:v1:${gameFacts().playthroughId}:${charId}:${carried ? carried.mark ?? carried.since : baby?.on}`)
+  const pick = (part: 'hair' | 'eyes', others: string[]) => {
+    const other = others[Math.floor(rand() * others.length)]
+    return (rand() < 0.5 && colourOf(charId, part)) || other
+  }
+  return { hair: pick('hair', hairs), eyes: pick('eyes', eyes) }
+}
+const looks = ({ hair, eyes }: BabyLook) => `a wisp of ${hair} hair and ${eyes} eyes`
 
 /** Whether she would have the reader there, and can say so. */
 function calls(charId: string, state: State): boolean {
@@ -134,12 +153,13 @@ function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]) {
 function born(charId: string, baby: Baby) {
   const state = relationships.read()
   const away = has(state.away, charId) ? state.away[charId] : undefined
+  const look = lookOf(charId, state, true)
   const { check: _check, ...kept } = away ?? { last: 0 }
   const came = baby.came === 'there' || baby.came === 'break'
   relationships.set({
     ...state, pregnancies: drop(state.pregnancies, charId), told: drop(state.told, charId), toldAt: drop(state.toldAt, charId), decisions: drop(state.decisions, charId),
     checkups: drop(state.checkups, charId), visits: drop(state.visits, charId), checks: drop(state.checks, charId), fresh: drop(state.fresh, charId), rumors: drop(state.rumors, charId), endings: drop(state.endings, charId),
-    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), baby] },
+    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), { ...baby, look }] },
     ...(away ? { away: { ...state.away, [charId]: { ...kept, ...(came ? { stand: 'heart' as const, misses: 0 } : {}) } } } : {})
   })
   // Whoever has stopped writing still lets the reader know of this, once.
@@ -269,7 +289,7 @@ export function birthLines(cast: readonly string[], date: number, time: number, 
   const others = cast.filter(one => one !== charId).map(nameOf).join(' and ')
   const labor = laborOf(charId, state)
   const where = `This scene is in the maternity ward of ${hospital}, up the tram line from Veridan: the waiting room on the ${waitingRoom.name} background and ${name}'s room on ${examRoom.name}. ${others ? `${others} waits outside until ${name} asks for company. ` : ''}Midwives and doctors have no character key, so narration tells what they do and quotes what they say. Nobody from campus is run into.`
-  const child = 'The baby is a newborn: it sleeps, blinks, holds on to a finger and makes small noises, wrapped in a blanket. Nothing in this scene is sexual or suggestive, and nobody flirts.'
+  const child = `The baby is a newborn with ${looks(lookOf(charId, state, !!labor))}: it sleeps, blinks, holds on to a finger and makes small noises, wrapped in a blanket. Nothing in this scene is sexual or suggestive, and nobody flirts.`
   if (!labor) {
     const baby = babyOf(charId, state)!
     return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ' She tells the reader whether it is a boy or a girl and the name she has thought of.'} ${child}`]
@@ -338,5 +358,24 @@ export function babyLines(npc: Character, date: number, time: number, where: 'sc
   const baby = babyOf(npc.charId, state)
   if (!baby) return []
   if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
-  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.${where === 'dm' ? ` No photo ${name} sends has the baby in it.` : ''}`]
+  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. It has ${looks(lookOf(npc.charId, state))}. ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
+    ...(where === 'dm' && modIsOn('photo-feature') ? [`Where PHOTOS lets ${name} attach a picture, it can also be one of the baby, if the reader asks for it or the talk is about it, which is the one exception to nobody else being in it. It is of the two of them, or of the baby by itself: then ${name} is not in it and "photoPrompt" opens with "The baby alone:". Either is an ordinary picture, "photoTier" "everyday": ${name} fully dressed and up, not in bed, the baby dressed or wrapped in a blanket, never bathed, changed or fed. "photoPrompt" calls it "the baby" and leaves out its hair and eyes.`] : [])]
 }
+
+/** Words that put a baby in a picture, and the ones that only sound like it. */
+const babyWords = /\b(?:bab(?:y|ies)(?![- ]?(?:blue|pink|doll|tee|hair|oil|powder|shower|bump|clothes|onesies?|bottle|shoes|monitor|face|animals?)\b)|newborn|infant|toddler|swaddl\w*|(?:her|his|their|our|your|the) (?:little |newborn |tiny )*(?:son|daughter))\b/i
+const alone = /^\W*(?:the |a )?(?:\w+ )?baby (?:alone|by (?:itself|himself|herself))\b/i
+const asleep = /\b(?:asleep|sleep\w*|napping|(?:eyes|lids) (?:\w+ )?(?:closed|shut)|closed eyes)\b/i
+
+/** What the pictures Photo Feature draws keep to: none of a day at the hospital, and a baby only in its own mother's texts, always an everyday one. */
+export function photoRule(ask: PhotoAsk): PhotoRule | undefined {
+  const state = relationships.read()
+  if (ask.spot === 'scene') return ask.cast.some(charId => atHospital(charId, ask.date, state)) ? 'none' : undefined
+  const now = nowSlot()
+  if (ask.spot === 'text' && now !== undefined && inLabor(now, state).includes(ask.charId)) return 'none'
+  if (!Object.keys(state.babies).length || !babyWords.test(ask.caption)) return undefined
+  if (ask.spot === 'post' || !babyOf(ask.charId, state)?.knows) return 'none'
+  const look = lookOf(ask.charId, state)
+  return { with: alone.test(ask.caption) ? 'child' : 'family', look: `The baby has a wisp of ${look.hair} hair${asleep.test(ask.caption) ? '' : ` and ${look.eyes} eyes`}.` }
+}
+registerPhotoRule(id, photoRule)

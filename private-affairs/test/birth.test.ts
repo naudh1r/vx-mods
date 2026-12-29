@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { askBirth, atHospital, babyLines, babyOf, birthLines, birthReport, birthRow, birthTexts, hospitalStay, keepBirths, laborOf, saidBirth, settleBirths } from '../src/birth'
+import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthTexts, hospitalStay, keepBirths, laborOf, photoRule, saidBirth, settleBirths } from '../src/birth'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { expose, reader } from '../src/conception'
 import { relationships } from '../src/preferences'
@@ -8,8 +8,8 @@ import { stage } from '../src/stage'
 const now = vi.hoisted(() => ({ date: 0, time: 0, cast: [] as string[], sick: false, remembers: [] as string[], quiet: [] as unknown[] }))
 vi.mock('@vx/modkit/renderer', async () => ({
   ...await import('@game/packages/modkit/src/renderer/saveField'), ...await import('@game/packages/modkit/src/renderer/sceneField'),
-  clock: () => ({ date: now.date, time: now.time, season: 'fall' }), gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
-  character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female' }),
+  modIsOn: () => true, clock: () => ({ date: now.date, time: now.time, season: 'fall' }), gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
+  character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female', baseAppearance: ['1girl', 'pink_hair', 'red_eyes'] }),
   characterInfo: () => ({ nameKnown: true, flags: { hadSex: true, gaveContactInfo: true, blocked: false } }), rosterIds: () => [], conversation: () => undefined,
   readerCommitment: () => null, readerSick: () => now.sick, addMemory: (_: string, _who: string, { type }: { type: string }) => now.remembers.push(type),
   leaveCampus: (_: string, _who: string, { quiet }: { quiet?: boolean }) => { now.quiet.push(quiet); return { ok: true, data: null } },
@@ -103,8 +103,24 @@ it('asks after a name until there is one, and lets no other begin for six weeks'
   const request = { user: '', schema: { schema: { properties: {}, required: [] } } } as never
   at(end + 9, ['ann'])
   expect(Object.keys((askBirth(request).schema.schema as { properties: object }).properties)).toHaveLength(2)
-  expect(babyLines({ charId: 'ann', firstName: 'ann' } as never, now.date, 0, 'dm')[0]).toContain('No photo')
   expose(end + 9, 'ann', reader, 50)
   expect(relationships.read().chances).toEqual([])
   expect(birthReport({ before: { date: now.date, time: now.time, cast: [] }, ledger: null } as never)).toEqual([])
+})
+
+it('keeps the baby off the feed and out of everything but an everyday picture its mother sends', () => {
+  const { start, end } = roll(false)
+  const text = (caption: string, charId = 'ann', spot: 'text' | 'post' = 'text') => photoRule({ spot, charId, caption })
+  const scene = (slot: number) => photoRule({ spot: 'scene', date: Math.floor(slot / 2), time: (slot % 2) as 0 | 1, cast: ['ann'] })
+  at(start)
+  expect([text('Her face'), text('Her face', 'bea'), scene(start), scene(start - 4)]).toEqual(['none', undefined, 'none', undefined])
+  live(end, ['ann'])
+  expect([scene(end), scene(end + 14)]).toEqual(['none', undefined])
+  const look = babyOf('ann')!.look!
+  expect(text('She holds the baby by the window')).toEqual({ with: 'family', look: `The baby has a wisp of ${look.hair} hair and ${look.eyes} eyes.` })
+  expect(text('The baby alone: asleep in a crib')).toEqual({ with: 'child', look: `The baby has a wisp of ${look.hair} hair.` })
+  relationships.set({ ...relationships.read(), pregnancies: { ann: { since: now.date, paused: 0, by: reader, day: 14, mark: 'next' } } })
+  expect(text('She holds the baby by the window')).toMatchObject({ look: `The baby has a wisp of ${look.hair} hair and ${look.eyes} eyes.` })
+  expect(text('In a baby blue dress')).toBeUndefined()
+  expect([text('She holds the baby', 'bea'), text('She holds the baby', 'ann', 'post')]).toEqual(['none', 'none'])
 })
