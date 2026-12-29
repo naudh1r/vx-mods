@@ -137,6 +137,7 @@ it('sends the first picture of the baby right after the birth, once, and never w
     const [first, ...others] = birthTexts(Math.floor((end + 1) / 2), (end + 1) % 2, { privateAffairsBabyName: 'June' })
     expect([first.photo, first.labor, others]).toEqual([true, undefined, []])
     if (cast.length) expect(first.about).toContain('June')
+    expect(first.ward).toBe(true)
     // Her pregnancy is still on the save while this is asked.
     expect(birthRules(first)).not.toEqual(birthRules(coming))
     live(end, cast)

@@ -245,8 +245,8 @@ const examNote = (slot: number) => {
   return has?.kind === 'class' ? `. It is exam week, and the reader has ${has.name} at this very time: she knows, and has an opinion on it that is all her own` : ''
 }
 
-/** `labor` is a text from before the baby is there, `photo` one that may come with its first picture, and `names` one in which she names it herself. */
-type Text = { charId: string; about: string; labor?: true; photo?: true; names?: true }
+/** `labor` is a text from before the baby is there, `photo` one that may come with its first picture, `ward` one she writes from her bed there, and `names` one in which she names it herself. */
+type Text = { charId: string; about: string; labor?: true; photo?: true; ward?: true; names?: true }
 /** Whoever texts about it as the half-day opens. The words are written while the one before is being settled. */
 export function birthTexts(date: number, time: number, ledger: object | null = null): Text[] {
   const slot = slotOf(date, time)
@@ -269,12 +269,12 @@ export function birthTexts(date: number, time: number, ledger: object | null = n
   }
   return [
     ...inLabor(slot, state).filter(charId => !settled.has(charId)).flatMap(at),
-    ...over.filter(({ how }) => how === 'missed').map(({ charId }): Text => ({ charId, photo: true, about: missed({ sex: sexOf(charId, state) }, readerSick(dayOf(slot - 1), ((slot - 1) % 2) as 0 | 1)) })),
-    ...over.filter(({ how }) => how === 'there').map(({ charId }): Text => ({ charId, photo: true, about: there({ on: dayOf(slot - 1), sex: sexOf(charId, state), ...told(ledger) }) })),
+    ...over.filter(({ how }) => how === 'missed').map(({ charId }): Text => ({ charId, photo: true, ward: true, about: missed({ sex: sexOf(charId, state) }, readerSick(dayOf(slot - 1), ((slot - 1) % 2) as 0 | 1)) })),
+    ...over.filter(({ how }) => how === 'there').map(({ charId }): Text => ({ charId, photo: true, ward: true, about: there({ on: dayOf(slot - 1), sex: sexOf(charId, state), ...told(ledger) }) })),
     ...Object.keys(state.babies).flatMap((charId): Text[] => {
       const baby = babyOf(charId, state)!
       if (baby.said || !baby.knows || settled.has(charId)) return []
-      return [{ charId, ...(baby.came === 'away' ? { names: true as const } : { photo: true as const }), about: baby.came === 'there' ? there(baby)
+      return [{ charId, ...(baby.came === 'away' ? { names: true as const } : { photo: true as const, ...(inWard(baby, date) ? { ward: true as const } : {}) }), about: baby.came === 'there' ? there(baby)
         : baby.came === 'break' ? `the baby, ${asBaby(baby)}, born over the break on ${longDate(((baby.on % 7) + 7) % 7, clock()?.season ?? 'spring').split(',')[0]} with the reader beside her, and how the two have been since.${nameless(baby)}`
         : baby.came === 'away' ? `the baby, which has been born. She lets the reader know this once, as it is theirs too, and wants nothing from them. She says that it is a ${baby.sex ?? 'healthy baby'} and what she has named it`
         : baby.came === 'late' ? `being home with the baby, ${asBaby(baby)}, now that the reader has met it.${nameless(baby)}`
@@ -284,12 +284,16 @@ export function birthTexts(date: number, time: number, ledger: object | null = n
 }
 
 export const birthFields = { [nameField]: { type: 'string', description: 'Empty for anybody whose entry has no rule for it.' } }
+/** Whether she is still in the ward with it: the day it was born and the one after. */
+const inWard = ({ on, came }: Baby, date: number) => came !== 'break' && date <= on + 1
+/** What she looks like there, over the everyday clothes a picture from right now would have her in. */
+const wardRule = (name: string) => `Right now ${name} is in the maternity ward, sitting up in bed in a hospital gown, worn out, with her hair undone and no make-up. A picture from now shows her like that, whatever else is said of what she is wearing: "photoPrompt" says "a hospital gown" and names no other clothes.`
 /** What a picture of the baby is and is not, `first` being the one that comes with the news of it. */
 const pictureRule = (name: string, first = false) => `${first ? `This time ${name} does attach a picture where PHOTOS lets ${name}: the first one of the baby, from right now` : `Where PHOTOS lets ${name} attach a picture, it can also be one of the baby, if the reader asks for it or the talk is about it`}, which is the one exception to nobody else being in it. It is of the two of them, or of the baby by itself: then ${name} is not in it and "photoPrompt" opens with "The baby alone:". Either is an ordinary picture, "photoTier" "everyday": ${name} fully dressed and sitting or standing, never lying down, the baby dressed or wrapped in a blanket, never bathed, changed or fed. "photoPrompt" calls it "the baby" and leaves out its hair and eyes.`
 /** What her entry in the opening is told. */
-export function birthRules({ charId, labor, photo, names }: Text): string[] {
+export function birthRules({ charId, labor, photo, ward, names }: Text): string[] {
   return labor ? [`  ${nameOf(charId)} writes between two contractions: short, and unlike her usual texts. The baby is not born in these texts, and nobody says yet ${knownSex(charId) ? 'what it will be called' : 'whether it is a boy or a girl'}. No photo comes with them.`]
-    : [photo && modIsOn('photo-feature') ? `  ${pictureRule(nameOf(charId), true)}` : '  No photo comes with these texts.', ...(names ? [`  For ${nameField}, write the first name alone that she says in her texts she has given the baby, and an empty string if she says none.`] : [])]
+    : [photo && modIsOn('photo-feature') ? `  ${ward ? `${wardRule(nameOf(charId))} ` : ''}${pictureRule(nameOf(charId), true)}` : '  No photo comes with these texts.', ...(names ? [`  For ${nameField}, write the first name alone that she says in her texts she has given the baby, and an empty string if she says none.`] : [])]
 }
 
 /** Files that she has said it, and what she called the baby. */
@@ -382,8 +386,8 @@ export function babyLines(npc: Character, date: number, time: number, where: 'sc
   const baby = babyOf(npc.charId, state)
   if (!baby) return []
   if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
-  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. It has ${looks(lookOf(npc.charId, state))}.${baby.name || baby.came === 'away' ? '' : ` It has no name yet: that is the reader's to give, and ${name} never makes one up or says it has one, unless the reader has just named it.`} ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
-    ...(where === 'dm' && modIsOn('photo-feature') ? [pictureRule(name)] : [])]
+  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and ${inWard(baby, date) ? `with her in the maternity ward of ${hospital}, where the two stay another night at most` : 'living with her'}. It has ${looks(lookOf(npc.charId, state))}.${baby.name || baby.came === 'away' ? '' : ` It has no name yet: that is the reader's to give, and ${name} never makes one up or says it has one, unless the reader has just named it.`} ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
+    ...(where === 'dm' && modIsOn('photo-feature') ? [...(inWard(baby, date) ? [wardRule(name)] : []), pictureRule(name)] : [])]
 }
 
 /** Words that put a baby in a picture, and the ones that only sound like it. */
