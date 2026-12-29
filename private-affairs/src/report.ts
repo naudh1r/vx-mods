@@ -6,6 +6,7 @@ import { decisionSaid, groupTold } from './decide'
 import { expecting, toldField } from './expecting'
 import { rumorsSaid, unaired } from './rumors'
 import { awayReport } from './away'
+import { birthReport } from './birth'
 import { checkUpReport } from './checkups'
 import { hearingReport } from './hearing'
 import { id } from './mod'
@@ -105,7 +106,7 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   const { before, ledger, closingCast } = ctx
   const run = gameFacts().playthroughId
   const slot = slotOf(before.date, before.time)
-  const lines: SceneLine[] = [...hearingReport(ctx), ...checkUpReport(ctx), ...awayReport(ctx)]
+  const lines: SceneLine[] = [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...awayReport(ctx)]
   for (const one of foresee(ctx)) {
     const { npc, outcome, left } = one
     const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'

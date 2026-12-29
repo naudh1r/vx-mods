@@ -1,0 +1,342 @@
+import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, readerCommitment, readerSick, scene, startStagedScene, type RelaxRow, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { seededRand, type Character, type SceneLine, type Season, type StructuredRequest } from '@vx/modkit/shared'
+import { reader, slotOf } from './conception'
+import { examRoom, hospital, waitingRoom } from './hospital'
+import { longDate, midterms } from './letters'
+import { id } from './mod'
+import { relationships, type Baby, type State } from './preferences'
+import { stage } from './stage'
+
+/** The day a baby comes: her text, getting to the hospital in time or not, and what is kept of it. The birth itself is never shown. */
+
+/** Days from the start of a pregnancy to its due date, and how many either way the baby may come. */
+export const term = 266
+const spread = 5
+/** One in this many comes fast, and leaves the reader the one landing to go. */
+const fastOne = 4
+/** Half-days after it in which the reader can still come to the hospital. */
+const lateSlots = 2
+/** Days she then keeps to herself and the baby. */
+const rest = 4
+const finals = [112, 116] as const
+
+const has = (record: object, key: string) => Object.hasOwn(record, key)
+const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
+const dayOf = (slot: number) => Math.floor(slot / 2)
+const nowSlot = () => { const now = clock(); return now ? slotOf(now.date, now.time) : undefined }
+
+/** The latest baby she has with the reader. */
+export const babyOf = (charId: string, state: State = relationships.read()): Baby | undefined => has(state.babies, charId) ? state.babies[charId].at(-1) : undefined
+
+export type Labor = { start: number; end: number; fast: boolean }
+/** When it starts and by when the baby is there, in half-days. It belongs to the pregnancy, so no reload moves it. */
+export function laborOf(charId: string, state: State): Labor | undefined {
+  if (charId === reader || !has(state.pregnancies, charId)) return undefined
+  const { since, paused, mark } = state.pregnancies[charId]
+  const rand = seededRand(`${id}:birth:v1:${gameFacts().playthroughId}:${charId}:${mark ?? since}`)
+  const day = since + paused + term - spread + Math.floor(rand() * (2 * spread + 1))
+  const start = slotOf(day, rand() < 0.5 ? 0 : 1)
+  const fast = rand() < 1 / fastOne
+  return { start, end: start + (fast ? 0 : 1), fast }
+}
+
+/** Whether she would have the reader there, and can say so. */
+function calls(charId: string, state: State): boolean {
+  const info = characterInfo(charId)
+  const stand = has(state.away, charId) ? state.away[charId].stand : 'seen'
+  return has(state.told, charId) && (stand === 'heart' || stand === 'seen') && !!info?.nameKnown && info.flags.gaveContactInfo === true && !info.flags.blocked
+}
+
+/** Who is in labor in a half-day, and wants the reader there. */
+export const inLabor = (slot: number, state: State = relationships.read()): string[] => Object.keys(state.pregnancies).filter(charId => {
+  const labor = laborOf(charId, state)
+  return !!labor && labor.start <= slot && slot <= labor.end && calls(charId, state)
+})
+/** Whose baby the reader can still come to see at the hospital. */
+const stillThere = (slot: number, state: State): string[] => Object.keys(state.babies).filter(charId => (babyOf(charId, state)?.open ?? -Infinity) >= slot)
+
+/** Whether she is having the baby or resting from it on a day, and out for nobody's Saturday. */
+export function atHospital(charId: string, date: number, state: State): boolean {
+  const labor = laborOf(charId, state)
+  if (labor && date >= dayOf(labor.start) && date <= dayOf(labor.end) + rest) return true
+  const baby = babyOf(charId, state)
+  return !!baby && date >= baby.on && date <= baby.on + rest
+}
+
+/** The days she can be found at the hospital as the half-day `slot` opens, or undefined where the reader has no business there. */
+export function hospitalStay(charId: string, slot: number, state: State): NonNullable<NonNullable<Parameters<typeof leaveCampus>[2]['here']>> | undefined {
+  const labor = laborOf(charId, state)
+  const due = labor && inLabor(slot, state).includes(charId) ? labor : undefined
+  if (!due && !stillThere(slot, state).includes(charId)) return undefined
+  return { from: dayOf(slot), to: dayOf(slot), elsewhere: true,
+    why: `She is at ${hospital}, up the tram line, ${due ? 'where she is having the reader\'s baby right now' : 'where she has just had the reader\'s baby'}.` }
+}
+
+type Exam = { classes: Readonly<Record<string, { name: string; kind?: string }>>; playerSchedule?: Readonly<Record<number, string>> | null; calendar: { season: Season } }
+/** The class whose exam the reader has in a half-day. */
+export function examIn(slot: number, { classes, playerSchedule, calendar }: Exam): string | undefined {
+  const date = dayOf(slot)
+  if (!examWeek(date, calendar.season)) return undefined
+  const entry = classes[playerSchedule?.[date % 7 * 2 + slot % 2] ?? '']
+  return entry && entry.kind !== 'pe' ? entry.name : undefined
+}
+
+/** The way there, above whatever else the half-day holds. */
+export function birthRow({ date, time }: { date: number; time: number }): RelaxRow[] {
+  const slot = slotOf(date, time)
+  const state = relationships.read()
+  const row = (charId: string, label: string, action: string): RelaxRow => ({
+    label, due: 'BABY', opens: true,
+    onPick: () => {
+      startStagedScene(id, [charId], action, () => { stage.set({ item: null, birth: charId }) }, () => nowSlot() === slot)
+        .catch(error => console.warn('[private-affairs] going to the hospital failed:', error))
+    }
+  })
+  return [
+    ...inLabor(slot, state).map(charId => row(charId, `Go to ${nameOf(charId)} at the hospital`, `I take the first tram out to ${hospital} to be with ${nameOf(charId)} while our baby is born.`)),
+    ...stillThere(slot, state).map(charId => row(charId, `Meet your baby at ${hospital}`, `I take the tram out to ${hospital} to see ${nameOf(charId)} and meet our baby.`))
+  ]
+}
+
+/** How one pregnancy or late visit stands once the half-day `slot` is over, `cast` being who the reader spent it with. */
+type Turn = { charId: string; how: 'there' | 'missed' | 'away' | 'late' | 'never' }
+function turns(slot: number, cast: readonly string[], state: State): Turn[] {
+  const born = Object.keys(state.pregnancies).flatMap((charId): Turn[] => {
+    const labor = laborOf(charId, state)
+    if (!labor || slot < labor.start) return []
+    if (cast.includes(charId)) return [{ charId, how: 'there' }]
+    return slot < labor.end ? [] : [{ charId, how: calls(charId, state) ? 'missed' : 'away' }]
+  })
+  const visits = Object.keys(state.babies).flatMap((charId): Turn[] => {
+    const open = babyOf(charId, state)?.open
+    return open === undefined ? [] : cast.includes(charId) ? [{ charId, how: 'late' }] : slot >= open ? [{ charId, how: 'never' }] : []
+  })
+  return [...born, ...visits]
+}
+
+const nameField = 'privateAffairsBabyName'
+const sexField = 'privateAffairsBabySex'
+const sexes = ['boy', 'girl', 'unsaid'] as const
+/** The name and sex a reply gives, where it gives any. */
+function told(reply: object | null | undefined): Pick<Baby, 'name' | 'sex'> {
+  const { [nameField]: name, [sexField]: sex } = (reply ?? {}) as Record<string, unknown>
+  const text = typeof name === 'string' ? name.trim().replace(/[.!"]+$/, '') : ''
+  return { ...(/^\p{Lu}[\p{L}'’ -]{0,29}$/u.test(text) ? { name: text } : {}), ...(sex === 'boy' || sex === 'girl' ? { sex } : {}) }
+}
+
+const drop = <T>(all: Record<string, T>, key: string) => { const { [key]: _gone, ...others } = all; return others }
+function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]) {
+  const done = leaveCampus(id, charId, leaving)
+  if (!done.ok) console.warn('[private-affairs] the hospital failed:', done.error.message)
+}
+
+/** Takes the pregnancy off the save and puts the baby on it. */
+function born(charId: string, baby: Baby) {
+  const state = relationships.read()
+  const away = has(state.away, charId) ? state.away[charId] : undefined
+  const { check: _check, ...kept } = away ?? { last: 0 }
+  const came = baby.came === 'there' || baby.came === 'break'
+  relationships.set({
+    ...state, pregnancies: drop(state.pregnancies, charId), told: drop(state.told, charId), toldAt: drop(state.toldAt, charId), decisions: drop(state.decisions, charId),
+    checkups: drop(state.checkups, charId), visits: drop(state.visits, charId), checks: drop(state.checks, charId), fresh: drop(state.fresh, charId), rumors: drop(state.rumors, charId), endings: drop(state.endings, charId),
+    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), baby] },
+    ...(away ? { away: { ...state.away, [charId]: { ...kept, ...(came ? { stand: 'heart' as const, misses: 0 } : {}) } } } : {})
+  })
+  // Whoever has stopped writing still lets the reader know of this, once.
+  if (baby.came === 'away' && baby.knows && away) change(charId, { quiet: false })
+}
+function put(charId: string, more: Partial<Baby>) {
+  const state = relationships.read()
+  const all = state.babies[charId]
+  if (all?.length) relationships.set({ ...state, babies: { ...state.babies, [charId]: [...all.slice(0, -1), { ...all.at(-1)!, ...more }] } })
+}
+
+/** Files what a half-day came to for everybody whose baby came or was waiting in it. */
+export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'ledger'>) {
+  const { date, time, cast } = before
+  const slot = slotOf(date, time)
+  const said = told(ledger)
+  for (const { charId, how } of turns(slot, cast, relationships.read())) {
+    const knows = has(relationships.read().told, charId)
+    const remember = (type: 'liked' | 'loved' | 'disliked' | 'hated', desc: string) => { addMemory(id, charId, { date, type, desc }) }
+    if (how === 'there') {
+      const exam = examIn(slot, before)
+      born(charId, { on: date, came: 'there', knows: true, ...said })
+      remember('loved', `the reader was at the hospital with her when their baby was born${exam ? `, and gave up the ${exam} exam to be there` : ''}`)
+    } else if (how === 'missed') {
+      const ill = readerSick(date, time as 0 | 1)
+      born(charId, { on: date, came: 'missed', knows: true, open: slot + lateSlots, ...(ill ? { ill: true as const } : {}) })
+      if (!ill) remember('disliked', 'the reader was not there when their baby was born, though she had asked them to come')
+    } else if (how === 'away') born(charId, { on: date, came: 'away', ...(knows ? { knows: true as const } : {}) })
+    else {
+      const ill = babyOf(charId)?.ill
+      put(charId, { open: undefined, came: how === 'late' ? 'late' : ill ? 'missed' : 'never', ...(how === 'late' ? said : {}) })
+      if (how === 'late') {
+        const { away } = relationships.read()
+        if (has(away, charId)) relationships.set({ ...relationships.read(), away: { ...away, [charId]: { ...away[charId], stand: 'heart', misses: 0 } } })
+        remember('liked', 'the reader came to the hospital after all, to see her and meet their baby')
+      } else if (!ill) remember('hated', 'the reader never came to the hospital to see her or their baby')
+    }
+  }
+  for (const charId of cast) {
+    const baby = babyOf(charId)
+    if (baby && (!baby.name || !baby.sex)) put(charId, { ...said, ...(baby.name ? { name: baby.name } : {}), ...(baby.sex ? { sex: baby.sex } : {}) })
+  }
+}
+
+/** Has every baby that came over a break be there as the game is entered. Nobody missed what they never got to play. */
+export function keepBirths(date: number, time: number) {
+  const slot = slotOf(date, time)
+  for (const charId of Object.keys(relationships.read().pregnancies)) {
+    const state = relationships.read()
+    const labor = laborOf(charId, state)
+    if (!labor || labor.end >= slot) continue
+    const knows = has(state.told, charId)
+    const wanted = calls(charId, state)
+    born(charId, { on: dayOf(labor.end), came: wanted ? 'break' : 'away', ...(knows ? { knows: true } : {}) })
+  }
+}
+
+const asBaby = ({ name, sex }: Baby) => `${sex ? `a ${sex}` : 'a baby'}${name ? ` named ${name}` : ''}`
+const examWeek = (date: number, season: Season) => [finals, midterms[season]].some(([from, to]) => date >= from && date <= to)
+const examNote = (slot: number) => {
+  const has = examWeek(dayOf(slot), clock()?.season ?? 'spring') ? readerCommitment(dayOf(slot), (slot % 2) as 0 | 1) : null
+  return has?.kind === 'class' ? `. It is exam week, and the reader has ${has.name} at this very time: she knows, and has an opinion on it that is all her own` : ''
+}
+
+/** Whoever had the reader there writes once she is home, two days on. */
+const homeBy = ({ came, on }: Baby, date: number) => came !== 'there' || date > on + 1
+
+type Text = { charId: string; about: string; baby: true }
+/** Whoever texts about it as the half-day opens. The words are written while the one before is being settled. */
+export function birthTexts(date: number, time: number): Text[] {
+  const slot = slotOf(date, time)
+  const state = relationships.read()
+  const now = nowSlot()
+  // What the scene being closed will have come to.
+  const over = now !== undefined && now === slot - 1 ? turns(now, scene()?.cast ?? [], state) : []
+  const settled = new Set(over.map(({ charId }) => charId))
+  const at = (charId: string): Text[] => {
+    const labor = laborOf(charId, state)!
+    const where = `She is at ${hospital}, up the tram line`
+    return [{ charId, baby: true, about: labor.start === slot
+      ? `the baby, which is coming now. ${where}, and wants the reader there. ${labor.fast ? 'It is going very fast: the doctor says the baby will not wait, and only somebody who drops everything and comes right now will be there for it' : 'The doctor says it will be hours yet, so there is time, but not all day'}${examNote(slot)}`
+      : `the baby, which is not there yet but will be soon. ${where} since the last time she wrote, the reader has not come, and this is the last moment to${examNote(slot)}` }]
+  }
+  const missed = (ill?: boolean) => `the baby, which was born without the reader. ${ill ? 'She knows they are ill and holds nothing against them' : 'She had asked them to come, and lets them know what that was like in her own way'}. She says whether it is a boy or a girl and what she has named it, and that the two are still at ${hospital} until tomorrow`
+  return [
+    ...inLabor(slot, state).filter(charId => !settled.has(charId)).flatMap(at),
+    ...over.filter(({ how }) => how === 'missed').map(({ charId }): Text => ({ charId, baby: true, about: missed(readerSick(dayOf(slot - 1), ((slot - 1) % 2) as 0 | 1)) })),
+    ...Object.keys(state.babies).flatMap((charId): Text[] => {
+      const baby = babyOf(charId, state)!
+      if (baby.said || !baby.knows || settled.has(charId) || !homeBy(baby, date)) return []
+      const news = baby.name && baby.sex ? '' : ' She says whether it is a boy or a girl and what it is called'
+      return [{ charId, baby: true, about: baby.came === 'there' ? `being home with the baby, ${asBaby(baby)}, which the reader was there for.${news}`
+        : baby.came === 'break' ? `the baby, ${asBaby(baby)}, born over the break on ${longDate(((baby.on % 7) + 7) % 7, clock()?.season ?? 'spring').split(',')[0]} with the reader beside her, and how the two have been since.${news}`
+        : baby.came === 'away' ? `the baby, which has been born. She lets the reader know this once, as it is theirs too, and wants nothing from them.${news}`
+        : baby.came === 'late' ? `being home with the baby, ${asBaby(baby)}, now that the reader has met it.${news}`
+        : missed(baby.ill) }]
+    })
+  ]
+}
+
+const fieldRule = (name: string, source: string) => `For ${nameField}, write the baby's first name alone as said in ${source}, and an empty string if it is not. For ${sexField}, write "boy" or "girl" as said in ${source}, and "unsaid" if it is neither${name ? `. Both are about ${name}'s baby` : ''}.`
+export const birthFields = { [nameField]: { type: 'string', description: 'Empty for anybody whose entry has no rule for it.' }, [sexField]: { type: 'string', enum: [...sexes], description: '"unsaid" for anybody whose entry has no rule for it.' } }
+/** What her entry in the opening is told. */
+export function birthRules(charId: string): string[] {
+  const labor = laborOf(charId, relationships.read())
+  return labor ? [`  ${nameOf(charId)} writes between two contractions: short, and unlike her usual texts. The baby is not born in these texts, and nobody says yet whether it is a boy or a girl. No photo comes with them.`]
+    : ['  No photo comes with these texts.', `  ${fieldRule('', 'her texts')}`]
+}
+
+/** Files that she has said it, and what she called the baby. */
+export function saidBirth(charId: string, date: number, reply: object): boolean {
+  const baby = babyOf(charId)
+  if (!baby || baby.said || !baby.knows || !homeBy(baby, date)) return false
+  const said = told(reply)
+  put(charId, { said: true, ...(baby.name ? {} : { name: said.name }), ...(baby.sex ? {} : { sex: said.sex }) })
+  if (baby.came === 'away' && has(relationships.read().away, charId)) change(charId, { quiet: true })
+  return true
+}
+
+/** What the scene at the hospital is told, in place of everything else about her. */
+export function birthLines(cast: readonly string[], date: number, time: number, exams?: Exam): string[] | undefined {
+  const slot = slotOf(date, time)
+  const state = relationships.read()
+  const charId = cast.find(one => laborOf(one, state) && inLabor(slot, state).includes(one)) ?? cast.find(one => stillThere(slot, state).includes(one))
+  if (charId === undefined) return undefined
+  const name = nameOf(charId)
+  const others = cast.filter(one => one !== charId).map(nameOf).join(' and ')
+  const labor = laborOf(charId, state)
+  const where = `This scene is in the maternity ward of ${hospital}, up the tram line from Veridan: the waiting room on the ${waitingRoom.name} background and ${name}'s room on ${examRoom.name}. ${others ? `${others} waits outside until ${name} asks for company. ` : ''}Midwives and doctors have no character key, so narration tells what they do and quotes what they say. Nobody from campus is run into.`
+  const child = 'The baby is a newborn: it sleeps, blinks, holds on to a finger and makes small noises, wrapped in a blanket. Nothing in this scene is sexual or suggestive, and nobody flirts.'
+  if (!labor) {
+    const baby = babyOf(charId, state)!
+    return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ' She tells the reader whether it is a boy or a girl and the name she has thought of.'} ${child}`]
+  }
+  const exam = exams && examIn(slot, exams)
+  const late = slot > labor.start
+  return [where,
+    `${name} is having the reader's baby. ${late ? 'She has been in labor for hours, and the reader only just makes it' : labor.fast ? 'It is going fast' : 'It has hours to go, and the waiting is long'}. First the two of them are together in her room: she is scared, brave, furious or funny as she really would be, and what the reader says and does matters to her. Stay with that for a few replies, without anything medical or graphic.`,
+    'The birth itself is never shown or described. Once its time has come, a single line of narration passes over it, and the scene goes on in the quiet after: both are well, and the baby lies in her arms. Decide then, once, whether it is a boy or a girl, and keep to it. The two settle on a name together: she has an idea or two and asks the reader, whose answer counts, and nobody chooses for them. The scene does not end before the baby has a name.',
+    `${child} Everybody is healthy, and nothing goes wrong.`,
+    ...(exam ? [`The reader has the ${exam} exam at this very time and has let it go to be here. ${name} knows, and it means something to her.`] : [])]
+}
+
+/** Asks the end of a scene with her what the baby is called, until that is known. */
+export function askBirth(request: StructuredRequest): StructuredRequest {
+  const now = nowSlot()
+  const view = scene()
+  const { properties, required } = request.schema.schema
+  if (now === undefined || !view || view.created || view.replay || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
+  const state = relationships.read()
+  const charId = view.cast.find(one => { const baby = babyOf(one, state); return inLabor(now, state).includes(one) || (!!baby?.knows && (!baby.name || !baby.sex)) })
+  return charId === undefined ? request : { ...request, user: `${request.user}\n${fieldRule(nameOf(charId), 'SCENE SO FAR')}`,
+    schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, ...birthFields }, required: [...required, nameField, sexField] } } }
+}
+
+const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
+/** What the report of the half-day says of it. */
+export function birthReport({ before, ledger }: SlotReport): SceneLine[] {
+  if (before.replaying || before.createdScene) return []
+  const { name, sex } = told(ledger)
+  return turns(slotOf(before.date, before.time), before.cast, relationships.read()).flatMap(({ charId, how }) => {
+    const her = nameOf(charId)
+    if (how === 'there') return [status(`${her} had a baby ${sex ?? ''}`.trimEnd() + `${name ? ` named ${name}` : ''}. You’re a parent now, and you were there for it.`, 'positive')]
+    return how === 'late' ? [status(`You met your baby${babyOf(charId)?.name ?? name ? `, ${babyOf(charId)?.name ?? name}` : ''}.`, 'positive')] : []
+  })
+}
+
+/** What an opening is told while she is in labor, or right after the reader was with her. */
+export function birthBlock(date: number, time: number, texting: readonly string[]): string {
+  const slot = slotOf(date, time)
+  const state = relationships.read()
+  const now = nowSlot()
+  const over = now !== undefined && now === slot - 1 ? turns(now, scene()?.cast ?? [], state) : []
+  const labor = inLabor(slot, state).filter(charId => !over.some(one => one.charId === charId))
+  const came = over.filter(({ how }) => how === 'there' || how === 'late')
+  const other = labor.filter(charId => texting.includes(charId))
+  return (labor.length ? `IN LABOR\n${labor.map(nameOf).join(' and ')} ${labor.length > 1 ? 'are' : 'is'} at ${hospital}, having the reader's baby. The reader is not there. The narration may touch on it in a line, never says that the baby is born and leaves it to the reader whether they go. ${other.length ? `${other.map(nameOf).join(' and ')} texts about nothing but that. ` : ''}No post and nobody else's text mentions it.\n\n` : '')
+    + (came.length ? `BACK FROM THE HOSPITAL\nThe reader has been at ${hospital} with ${came.map(({ charId }) => nameOf(charId)).join(' and ')} and their newborn baby, and has taken the tram back to campus. The narration has them on their own, with that still on their mind. No post and nobody else's text mentions it.\n\n` : '')
+}
+
+const old = (days: number) => days < 1 ? 'today' : days < 14 ? `${days} ${days === 1 ? 'day' : 'days'} ago` : days < 70 ? `${Math.floor(days / 7)} weeks ago` : `${Math.floor(days / 30)} months ago`
+/** How old a baby is, as the reader's page has it. */
+export const ageOf = (on: number, date: number) => old(Math.max(0, date - on)).replace(' ago', ' old').replace('today', 'Newborn')
+
+const stood: Record<Baby['came'], string> = {
+  there: 'The reader was there when it was born.', break: 'It was born over the break, with the reader there.', late: 'The reader missed the birth and came to the hospital after.',
+  missed: 'The reader was not there when it was born.', never: 'The reader never came to the hospital, and she has not forgotten it.', away: 'The reader was not there when it was born, and she had not asked them to be.'
+}
+/** What a scene or a text with her is told of the baby she has, or is having. */
+export function babyLines(npc: Character, date: number, time: number, where: 'scene' | 'group' | 'dm'): string[] {
+  const state = relationships.read()
+  const name = npc.firstName
+  if (where === 'dm' && inLabor(slotOf(date, time), state).includes(npc.charId)) {
+    return [`${name} is at ${hospital} in labor with the reader's baby at this very moment, and wants the reader to come. She writes between two contractions: short, and unlike her usual texts. The baby is not born in this chat. ${name} sends no photo.`]
+  }
+  const baby = babyOf(npc.charId, state)
+  if (!baby) return []
+  if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
+  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.${where === 'dm' ? ` No photo ${name} sends has the baby in it.` : ''}`]
+}

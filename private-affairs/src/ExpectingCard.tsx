@@ -1,5 +1,6 @@
 import { formatShortGameDate } from '@vx/modkit/renderer'
 import type { Season } from '@vx/modkit/shared'
+import { term } from './birth'
 import { nextCheckUp, strikesOut } from './checkups'
 import { writtenOut } from './dates'
 import { Face } from './Face'
@@ -10,8 +11,6 @@ import { testStatus } from './proof'
 import { knowers } from './rumors'
 import { checkEvery, lastSaturday } from './saturdays'
 
-/** How many days a pregnancy takes from the day it began. */
-const term = 266
 const tags: Record<What, string> = { register: 'Registered', hide: 'Not registered', end: 'Ending it' }
 
 /** When she was last seen by a doctor and when she is next, as far as the reader goes along. */

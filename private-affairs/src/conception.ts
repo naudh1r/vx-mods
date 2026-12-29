@@ -18,6 +18,8 @@ export const slotOf = (date: number, time: number) => date * 2 + time
 export function expose(slot: number, carrier: string, by: string, percent: number) {
   const state = relationships.read()
   if (percent <= 0 || Object.hasOwn(state.pregnancies, carrier)) return
+  // Not for six weeks after a baby.
+  if (Object.hasOwn(state.babies, carrier) && Math.floor(slot / 2) - state.babies[carrier].at(-1)!.on < 42) return
   if (state.chances.some(c => c.slot === slot && c.carrier === carrier && c.by === by)) return
   relationships.set({ ...state, chances: [...state.chances, { slot, carrier, by, percent }],
     ...(carrier === reader ? { risk: Math.floor(slot / 2) } : {}) })

@@ -1,5 +1,6 @@
 import { addMemory, character, characterInfo, clock, leaveCampus, scene, startStagedScene, type ModHooks, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, globalSlotOf, PRONOUNS, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
+import { babyOf } from './birth'
 import { expecting } from './expecting'
 import { longDate } from './letters'
 import { id } from './mod'
@@ -23,7 +24,7 @@ const listed = (names: readonly string[]) => names.length < 2 ? names.join('') :
 const awayOf = (charId: string, state: State): Away | undefined => has(state.away, charId) ? state.away[charId] : undefined
 
 /** Whether the reader has heard from her of the pregnancy, which may be over by now. */
-export const knew = (charId: string, state: State) => has(state.told, charId) || (has(state.endings, charId) && state.endings[charId].knew)
+export const knew = (charId: string, state: State) => has(state.told, charId) || (has(state.endings, charId) && state.endings[charId].knew) || babyOf(charId, state)?.knows === true
 /** Whether somebody has only just come to live out of town, and has not written to the reader from there. */
 const justMoved = (charId: string, date: number, state: State) => {
   const away = awayOf(charId, state)
@@ -219,7 +220,7 @@ const standsAs: Record<NonNullable<Away['stand']>, string> = {
 /** The same for whoever moved out to have the baby. */
 function movedLine(npc: Character, { stand, moved }: Away, state: State, group: boolean): string {
   const name = npc.firstName
-  const why = has(state.told, npc.charId) ? group ? `${name} moved away over the pregnancy, which nobody here says aloud unless it is already known to everybody.` : 'She moved there to have the baby, and the reader knows it.'
+  const why = knew(npc.charId, state) ? group ? `${name} moved away over the pregnancy, which nobody here says aloud unless it is already known to everybody.` : 'She moved there to have the baby, and the reader knows it.'
     : group ? 'She has not told the reader or anybody else here why she moved. If asked, she says she needed some quiet.' : 'She moved there over the pregnancy. Until she has told the reader of it herself, she says only that she needed some quiet.'
   return `${name} lives in a small town up the tram line since the break${moved === 'graduated' ? ', having graduated' : ', and finishes her degree from home. Nobody made her leave, and she does not come back to live or take classes on campus'}. ${why} ${stand === 'over' ? 'It is over between the two, and she expects nothing of the reader.' : stand === 'heart' ? standsAs.heart : 'Nothing is promised between the two, and she would like the reader to come out and see her.'} She knows best what her days are like now, has made her own mind up about this and is never helpless or pitiful.`
 }

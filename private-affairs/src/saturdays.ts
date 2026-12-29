@@ -1,5 +1,6 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, READER_SPEAKER, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
+import { atHospital, hospitalStay } from './birth'
 import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
 import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
@@ -36,7 +37,7 @@ export function waiting(date: number, state: State = relationships.read()): stri
   return Object.keys(state.away).filter(charId => {
     const { stand, last, misses = 0 } = state.away[charId]
     const info = characterInfo(charId)
-    return (stand === 'heart' || (stand === 'seen' && misses < givesUp)) && date > last && !!info?.nameKnown && !info.flags.blocked
+    return (stand === 'heart' || (stand === 'seen' && misses < givesUp)) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
   }).sort((a, b) => (state.away[b].misses ?? 0) - (state.away[a].misses ?? 0))
 }
 
@@ -84,13 +85,19 @@ export function askedOut(charId: string, date: number, time: number): boolean {
   return true
 }
 
-/** Keeps the next Saturday open for whoever has left and would have the reader come out, and no other day. */
-export function keepSaturday(date: number) {
+/** Keeps the next Saturday open for whoever has left and would have the reader come out, the hospital while she has the baby there, and no other day. */
+export function keepSaturday(date: number, slot: number) {
   const state = relationships.read()
   for (const [charId, { last, stand }] of Object.entries(state.away)) {
     const info = characterInfo(charId)
     const here = info?.left?.here
     if (!stand && date <= last) continue
+    const stay = hospitalStay(charId, slot, state)
+    if (stay) {
+      const kept = leaveCampus(id, charId, { here: stay })
+      if (!kept.ok) console.warn('[private-affairs] keeping the hospital open failed:', kept.error.message)
+      continue
+    }
     const next = nextFor(charId, date, state)
     const open = waiting(next, state).includes(charId)
     if (open ? here?.from === next && here.elsewhere : !here) continue

@@ -1,4 +1,5 @@
 import { settleAway } from './away'
+import { settleBirths } from './birth'
 import { settleCheckUps } from './checkups'
 import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
@@ -304,8 +305,9 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
   settleHearings(ctx)
+  settleBirths(ctx)
   settleAway(ctx)
-  keepSaturday(before.date + before.time)
+  keepSaturday(before.date + before.time, slotOf(before.date, before.time) + 1)
   settleFallout(ctx)
   // After what she said in the scene, which comes before anything she settles alone.
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))

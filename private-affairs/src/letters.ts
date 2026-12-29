@@ -39,7 +39,7 @@ export function officeDay(date: number, season: Season): number {
 }
 
 /** The midterms, in which nobody is called away from an exam. Finals fall after the last hearing. */
-const midterms: Record<Season, readonly [number, number]> = { spring: [42, 46], fall: [49, 53] }
+export const midterms: Record<Season, readonly [number, number]> = { spring: [42, 46], fall: [49, 53] }
 
 /** The first day from `date` on which the Dean holds a hearing. */
 export function hearingDay(date: number, season: Season): number {

@@ -1,6 +1,7 @@
 import { awayNews, awayNote, finishWith, greeted, greetings, partingWith } from './away'
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
+import { birthFields, birthRules, birthTexts, saidBirth } from './birth'
 import { checkUpTexts } from './checkups'
 import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
@@ -200,10 +201,12 @@ let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'las
 let asking: readonly string[] = []
 /** Who texts about a check-up in it. */
 let about: readonly { charId: string; about: string }[] = []
+/** And who about a baby. */
+let births: readonly { charId: string; about: string }[] = []
 /** Who may ask to meet in the opening being written. */
 export const asksNow = () => asking
 /** Whoever is picked next starts afresh. */
-export const forgetTexting = () => { texting = undefined; asking = []; about = [] }
+export const forgetTexting = () => { texting = undefined; asking = []; about = []; births = [] }
 
 // Every girl texting first answers the same fields, so hers carries her own name.
 const ownField = (charId: string, field = toldField) => `${field}_${charId.replace(/\W/g, '')}`
@@ -221,7 +224,8 @@ const heardOver = (charId: string, carrier: string) => `${ownField(charId, heard
 /** Whoever has a check-up to speak of and everybody who asks about Saturday text at once; without either, one at most has something to say. */
 export const reachOut: ModHooks['reachOut'] = ctx => {
   const { date, time, ledger, canText } = ctx
-  about = [...checkUpTexts(date, time, ledger), ...greetings(date, relationships.read())].filter(({ charId }) => canText(charId)).slice(0, 3)
+  births = birthTexts(date, time).filter(({ charId }) => canText(charId))
+  about = [...births, ...checkUpTexts(date, time, ledger), ...greetings(date, relationships.read())].filter(({ charId }, i, all) => canText(charId) && all.findIndex(one => one.charId === charId) === i).slice(0, Math.max(3, births.length))
   const first = saysFirst(ctx)
   // Anything else can wait for another evening, a check-up cannot.
   const one = about.length ? undefined : first
@@ -290,6 +294,7 @@ function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHo
 export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
   const now = clock()
   if (!now) return
+  saidBirth(charId, now.date, reply)
   const wait = () => {
     const state = relationships.read()
     relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
@@ -335,6 +340,7 @@ const textingField = () => texting && (texting.carrier ? heardOver(texting.charI
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
+    if (births.some(({ charId }) => charId === npc.charId)) return birthRules(npc.charId)
     // Where she lives now, and why, is what she is writing about.
     if (npc.charId !== texting?.charId && relationships.read().away[npc.charId]?.moved && about.some(({ charId }) => charId === npc.charId)) return [`  ${npc.firstName} names no day for a visit in these texts.`]
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
@@ -350,8 +356,8 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     const low = quietLine(npc, date)
     return stage && !(low && stage === 'unaware') ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : low ? [`  ${low}`] : []
   },
-  fields: () => texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {},
-  required: () => texting ? [textingField()!] : []
+  fields: () => ({ ...(births.length ? birthFields : {}), ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
+  required: () => [...(births.length ? Object.keys(birthFields) : []), ...(texting ? [textingField()!] : [])]
 }
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */

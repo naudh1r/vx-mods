@@ -4,7 +4,8 @@ import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from '
 import { clinic, clinicExam, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
-import { mendPregnancies, reader } from './conception'
+import { askBirth, birthBlock, birthLines, birthRow, babyLines, keepBirths } from './birth'
+import { mendPregnancies, reader, slotOf } from './conception'
 import { moveOut } from './moving'
 import { readerLines } from './decide'
 import { acceptsWithout, habitLine } from './habit'
@@ -78,7 +79,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
   const request = letAsk(asked, asksNow())
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + sampleBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger) + checkUpBlock(input.date, input.time, ledger, [...input.askers, ...(input.owedReplies ?? [])].map(one => one.character.charId))
+  const block = birthBlock(input.date, input.time, [...input.askers, ...(input.owedReplies ?? [])].map(one => one.character.charId)) + letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + sampleBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger) + checkUpBlock(input.date, input.time, ledger, [...input.askers, ...(input.owedReplies ?? [])].map(one => one.character.charId))
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
@@ -114,13 +115,14 @@ registerHooks(id, {
     const now = clock()
     if (!now) return
     mendPregnancies(now.season)
-    keepSaturday(now.date)
+    keepBirths(now.date, now.time)
+    keepSaturday(now.date, slotOf(now.date, now.time))
     keepCheckUps(now.date, now.time)
   },
   profileTab: playerTab,
   botContact: studentHealth,
   readerBooked: ({ date, time }) => hearingBooked(date, time) ?? checkUpBooked(date, time) ?? false,
-  relaxRows: ctx => [...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...relaxRows!(ctx)],
+  relaxRows: ctx => [...birthRow(ctx), ...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
@@ -130,7 +132,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false)))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
+    ledger: (request, ctx) => askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -142,6 +144,8 @@ registerHooks(id, {
       lines: ({ cast, state, query }) => {
         // A hearing is told its own.
         if (atHearing()) return []
+        const birth = state.createdScene ? undefined : birthLines(cast.map(one => one.charId), state.date, state.time, state)
+        if (birth) return birth
         const lines = cast.length === 1
           ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date, state.readerPronouns)
           : []
@@ -170,6 +174,7 @@ registerHooks(id, {
         if (!state.createdScene && !open) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
         if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
@@ -180,7 +185,7 @@ registerHooks(id, {
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
     'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
-    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
+    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

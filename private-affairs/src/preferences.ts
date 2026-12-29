@@ -126,6 +126,8 @@ export type State = {
   rumors: Record<string, Rumor>
   /** The Dean's office's open cases, by whoever carries. */
   cases: Record<string, Case>
+  /** The babies the reader has, by their mother, the latest last. */
+  babies: Record<string, Baby[]>
   /** Who has registered only after a letter, for good. */
   record: Record<string, true>
   /** Who lives out of town, expelled while the reader stayed or moved there to have the baby. */
@@ -200,6 +202,20 @@ function checksOf(v: unknown): v is Checks {
   if (!v || typeof v !== 'object') return false
   const { next, missed, over, strikes } = v as Checks
   return [next, missed, over, strikes].every(optional)
+}
+
+/**
+ * A baby born `on` a day. `came` is how the reader was there for it: over a break they were, and `away` is that nobody
+ * asked them to be. `open` is the last half-day they can still come to the hospital, `ill` that a cold kept them,
+ * `knows` that they know of it and `said` that its mother has texted them about it.
+ */
+export type Baby = { on: number; came: 'there' | 'break' | 'late' | 'missed' | 'never' | 'away'; name?: string; sex?: 'boy' | 'girl'; open?: number; ill?: true; knows?: true; said?: true }
+function babiesOf(v: unknown): v is Baby[] {
+  return Array.isArray(v) && v.length > 0 && v.every(one => {
+    const { on, came, name, sex, open, ill, knows, said } = (one ?? {}) as Baby
+    return Number.isSafeInteger(on) && ['there', 'break', 'late', 'missed', 'never', 'away'].includes(came) && (name === undefined || typeof name === 'string')
+      && (sex === undefined || sex === 'boy' || sex === 'girl') && optional(open) && [ill, knows, said].every(flag)
+  })
 }
 
 export type What = 'register' | 'hide' | 'end'
@@ -397,7 +413,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -423,6 +439,7 @@ export const relationships = saveField<State>(id, {
       heard: entries(data.heard, (v): v is true => v === true),
       rumors: entries(data.rumors, rumor),
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
+      babies: entries(data.babies, babiesOf),
       record: entries(data.record, (v): v is true => v === true),
       away: Object.fromEntries(Object.entries(entries(data.away, awayFrom)).map(([key, one]) => [key, sinceSaturdays(one)])),
       blamed: entries(data.blamed, blames),
@@ -474,6 +491,7 @@ export const relationships = saveField<State>(id, {
       who: Object.fromEntries(Object.entries(r.who).map(([one, k]) => [one, { ...k, on: k.on - back }])) }])),
     // A new semester brings new mornings, and what was missed stands.
     checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
+    babies: Object.fromEntries(Object.entries(state.babies).map(([key, all]) => [key, all.map(({ open: _open, ...one }) => ({ ...one, on: one.on - back }))])),
     // The office starts over with the semester, but for whom it has told to leave.
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),

@@ -4,6 +4,7 @@ import { Expecting } from './ExpectingCard'
 import { expecting, shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
+import { ageOf, babyOf } from './birth'
 import { writtenOut } from './dates'
 import { id } from './mod'
 import { npcCovered } from './pills'
@@ -28,10 +29,18 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const before = ending?.knew && !ending.known ? ending.before : undefined
   const pills = npc && now && state.sharedPills[charId] === true ? { taking: state.pills[charId] === true, covered: npcCovered(npc, now.date, state), why: reasonLabel(state.pillsWhy[charId]) } : undefined
   const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
+  // A baby the reader has only heard of is hers to tell of first.
+  const child = babyOf(charId, state)
+  const baby = now && child?.knows && (child.said || child.came === 'there' || child.came === 'late') ? child : undefined
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
       {pregnant && now && <Expecting charId={charId} along={pregnant.along} told={state.told[charId]} what={decision?.known ? decision.what : decision?.was} now={now} state={state} />}
+      {baby && now && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Your baby</h4>
+        <strong>{baby.name ?? 'No name yet'}</strong>
+        <span>{[baby.sex && (baby.sex === 'boy' ? 'Boy' : 'Girl'), ageOf(baby.on, now.date), baby.on >= 0 && `born ${longDate(baby.on, now.season)}`].filter(Boolean).join(' · ')}</span>
+      </div>}
       {before && now && <Expecting charId={charId} along={Math.max(0, now.date - before.since - before.paused)} told={before.told} what={before.what} now={now} state={state} />}
       <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Protection preference</h4>
