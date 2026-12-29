@@ -170,11 +170,7 @@ export function nightPrompt(contact: Contact): string {
 }
 
 /** Lets an evening end with somebody staying the night, once the reader has said so, and leaves the morning to its own opening. */
-export const stayOverPrompt = [
-  "This is the evening. If the scene winds down in another character's dorm room or the reader's, and everybody it concerns wants it, they can spend the night there together. It is only an option, never a goal, and nobody brings it up before the evening gets that far.",
-  'Whether anybody spends the night is the reader\'s to decide. Unless the reader has already said so in this scene, one character asks or offers, once, in their own words and for everybody who would stay, and the reply ends right there: it does not give the reader\'s answer, put anybody to bed for the night or end the scene.',
-  'After a yes, the evening goes on for as long as it has something left, and a scene that ends with them still together ends that same night, with everybody settling in or asleep: no line goes on to the morning, which is written later. A yes binds nobody: if something goes wrong between them, anybody can change their mind, walk out or send the reader home, as they really would, and the night is then spent apart. After a no, they say goodnight and the reader spends the night alone.'
-].join(' ')
+export const stayOverPrompt = "This is the evening. If the scene winds down in another character's dorm room or the reader's and everybody wants it, they can spend the night together: an option, never a goal. The reader decides. Unless they already have, one character asks once, for all who would stay, and the reply ends there without answering for the reader or ending the scene. Anybody can still change their mind after. A night together ends the scene before morning, which is written later."
 
 /** Lets a scene of three or more play out whole, then keeps two at most for the night. */
 export const stayOverCapPrompt = "However many are in the scene, it plays out with all of them. Only when it ends and they settle in for the night can at most two characters stay with the reader; anyone else finds a reason to head home then, never the one whose room it is."
@@ -191,7 +187,7 @@ export function lastThingTonightPrompt(commitment: Exclude<Commitment, { kind: '
 /** Names the stay-over partner, a second guest and the room using the ledger's saved keys. */
 export function stayOverLedgerInstruction(pronouns: ReaderPronouns): string {
   const reader = readerWordsOf(pronouns)
-  return `Set stayedOverWith to the key of the character spending tonight with the reader as the scene ends; in a character's room, the one whose room it is. Set alsoStayedOver to the key of a second character spending the night with them too, or "none". Set stayedOverIn to "herRoom" for a character's room or "hisRoom" for the reader's room, regardless of pronouns. Set all three to "none" if ${reader.he} is spending the night alone. Count only someone the scene shows staying the night: agreeing to stay, settling in to sleep, or falling asleep there. Whoever agreed to stay but has since left, been sent home or changed their mind is not staying. Being in a room together, or in bed, is not enough; if the scene stops before that is decided, set all three to "none".`
+  return `Set stayedOverWith to the key of the character spending tonight with the reader as the scene ends; in a character's room, the one whose room it is. Set alsoStayedOver to the key of a second character spending the night with them too, or "none". Set stayedOverIn to "herRoom" for a character's room or "hisRoom" for the reader's room, regardless of pronouns. Set all three to "none" if ${reader.he} is spending the night alone. Count only someone the scene shows staying the night: agreeing to stay, settling in to sleep, or falling asleep there. Whoever left or was sent home after agreeing is not staying. Being in a room together, or in bed, is not enough; if the scene stops before that is decided, set all three to "none".`
 }
 
 /** Stages waking together, the parting lines of whoever stayed and the return to the usual morning. */
