@@ -4,6 +4,7 @@ import { reader, slotOf } from './conception'
 import { examRoom, hospital, waitingRoom } from './hospital'
 import { longDate, midterms } from './letters'
 import { id } from './mod'
+import { knownSex, sexOf } from './sex'
 import { relationships, type Baby, type BabyLook, type State } from './preferences'
 import { stage } from './stage'
 
@@ -134,14 +135,25 @@ function turns(slot: number, cast: readonly string[], state: State): Turn[] {
 }
 
 const nameField = 'privateAffairsBabyName'
-const sexField = 'privateAffairsBabySex'
-const sexes = ['boy', 'girl', 'unsaid'] as const
-/** The name and sex a reply gives, where it gives any. */
-function told(reply: object | null | undefined): Pick<Baby, 'name' | 'sex'> {
-  const { [nameField]: name, [sexField]: sex } = (reply ?? {}) as Record<string, unknown>
-  const text = typeof name === 'string' ? name.trim().replace(/[.!"]+$/, '') : ''
-  return { ...(/^\p{Lu}[\p{L}'’ -]{0,29}$/u.test(text) ? { name: text } : {}), ...(sex === 'boy' || sex === 'girl' ? { sex } : {}) }
+/** A name as it is kept, or undefined where it is none. */
+export function properName(typed: string): string | undefined {
+  const text = typed.trim().replace(/\s+/g, ' ')
+  return /^\p{L}[\p{L}\p{M}'’. -]{0,29}$/u.test(text) ? text[0].toLocaleUpperCase() + text.slice(1) : undefined
 }
+/** The name a reply gives, where it gives one. */
+function told(reply: object | null | undefined): Pick<Baby, 'name'> {
+  const { [nameField]: raw } = (reply ?? {}) as Record<string, unknown>
+  // "the baby" is no name.
+  const name = typeof raw === 'string' && !/^\p{Ll}/u.test(raw.trim()) ? properName(raw.replace(/[.!"]+\s*$/, '')) : undefined
+  return name ? { name } : {}
+}
+/** Whose babies are waiting for a name the reader has settled on, once they have met them or read of them. One she had alone she names herself. */
+export const unnamed = (state: State): string[] => Object.keys(state.babies).filter(charId => {
+  const { kept, knows, came, said, name } = babyOf(charId, state)!
+  return !kept && !!knows && (came === 'there' || came === 'late' || !!said) && (came !== 'away' || !name)
+})
+/** Files the name the reader has settled on. */
+export const nameBaby = (charId: string, name: string) => { put(charId, { name, kept: true }) }
 
 const drop = <T>(all: Record<string, T>, key: string) => { const { [key]: _gone, ...others } = all; return others }
 function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]) {
@@ -154,12 +166,13 @@ function born(charId: string, baby: Baby) {
   const state = relationships.read()
   const away = has(state.away, charId) ? state.away[charId] : undefined
   const look = lookOf(charId, state, true)
+  const sex = sexOf(charId, state)
   const { check: _check, ...kept } = away ?? { last: 0 }
   const came = baby.came === 'there' || baby.came === 'break'
   relationships.set({
     ...state, pregnancies: drop(state.pregnancies, charId), told: drop(state.told, charId), toldAt: drop(state.toldAt, charId), decisions: drop(state.decisions, charId),
     checkups: drop(state.checkups, charId), visits: drop(state.visits, charId), checks: drop(state.checks, charId), fresh: drop(state.fresh, charId), rumors: drop(state.rumors, charId), endings: drop(state.endings, charId),
-    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), { ...baby, look }] },
+    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), { ...baby, sex, look }] },
     ...(away ? { away: { ...state.away, [charId]: { ...kept, ...(came ? { stand: 'heart' as const, misses: 0 } : {}) } } } : {})
   })
   // Whoever has stopped writing still lets the reader know of this, once.
@@ -200,7 +213,7 @@ export function settleBirths({ before, ledger }: Pick<SlotSettled, 'before' | 'l
   }
   for (const charId of cast) {
     const baby = babyOf(charId)
-    if (baby && (!baby.name || !baby.sex)) put(charId, { ...said, ...(baby.name ? { name: baby.name } : {}), ...(baby.sex ? { sex: baby.sex } : {}) })
+    if (baby && !baby.name) put(charId, said)
   }
 }
 
@@ -217,15 +230,18 @@ export function keepBirths(date: number, time: number) {
   }
 }
 
-const asBaby = ({ name, sex }: Pick<Baby, 'name' | 'sex'>) => `${sex ? `a ${sex}` : 'a baby'}${name ? ` named ${name}` : ''}`
+const asBaby = ({ name, sex }: Pick<Baby, 'name' | 'sex'>) => `a baby${sex ? ` ${sex}` : ''}${name ? ` named ${name}` : ''}`
+const asksName = 'she wants it from the reader, and asks. She may tease them about an idea or love it at once, but neither she nor anybody else picks one for them, or suggests one unless the reader asks.'
+/** What she adds where there is none. */
+const nameless = ({ name }: Pick<Baby, 'name'>) => name ? '' : ' It has no name yet: that is for the reader to choose, and she tells them she is waiting for it'
 const examWeek = (date: number, season: Season) => [finals, midterms[season]].some(([from, to]) => date >= from && date <= to)
 const examNote = (slot: number) => {
   const has = examWeek(dayOf(slot), clock()?.season ?? 'spring') ? readerCommitment(dayOf(slot), (slot % 2) as 0 | 1) : null
   return has?.kind === 'class' ? `. It is exam week, and the reader has ${has.name} at this very time: she knows, and has an opinion on it that is all her own` : ''
 }
 
-/** `labor` is a text from before the baby is there, and `photo` one that may come with its first picture. */
-type Text = { charId: string; about: string; labor?: true; photo?: true }
+/** `labor` is a text from before the baby is there, `photo` one that may come with its first picture, and `names` one in which she names it herself. */
+type Text = { charId: string; about: string; labor?: true; photo?: true; names?: true }
 /** Whoever texts about it as the half-day opens. The words are written while the one before is being settled. */
 export function birthTexts(date: number, time: number, ledger: object | null = null): Text[] {
   const slot = slotOf(date, time)
@@ -241,36 +257,34 @@ export function birthTexts(date: number, time: number, ledger: object | null = n
       ? `the baby, which is coming now. ${where}, and wants the reader there. ${labor.fast ? 'It is going very fast: the doctor says the baby will not wait, and only somebody who drops everything and comes right now will be there for it' : 'The doctor says it will be hours yet, so there is time, but not all day'}${examNote(slot)}`
       : `the baby, which is not there yet but will be soon. ${where} since the last time she wrote, the reader has not come, and this is the last moment to${examNote(slot)}` }]
   }
-  const missed = (ill?: boolean) => `the baby, which was born without the reader. ${ill ? 'She knows they are ill and holds nothing against them' : 'She had asked them to come, and lets them know what that was like in her own way'}. She says whether it is a boy or a girl and what she has named it, and that the two are still at ${hospital} until tomorrow`
-  const news = ({ name, sex }: Pick<Baby, 'name' | 'sex'>) => name && sex ? '' : ' She says whether it is a boy or a girl and what it is called'
+  const missed = (baby: Pick<Baby, 'name' | 'sex'>, ill?: boolean) => `the baby, ${asBaby(baby)}, which was born without the reader. ${ill ? 'She knows they are ill and holds nothing against them' : 'She had asked them to come, and lets them know what that was like in her own way'}. She says that it is a ${baby.sex ?? 'healthy baby'} and that the two are still at ${hospital} until tomorrow.${nameless(baby)}`
   const there = (baby: Pick<Baby, 'name' | 'sex' | 'on'>): string => {
     const home = date > baby.on + 1
-    return `the baby, ${asBaby(baby)}, which the reader was there for. ${home ? 'She is home with it now' : `The reader had to go back to campus, and the two are still at ${hospital}: it is quiet now, and she cannot stop looking at it`}.${news(baby)}`
+    return `the baby, ${asBaby(baby)}, which the reader was there for. ${home ? 'She is home with it now' : `The reader had to go back to campus, and the two are still at ${hospital}: it is quiet now, and she cannot stop looking at it`}.${nameless(baby)}`
   }
   return [
     ...inLabor(slot, state).filter(charId => !settled.has(charId)).flatMap(at),
-    ...over.filter(({ how }) => how === 'missed').map(({ charId }): Text => ({ charId, photo: true, about: missed(readerSick(dayOf(slot - 1), ((slot - 1) % 2) as 0 | 1)) })),
-    ...over.filter(({ how }) => how === 'there').map(({ charId }): Text => ({ charId, photo: true, about: there({ on: dayOf(slot - 1), ...told(ledger) }) })),
+    ...over.filter(({ how }) => how === 'missed').map(({ charId }): Text => ({ charId, photo: true, about: missed({ sex: sexOf(charId, state) }, readerSick(dayOf(slot - 1), ((slot - 1) % 2) as 0 | 1)) })),
+    ...over.filter(({ how }) => how === 'there').map(({ charId }): Text => ({ charId, photo: true, about: there({ on: dayOf(slot - 1), sex: sexOf(charId, state), ...told(ledger) }) })),
     ...Object.keys(state.babies).flatMap((charId): Text[] => {
       const baby = babyOf(charId, state)!
       if (baby.said || !baby.knows || settled.has(charId)) return []
-      return [{ charId, ...(baby.came === 'away' ? {} : { photo: true as const }), about: baby.came === 'there' ? there(baby)
-        : baby.came === 'break' ? `the baby, ${asBaby(baby)}, born over the break on ${longDate(((baby.on % 7) + 7) % 7, clock()?.season ?? 'spring').split(',')[0]} with the reader beside her, and how the two have been since.${news(baby)}`
-        : baby.came === 'away' ? `the baby, which has been born. She lets the reader know this once, as it is theirs too, and wants nothing from them.${news(baby)}`
-        : baby.came === 'late' ? `being home with the baby, ${asBaby(baby)}, now that the reader has met it.${news(baby)}`
-        : missed(baby.ill) }]
+      return [{ charId, ...(baby.came === 'away' ? { names: true as const } : { photo: true as const }), about: baby.came === 'there' ? there(baby)
+        : baby.came === 'break' ? `the baby, ${asBaby(baby)}, born over the break on ${longDate(((baby.on % 7) + 7) % 7, clock()?.season ?? 'spring').split(',')[0]} with the reader beside her, and how the two have been since.${nameless(baby)}`
+        : baby.came === 'away' ? `the baby, which has been born. She lets the reader know this once, as it is theirs too, and wants nothing from them. She says that it is a ${baby.sex ?? 'healthy baby'} and what she has named it`
+        : baby.came === 'late' ? `being home with the baby, ${asBaby(baby)}, now that the reader has met it.${nameless(baby)}`
+        : missed(baby, baby.ill) }]
     })
   ]
 }
 
-const fieldRule = (name: string, source: string) => `For ${nameField}, write the baby's first name alone as said in ${source}, and an empty string if it is not. For ${sexField}, write "boy" or "girl" as said in ${source}, and "unsaid" if it is neither${name ? `. Both are about ${name}'s baby` : ''}.`
-export const birthFields = { [nameField]: { type: 'string', description: 'Empty for anybody whose entry has no rule for it.' }, [sexField]: { type: 'string', enum: [...sexes], description: '"unsaid" for anybody whose entry has no rule for it.' } }
+export const birthFields = { [nameField]: { type: 'string', description: 'Empty for anybody whose entry has no rule for it.' } }
 /** What a picture of the baby is and is not, `first` being the one that comes with the news of it. */
 const pictureRule = (name: string, first = false) => `${first ? `This time ${name} does attach a picture where PHOTOS lets ${name}: the first one of the baby, from right now` : `Where PHOTOS lets ${name} attach a picture, it can also be one of the baby, if the reader asks for it or the talk is about it`}, which is the one exception to nobody else being in it. It is of the two of them, or of the baby by itself: then ${name} is not in it and "photoPrompt" opens with "The baby alone:". Either is an ordinary picture, "photoTier" "everyday": ${name} fully dressed and sitting or standing, never lying down, the baby dressed or wrapped in a blanket, never bathed, changed or fed. "photoPrompt" calls it "the baby" and leaves out its hair and eyes.`
 /** What her entry in the opening is told. */
-export function birthRules({ charId, labor, photo }: Text): string[] {
-  return labor ? [`  ${nameOf(charId)} writes between two contractions: short, and unlike her usual texts. The baby is not born in these texts, and nobody says yet whether it is a boy or a girl. No photo comes with them.`]
-    : [photo && modIsOn('photo-feature') ? `  ${pictureRule(nameOf(charId), true)}` : '  No photo comes with these texts.', `  ${fieldRule('', 'her texts')}`]
+export function birthRules({ charId, labor, photo, names }: Text): string[] {
+  return labor ? [`  ${nameOf(charId)} writes between two contractions: short, and unlike her usual texts. The baby is not born in these texts, and nobody says yet ${knownSex(charId) ? 'what it will be called' : 'whether it is a boy or a girl'}. No photo comes with them.`]
+    : [photo && modIsOn('photo-feature') ? `  ${pictureRule(nameOf(charId), true)}` : '  No photo comes with these texts.', ...(names ? [`  For ${nameField}, write the first name alone that she says in her texts she has given the baby, and an empty string if she says none.`] : [])]
 }
 
 /** Files that she has said it, and what she called the baby. */
@@ -278,7 +292,7 @@ export function saidBirth(charId: string, reply: object): boolean {
   const baby = babyOf(charId)
   if (!baby || baby.said || !baby.knows) return false
   const said = told(reply)
-  put(charId, { said: true, ...(baby.name ? {} : { name: said.name }), ...(baby.sex ? {} : { sex: said.sex }) })
+  put(charId, { said: true, ...(baby.name || baby.came !== 'away' ? {} : said) })
   if (baby.came === 'away' && has(relationships.read().away, charId)) change(charId, { quiet: true })
   return true
 }
@@ -296,37 +310,38 @@ export function birthLines(cast: readonly string[], date: number, time: number, 
   const child = `The baby is a newborn with ${looks(lookOf(charId, state, !!labor))}: it sleeps, blinks, holds on to a finger and makes small noises, wrapped in a blanket. Nothing in this scene is sexual or suggestive, and nobody flirts.`
   if (!labor) {
     const baby = babyOf(charId, state)!
-    return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ' She tells the reader whether it is a boy or a girl and the name she has thought of.'} ${child}`]
+    return [where, `${name} had the reader's baby here, ${asBaby(baby)}, and the reader was not there for it${baby.ill ? ', being ill, which she understands' : ', though she had asked them to come'}. Now they have come after all. She is worn out and so full of the baby that it is hard to stay angry, but she says what it was like without them. She lets the reader hold the baby.${baby.name ? '' : ` It has no name yet: ${asksName}`} ${child}`]
   }
   const exam = exams && examIn(slot, exams)
   const late = slot > labor.start
   return [where,
     `${name} is having the reader's baby. ${late ? 'She has been in labor for hours, and the reader only just makes it' : labor.fast ? 'It is going fast' : 'It has hours to go, and the waiting is long'}. First the two of them are together in her room: she is scared, brave, furious or funny as she really would be, and what the reader says and does matters to her. Stay with that for a few replies, without anything medical or graphic.`,
-    'The birth itself is never shown or described. Once its time has come, a single line of narration passes over it, and the scene goes on in the quiet after: both are well, and the baby lies in her arms. Decide then, once, whether it is a boy or a girl, and keep to it. The two settle on a name together: she has an idea or two and asks the reader, whose answer counts, and nobody chooses for them. The scene does not end before the baby has a name.',
+    'The birth itself is never shown or described. Once its time has come, a single line of narration passes over it, and the scene goes on in the quiet after: both are well, and the baby lies in her arms. '
+      + `It is a ${sexOf(charId, state)}, ${knownSex(charId, state) ? 'as the two have known for a while' : 'which nobody knew until this moment'}. The baby has no name yet: ${asksName} The scene does not end before the reader has had the chance to answer.`,
     `${child} Everybody is healthy, and nothing goes wrong.`,
     ...(exam ? [`The reader has the ${exam} exam at this very time and has let it go to be here. ${name} knows, and it means something to her.`] : [])]
 }
 
-/** Asks the end of a scene with her what the baby is called, until that is known. */
+/** Asks the end of a scene with her what the reader has named the baby, until it has a name. */
 export function askBirth(request: StructuredRequest): StructuredRequest {
   const now = nowSlot()
   const view = scene()
   const { properties, required } = request.schema.schema
   if (now === undefined || !view || view.created || view.replay || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
   const state = relationships.read()
-  const charId = view.cast.find(one => { const baby = babyOf(one, state); return inLabor(now, state).includes(one) || (!!baby?.knows && (!baby.name || !baby.sex)) })
-  return charId === undefined ? request : { ...request, user: `${request.user}\n${fieldRule(nameOf(charId), 'SCENE SO FAR')}`,
-    schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, ...birthFields }, required: [...required, nameField, sexField] } } }
+  const charId = view.cast.find(one => { const baby = babyOf(one, state); return inLabor(now, state).includes(one) || (!!baby?.knows && !baby.name) })
+  return charId === undefined ? request : { ...request, user: `${request.user}\nFor ${nameField}, write the first name alone that the reader has given ${nameOf(charId)}'s baby in SCENE SO FAR, in the reader's own words or by agreeing to one. Write an empty string if the reader has not, whatever anybody else calls it.`,
+    schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, ...birthFields }, required: [...required, nameField] } } }
 }
 
 const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
 /** What the report of the half-day says of it. */
 export function birthReport({ before, ledger }: SlotReport): SceneLine[] {
   if (before.replaying || before.createdScene) return []
-  const { name, sex } = told(ledger)
+  const { name } = told(ledger)
   return turns(slotOf(before.date, before.time), before.cast, relationships.read()).flatMap(({ charId, how }) => {
     const her = nameOf(charId)
-    if (how === 'there') return [status(`${her} had a baby ${sex ?? ''}`.trimEnd() + `${name ? ` named ${name}` : ''}. You’re a parent now, and you were there for it.`, 'positive')]
+    if (how === 'there') return [status(`${her} had a baby ${sexOf(charId, relationships.read())}` + `${name ? ` named ${name}` : ''}. You’re a parent now, and you were there for it.`, 'positive')]
     return how === 'late' ? [status(`You met your baby${babyOf(charId)?.name ?? name ? `, ${babyOf(charId)?.name ?? name}` : ''}.`, 'positive')] : []
   })
 }
@@ -362,7 +377,7 @@ export function babyLines(npc: Character, date: number, time: number, where: 'sc
   const baby = babyOf(npc.charId, state)
   if (!baby) return []
   if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
-  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. It has ${looks(lookOf(npc.charId, state))}. ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
+  return [`${name} has ${asBaby(baby)} with the reader, born ${old(date - baby.on)} and living with her. It has ${looks(lookOf(npc.charId, state))}.${baby.name || baby.came === 'away' ? '' : ` It has no name yet: that is the reader's to give, and ${name} never makes one up or says it has one, unless the reader has just named it.`} ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}The baby is shown as a baby is: asleep, fed, carried about. It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
     ...(where === 'dm' && modIsOn('photo-feature') ? [pictureRule(name)] : [])]
 }
 

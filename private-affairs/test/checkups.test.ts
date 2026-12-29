@@ -3,6 +3,7 @@ import { checkUpBooked, checkUpReport, checkUpTexts, keepCheckUps, nextCheckUp, 
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { reader } from '../src/conception'
 import { relationships } from '../src/preferences'
+import { knownSex, saidSex, settleSexes, sexOf, untold } from '../src/sex'
 import { stage } from '../src/stage'
 
 type Said = { sender: string; date: number; time: number }
@@ -37,6 +38,7 @@ function morning(came = false) {
   const before = { date: now.date, time: 0 } as never
   const texts = checkUpTexts(now.date, 1, null)
   const report = checkUpReport({ before, ledger: null } as never).map(line => line.status?.polarity)
+  settleSexes({ before: { date: now.date, time: 0, cast: ['ann'] } as never, ledger: null })
   settleCheckUps({ before, ledger: null })
   stage.set({ item: null })
   now.time = 1
@@ -109,4 +111,18 @@ it('keeps the one a save from before had asked the reader along to', () => {
   relationships.set({ ...relationships.read(), visits: { ann: 64 - 20 } })
   keepCheckUps(now.date, 1)
   expect(next()).toBe(64)
+})
+
+it('tells whether it is a boy or a girl at the first check-up from the 18th week, and by text where the reader was not there', () => {
+  const along = (days: number) => relationships.set({ ...relationships.read(), checks: {}, visits: {}, pregnancies: { ann: { since: friday - days, paused: 0, by: reader, mark: 'm' } } })
+  along(80); keepCheckUps(friday, 1); morning(true)
+  expect(knownSex('ann')).toBeUndefined()
+  now.date = friday; along(119); keepCheckUps(friday, 1); morning(true)
+  expect([knownSex('ann'), untold(now.date, 1, null)]).toEqual([sexOf('ann'), []])
+  now.date = friday; along(119); keepCheckUps(friday, 1); morning()
+  expect([knownSex('ann'), untold(now.date, 1, null)]).toEqual([undefined, ['ann']])
+  saidSex('ann', false, ['See you'])
+  expect(knownSex('ann')).toBeUndefined()
+  saidSex('ann', false, [`It's a ${sexOf('ann')}`])
+  expect([knownSex('ann'), untold(now.date, 1, null)]).toEqual([sexOf('ann'), []])
 })

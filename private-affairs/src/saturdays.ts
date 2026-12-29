@@ -6,6 +6,7 @@ import { expecting } from './expecting'
 import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
 import { id } from './mod'
 import { reader } from './conception'
+import { sexAtCheckUp } from './sex'
 import { relationships, type Away, type State } from './preferences'
 
 /** Saturdays with somebody who had to leave: asking for one, the visit, and what staying away comes to. */
@@ -128,7 +129,7 @@ const doctorNow = () => doctors[Math.floor(seededRand(`${id}:doctor:v1:${gameFac
 /** How many turns the reader has had in this scene since the one that began it. */
 const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
 const visit = (name: string) => `Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her.`
-const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
+const wellFor = (charId: string, date: number) => `All is well. Nobody, the doctor included, names a due date, shows a birth or decides anything about the pregnancy. ${sexAtCheckUp(charId, date)}`
 /** Whether they come by a plan they share, which takes a yes from each. */
 const agreed = (checks: readonly string[]) => {
   const now = clock()
@@ -159,7 +160,7 @@ function sharedVisit(checks: readonly string[]): string | undefined {
       : `${out} ${doctor} On their way out the doctor has one parting remark for the reader about the next check-up, in four weeks, with all of them again. Everybody is done, and they leave the hospital together.${clock()?.time === 1 ? ` The evening is still ahead: any of them may ask the others and the reader over to her place, if she really would. ${stop}` : ''}`
   }
   const outside = listed(names.filter((_, other) => other !== at))
-  return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, on the ${examRoom.name} background from that line on. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${well} ${stop}`
+  return `The doctor comes to the door and calls ${name} in. Only ${name} and the reader go into the exam room, on the ${examRoom.name} background from that line on. ${outside} ${names.length > 2 ? 'wait' : 'waits'} outside, neither seen nor heard until the visit is over${swaps ? `: put "hide:${key(1 - at)}" on that line, although she comes back` : ''}. ${doctor} ${at ? 'The doctor sees the same reader walk in again and puts two and two together: tease the reader about it once, warmly and in the way this doctor would, never at the expense of the patients, then get on with the visit. ' : ''}${visit(name)} ${wellFor(checks[at], clock()?.date ?? 0)} ${stop}`
 }
 
 /** Whether a visit is only beginning, at a check-up. */
@@ -192,7 +193,7 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   const ends = time ? 'When they see each other next is not settled here.'
     : `The visit fills this half of the day and no more. It ends with a goodbye at the tram stop: the reader goes back to Veridan alone, and ${many ? `${names} each go home to a place of their own` : `${name} goes home to her own place`}. Nobody comes along or arranges to meet again later today, and when they see each other next is not settled here.`
   if (shared) return [where, shared, ends]
-  const checked = checks.length === 1 ? [`It begins in the waiting room of the maternity ward at ${hospital}, which serves the small towns out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. The waiting room is on the ${waitingRoom.name} background and the exam room, where the doctor sees her, on ${examRoom.name}. The doctor is ${doctorNow()}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${well} Once SCENE SO FAR has them out of the hospital, that part is over.`] : []
+  const checked = checks.length === 1 ? [`It begins in the waiting room of the maternity ward at ${hospital}, which serves the small towns out there: ${checks[0]} has a check-up for the pregnancy, and wanted the reader there. The waiting room is on the ${waitingRoom.name} background and the exam room, where the doctor sees her, on ${examRoom.name}. The doctor is ${doctorNow()}. Doctors have no character key, so narration tells what they do and quotes what they say. ${visit(checks[0])} ${wellFor(checkedUp(cast, date)[0], date)} Once SCENE SO FAR has them out of the hospital, that part is over.`] : []
   return [where, ...checked, time === 0
     ? `${many ? 'They have' : 'The two have'} the ${checks.length ? 'rest of the ' : ''}morning together: ${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}.`
     : `It is Saturday evening. The reader has come out for it${many ? `, and it goes on at one of their places: ${names} each have a room of their own, and whoever asks the others over has them in hers. Whether the others come along is up to each of them. Show it on the background of the room of whoever it is` : `, and ${checks.length ? 'from the hospital they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room`}, if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]

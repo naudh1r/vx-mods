@@ -28,6 +28,7 @@ import { sampleBlock, sampleLines, sampleRow, sampleStats } from './sample'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
+import { NameOpener, NamePanel, namePanel } from './NamePanel'
 import { NoticeOpener, NoticePanel, noticePanel } from './Pregnancy'
 import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
@@ -86,7 +87,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props), createElement(NameOpener, props))
 }
 
 registerHooks(id, {
@@ -129,7 +130,7 @@ registerHooks(id, {
   stageLayer: StageLayer,
   landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(MailTool, props)),
   hangoutCheck,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
     ledger: (request, ctx) => askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },

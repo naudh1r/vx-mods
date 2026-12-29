@@ -14,6 +14,7 @@ import { acceptsWithout } from '../src/habit'
 import { checkedUp, planLines, settleVisit, tripBlock, tripLines } from '../src/saturdays'
 import { id } from '../src/mod'
 import { changePreference, relationships } from '../src/preferences'
+import { settleSexes } from '../src/sex'
 import { stage, type Choice } from '../src/stage'
 import '../src/renderer'
 
@@ -177,6 +178,12 @@ it('has two of them ask at once, and be seen one after the other or together', (
   load(before)
   plays(saturday, 0, 'ann', 'bea')
   expect(checkedUp(['ann', 'bea'], saturday)).toEqual(['ann', 'bea'])
+  // Whoever the reader sits with hears with them what it is, and the other one alone.
+  const kept = state()
+  relationships.set({ ...kept, pregnancies: Object.fromEntries(['ann', 'bea'].map(one => [one, { ...kept.pregnancies[one], since: saturday - 130 }])) })
+  settleSexes({ before: { date: saturday, time: 1, cast: ['ann'] } as never, ledger: null })
+  expect(['ann', 'bea'].map(one => state().pregnancies[one].seen)).toEqual(['both', 'hers'])
+  relationships.set(kept)
   // In with one after the other, and nobody hidden for longer than a turn.
   const moves = [1, 2, 3, 4, 5, 6].map(turns => { playing.turns = turns; return tripLines(['ann', 'bea'], saturday, 0).join().match(/(?:show|hide):\w+/g) })
   const ends = [4, 5].map(turns => { playing.turns = turns; return 'end_scene' in (modRequest('scene', { cast, state: { date: saturday, time: 0 }, query: '' } as never, { user: '', schema: { schema: { properties: { end_scene: {} }, required: ['end_scene'] } } } as never).schema.schema.properties as object) })

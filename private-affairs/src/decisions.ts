@@ -3,6 +3,7 @@ import { settleBirths } from './birth'
 import { settleCheckUps } from './checkups'
 import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
+import { settleSexes } from './sex'
 import { keepSaturday } from './saturdays'
 import { atHearing } from './stage'
 import { settleVisit } from './clinic'
@@ -305,6 +306,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
   settleHearings(ctx)
+  settleSexes(ctx)
   settleBirths(ctx)
   settleAway(ctx)
   keepSaturday(before.date + before.time, slotOf(before.date, before.time) + 1)

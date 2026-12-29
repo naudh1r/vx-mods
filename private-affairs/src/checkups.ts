@@ -4,6 +4,7 @@ import { clinic, clinicExam } from './clinic'
 import { daysAlong } from './conception'
 import { expecting } from './expecting'
 import { hearingDay, longDate } from './letters'
+import { sexAtCheckUp } from './sex'
 import { id } from './mod'
 import { relationships, type Checks, type State } from './preferences'
 import { calledFor, sampleDue } from './proof'
@@ -166,7 +167,7 @@ export function checkUpLines(cast: readonly string[], date: number, time: number
     return [`${name} has a check-up for the baby at Student Health this morning, and expects the reader to come along. The time is not hers to move.${missedSoFar(strikes)}`]
   }
   const others = cast.filter(one => one !== charId).map(nameOf).join(' and ')
-  return [`${stage.read().checkup === charId ? `This scene is ${name}'s check-up for the pregnancy at Student Health, and it begins in the waiting room.` : `${name} has her check-up for the pregnancy at Student Health this morning.`} She is in week ${expecting(charId, date, state)!.week}, and the reader is the father. The waiting room is on the ${clinic.name} background and the exam room, where the doctor sees her with the reader beside her, on ${clinicExam.name}. The doctor is ${doctor}. Doctors have no character key, so narration tells what they do and quotes what they say.${others ? ` ${others} may not know what the visit is for, and nobody says it in front of anybody who does not.` : ''} All is well, and the next check-up is in about two weeks. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.${missedSoFar(strikes)}`]
+  return [`${stage.read().checkup === charId ? `This scene is ${name}'s check-up for the pregnancy at Student Health, and it begins in the waiting room.` : `${name} has her check-up for the pregnancy at Student Health this morning.`} She is in week ${expecting(charId, date, state)!.week}, and the reader is the father. The waiting room is on the ${clinic.name} background and the exam room, where the doctor sees her with the reader beside her, on ${clinicExam.name}. The doctor is ${doctor}. Doctors have no character key, so narration tells what they do and quotes what they say.${others ? ` ${others} may not know what the visit is for, and nobody says it in front of anybody who does not.` : ''} All is well, and the next check-up is in about two weeks. Nobody, the doctor included, names a due date, shows a birth or decides anything about the pregnancy. ${sexAtCheckUp(charId, date, state)}${missedSoFar(strikes)}`]
 }
 
 const seenField = 'privateAffairsCheckedUp'
@@ -186,7 +187,7 @@ export function askCheckUp(request: StructuredRequest): StructuredRequest {
 
 type Morning = { charId: string; how: 'came' | 'sick' | 'missed'; strikes: number }
 /** What a morning that is over, or about to be, comes to for whoever had a check-up on it. */
-function morning(date: number, time: number, ledger: object | null | undefined, state: State): Morning | undefined {
+export function morning(date: number, time: number, ledger: object | null | undefined, state: State): Morning | undefined {
   const charId = time === 0 ? whoseOn(date, date, state) : undefined
   if (charId === undefined) return undefined
   const { strikes = 0 } = own(charId, state)

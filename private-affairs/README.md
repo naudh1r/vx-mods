@@ -499,8 +499,11 @@ No model call is added. It needs the game's `leaveCampus`.
 - **When.** Within five days either way of the due date, in a morning or an evening, rolled off the pregnancy itself: no reload moves it, and nothing the player has on is spared.
 - **Getting there.** She texts from Hartwell Hospital as that half-day opens, and the landing reads **BABY** above everything else. Three in four take hours, and leave the player two landings to come;
   one in four comes fast and leaves one. Her text says which. Going costs the half-day, an exam or a shift in it included. Only somebody whose door is open to the player asks for them.
-- **The scene** is staged by the mod and written as any other: the two in her room, one line of narration over the birth, which is never shown, and the quiet after. Whether it is a boy or a girl is the
-  writer's to say, and the name is settled between the two. The ending asks for both, as does any later scene or text of hers while one is missing.
+- **The scene** is staged by the mod and written as any other: the two in her room, one line of narration over the birth, which is never shown, and the quiet after. She asks the player
+  for a name and picks none herself.
+- **Boy or girl** is settled as the pregnancy begins. The doctor says it at the first check-up from week 18 on, at Student Health or Hartwell. Where the player was not there she texts it, and where nobody has been told by then it is a surprise at the birth.
+- **The name** is the player's. One given in the scene stands, and a window on the next landing asks for it or has it confirmed; after a missed birth or a break it waits until her text has been read. Put away, it stays
+  open to them on her page. Only somebody who was let go names the baby herself.
 - **Missing it.** The player can still come at the next two landings and meet the baby. Coming, coming late, missing it and never coming are each remembered. A cold is held against nobody.
 - **Over a break** the player was there, and she writes of it as the semester opens. Somebody who was let go writes once that it has been born, and no more. One who never told the player keeps it to herself.
 - **After.** The baby is on her page and in what her scenes and texts are told, never shown or mentioned around anything intimate. She keeps to herself for four days, cannot conceive for

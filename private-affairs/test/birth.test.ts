@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthRules, birthTexts, hospitalStay, keepBirths, laborOf, photoRule, saidBirth, settleBirths } from '../src/birth'
+import { askBirth, atHospital, babyOf, birthLines, birthReport, birthRow, birthRules, birthTexts, hospitalStay, keepBirths, laborOf, nameBaby, photoRule, properName, saidBirth, settleBirths, unnamed } from '../src/birth'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { expose, reader } from '../src/conception'
 import { relationships } from '../src/preferences'
@@ -53,8 +53,8 @@ it('waits two landings for the reader where it goes slowly, and one where it doe
     expect([birthRow({ date: now.date, time: now.time }).length, hospitalStay('ann', start, relationships.read())?.from, atHospital('ann', now.date, relationships.read())]).toEqual([1, now.date, true])
     if (!fast) expect([live(start), birthRow({ date: now.date, time: now.time }).length]).toEqual([1, 1])
     expect(birthLines(['ann'], now.date, now.time)).toBeDefined()
-    live(end, ['ann'], { privateAffairsBabyName: 'June', privateAffairsBabySex: 'girl' })
-    expect(babyOf('ann')).toMatchObject({ came: 'there', name: 'June', sex: 'girl', knows: true })
+    live(end, ['ann'], { privateAffairsBabyName: 'June' })
+    expect(babyOf('ann')).toMatchObject({ came: 'there', name: 'June', knows: true })
     expect([relationships.read().pregnancies, relationships.read().away.ann.stand, now.remembers.at(-1), birthRow({ date: now.date, time: now.time })]).toEqual([{}, 'heart', 'loved', []])
   }
 })
@@ -63,8 +63,10 @@ it('lets whoever missed it come after, and remembers whoever never does', () => 
   const { end } = roll(true)
   expect([live(end), texts(end + 1).length]).toEqual([1, 1])
   expect([babyOf('ann')?.came, now.remembers]).toEqual(['missed', ['disliked']])
-  saidBirth('ann', { privateAffairsBabyName: 'Max', privateAffairsBabySex: 'boy' })
-  expect([babyOf('ann'), texts(end + 1).length, birthRow({ date: now.date, time: now.time }).length]).toMatchObject([{ name: 'Max', sex: 'boy' }, 0, 1])
+  saidBirth('ann', { privateAffairsBabyName: 'Max' })
+  expect([babyOf('ann'), texts(end + 1).length, birthRow({ date: now.date, time: now.time }).length]).toMatchObject([{ said: true }, 0, 1])
+  // Only the reader names it.
+  expect([babyOf('ann')?.name, unnamed(relationships.read())]).toEqual([undefined, ['ann']])
   const missed = relationships.read()
   live(end + 1, ['ann'])
   expect([babyOf('ann')?.came, now.remembers.at(-1)]).toEqual(['late', 'liked'])
@@ -98,11 +100,11 @@ it('has the reader there for one that came over a break', () => {
 
 it('asks after a name until there is one, and lets no other begin for six weeks', () => {
   const { end } = roll(true)
-  live(end, ['ann'], { privateAffairsBabyName: 'the baby', privateAffairsBabySex: 'unsaid' })
+  live(end, ['ann'], { privateAffairsBabyName: 'the baby' })
   expect(babyOf('ann')?.name).toBeUndefined()
   const request = { user: '', schema: { schema: { properties: {}, required: [] } } } as never
   at(end + 9, ['ann'])
-  expect(Object.keys((askBirth(request).schema.schema as { properties: object }).properties)).toHaveLength(2)
+  expect(Object.keys((askBirth(request).schema.schema as { properties: object }).properties)).toHaveLength(1)
   expose(end + 9, 'ann', reader, 50)
   expect(relationships.read().chances).toEqual([])
   expect(birthReport({ before: { date: now.date, time: now.time, cast: [] }, ledger: null } as never)).toEqual([])
@@ -132,7 +134,7 @@ it('sends the first picture of the baby right after the birth, once, and never w
     const [coming] = texts(start)
     expect(coming).toMatchObject({ labor: true })
     at(end, cast)
-    const [first, ...others] = birthTexts(Math.floor((end + 1) / 2), (end + 1) % 2, { privateAffairsBabyName: 'June', privateAffairsBabySex: 'girl' })
+    const [first, ...others] = birthTexts(Math.floor((end + 1) / 2), (end + 1) % 2, { privateAffairsBabyName: 'June' })
     expect([first.photo, first.labor, others]).toEqual([true, undefined, []])
     if (cast.length) expect(first.about).toContain('June')
     // Her pregnancy is still on the save while this is asked.
@@ -141,4 +143,15 @@ it('sends the first picture of the baby right after the birth, once, and never w
     saidBirth('ann', {})
     expect(texts(end + 5)).toEqual([])
   }
+})
+
+it('leaves the name to the reader, who has the last word on it, and one who was let go to herself', () => {
+  live(roll(true).end, ['ann'], { privateAffairsBabyName: 'June' })
+  expect([babyOf('ann')?.name, unnamed(relationships.read())]).toEqual(['June', ['ann']])
+  nameBaby('ann', 'Mae')
+  expect([babyOf('ann')?.name, unnamed(relationships.read())]).toEqual(['Mae', []])
+  live(roll(true, 'over').end)
+  saidBirth('ann', { privateAffairsBabyName: 'Rose' })
+  expect([babyOf('ann')?.came, babyOf('ann')?.name, unnamed(relationships.read())]).toEqual(['away', 'Rose', []])
+  expect([' mae  lee ', 'Jean-Luc', '', '42', 'x'.repeat(31)].map(properName)).toEqual(['Mae lee', 'Jean-Luc', undefined, undefined, undefined])
 })

@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { Expecting } from './ExpectingCard'
 import { expecting, shownCycle } from './expecting'
-import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps } from '@vx/modkit/renderer'
+import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
-import { ageOf, babyOf } from './birth'
+import { ageOf, babyOf, unnamed } from './birth'
+import { NamePanel } from './NamePanel'
 import { writtenOut } from './dates'
 import { id } from './mod'
 import { npcCovered } from './pills'
@@ -17,6 +19,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const npc = useCharacter(charId)
   const state = relationships.use()
   const now = useClock()
+  const [naming, setNaming] = useState<ScreenTheme>()
   const info = useCharacterInfo(charId)
   const cycle = npc && now && shownCycle(npc, info, now.date, state)
   const choice = npc && knownPreference(npc, state)
@@ -40,6 +43,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
         <h4 className="vu-contact-sub">Your baby</h4>
         <strong>{baby.name ?? 'No name yet'}</strong>
         <span>{[baby.sex && (baby.sex === 'boy' ? 'Boy' : 'Girl'), ageOf(baby.on, now.date), baby.on >= 0 && `born ${longDate(baby.on, now.season)}`].filter(Boolean).join(' · ')}</span>
+        {unnamed(state).includes(charId) && <button type="button" className="vu-btn vu-btn--quiet pa-name-it" onClick={event => { setNaming(event.currentTarget.closest<HTMLElement>('[data-theme]')?.dataset.theme === 'night' ? 'night' : 'day') }}>{baby.name ? 'Change the name' : 'Name your baby'}</button>}
+        {naming && <NamePanel theme={naming} arg={charId} onClose={() => { setNaming(undefined) }} />}
       </div>}
       {before && now && <Expecting charId={charId} along={Math.max(0, now.date - before.since - before.paused)} told={before.told} what={before.what} now={now} state={state} />}
       <div className="vu-contact-field">

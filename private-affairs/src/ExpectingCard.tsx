@@ -8,6 +8,7 @@ import { hospital } from './hospital'
 import { longDate } from './letters'
 import type { State, What } from './preferences'
 import { testStatus } from './proof'
+import { knownSex } from './sex'
 import { knowers } from './rumors'
 import { checkEvery, lastSaturday } from './saturdays'
 
@@ -44,6 +45,7 @@ export function Expecting({ charId, along, told, what, now, state }: {
   const away = Object.hasOwn(state.away, charId)
   const strikes = seen && !away ? state.checks[charId]?.strikes : undefined
   const others = knowers(charId, state)
+  const sex = knownSex(charId, state)
   return (
     <div className="vu-contact-field pa-expecting">
       <h4 className="vu-contact-sub">Pregnancy</h4>
@@ -59,6 +61,7 @@ export function Expecting({ charId, along, told, what, now, state }: {
       <p className="pa-due">Due around {formatShortGameDate(now.date - along + term, now.season)}</p>
       <dl>
         <dt>Told you</dt><dd>{writtenOut(told, now)}</dd>
+        {sex && <><dt>Baby</dt><dd>It’s a {sex}</dd></>}
         {seen && <><dt>Check-ups</dt><dd>{seen}</dd></>}
         {!!strikes && <><dt>Strikes</dt><dd>{strikes} of {strikesOut}</dd></>}
         {dna && <><dt>DNA test</dt><dd>{dna}</dd></>}

@@ -8,6 +8,7 @@ import { rumorsSaid, unaired } from './rumors'
 import { awayReport } from './away'
 import { birthReport } from './birth'
 import { checkUpReport } from './checkups'
+import { sexReport } from './sex'
 import { hearingReport } from './hearing'
 import { id } from './mod'
 import { npcCovered, npcPills, pillsSaid, readerCovered, remaining } from './pills'
@@ -106,7 +107,7 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   const { before, ledger, closingCast } = ctx
   const run = gameFacts().playthroughId
   const slot = slotOf(before.date, before.time)
-  const lines: SceneLine[] = [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...awayReport(ctx)]
+  const lines: SceneLine[] = [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...sexReport(ctx), ...awayReport(ctx)]
   for (const one of foresee(ctx)) {
     const { npc, outcome, left } = one
     const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'

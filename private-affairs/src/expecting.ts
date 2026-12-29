@@ -1,6 +1,7 @@
 import { awayNews, awayNote, finishWith, greeted, greetings, partingWith } from './away'
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
+import { saidSex, sexAdded, sexLine, sexText, untold } from './sex'
 import { birthFields, birthRules, birthTexts, saidBirth } from './birth'
 import { checkUpTexts } from './checkups'
 import { daysAlong, slotOf } from './conception'
@@ -129,7 +130,7 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   const around = isOut(npc.charId) ? ' Word of it has got around campus.' : ''
   if (at.stage === 'told') {
     return [`${fact} The reader knows. ${where === 'group' ? `${here ? `So does ${here}. Nobody else here does` : 'Nobody else here does'}, and neither of them mentions it aloud.` : confidants ? `Besides the reader she has told only ${confidants}.` : 'She has told nobody else.'}${around} `
-      + decisionLine(npc, at.along, where)]
+      + decisionLine(npc, at.along, where) + (where === 'group' ? '' : sexLine(npc.charId))]
   }
   if (where !== 'group' && readyToTell(npc, info, date)) {
     return [`${fact} Student Health confirmed it. The reader does not know yet, ${unless}. She has made up her mind to tell the reader, and does it once, ${where === 'dm' ? 'in this chat' : 'in this scene'}, in her own way, when there is a moment for it. Never as a goodbye or once the scene is closing: then it waits for another time.${decided(npc.charId)}`]
@@ -201,12 +202,14 @@ let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'las
 let asking: readonly string[] = []
 /** Who texts about a check-up in it. */
 let about: readonly { charId: string; about: string }[] = []
+/** Who says in it whether it is a boy or a girl. */
+let sexes: readonly string[] = []
 /** And who about a baby. */
 let births: ReturnType<typeof birthTexts> = []
 /** Who may ask to meet in the opening being written. */
 export const asksNow = () => asking
 /** Whoever is picked next starts afresh. */
-export const forgetTexting = () => { texting = undefined; asking = []; about = []; births = [] }
+export const forgetTexting = () => { texting = undefined; asking = []; about = []; births = []; sexes = [] }
 
 // Every girl texting first answers the same fields, so hers carries her own name.
 const ownField = (charId: string, field = toldField) => `${field}_${charId.replace(/\W/g, '')}`
@@ -225,7 +228,10 @@ const heardOver = (charId: string, carrier: string) => `${ownField(charId, heard
 export const reachOut: ModHooks['reachOut'] = ctx => {
   const { date, time, ledger, canText } = ctx
   births = birthTexts(date, time, ledger).filter(({ charId }) => canText(charId))
-  about = [...births, ...checkUpTexts(date, time, ledger), ...greetings(date, relationships.read())].filter(({ charId }, i, all) => canText(charId) && all.findIndex(one => one.charId === charId) === i).slice(0, Math.max(3, births.length))
+  const learned = untold(date, time, ledger).filter(canText)
+  const checks = checkUpTexts(date, time, ledger).map(one => learned.includes(one.charId) ? { ...one, about: `${one.about}. ${sexAdded(one.charId)}` } : one)
+  about = [...births, ...checks, ...learned.map(charId => ({ charId, about: sexText(charId) })), ...greetings(date, relationships.read())].filter(({ charId }, i, all) => canText(charId) && all.findIndex(one => one.charId === charId) === i).slice(0, Math.max(3, births.length))
+  sexes = learned.filter(charId => about.some(one => one.charId === charId && !births.some(birth => birth.charId === charId)))
   const first = saysFirst(ctx)
   // Anything else can wait for another evening, a check-up cannot.
   const one = about.length ? undefined : first
@@ -295,6 +301,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
   const now = clock()
   if (!now) return
   saidBirth(charId, reply)
+  saidSex(charId, sexes.includes(charId), reply.texts)
   const wait = () => {
     const state = relationships.read()
     relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
@@ -357,8 +364,8 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     const low = quietLine(npc, date)
     return stage && !(low && stage === 'unaware') ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : low ? [`  ${low}`] : []
   },
-  fields: () => ({ ...(births.length ? birthFields : {}), ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
-  required: () => [...(births.length ? Object.keys(birthFields) : []), ...(texting ? [textingField()!] : [])]
+  fields: () => ({ ...(births.some(({ names }) => names) ? birthFields : {}), ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
+  required: () => [...(births.some(({ names }) => names) ? Object.keys(birthFields) : []), ...(texting ? [textingField()!] : [])]
 }
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */

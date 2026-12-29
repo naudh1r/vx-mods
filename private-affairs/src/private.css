@@ -35,6 +35,8 @@
 .pa-owned .vu-item-foot { min-height: 0; margin-top: 0; padding-top: 0; }
 .pa-choice [aria-pressed='true'] { --paper-face: var(--vu-accent); --paper-shadow: var(--vu-accent-shadow); }
 
+.pa-contact .pa-name-it { align-self: flex-start; margin-top: 10px; }
+
 .pa-owned:empty::before {
   content: 'Nothing from Velvet yet.';
 }
