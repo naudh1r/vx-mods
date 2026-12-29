@@ -219,20 +219,20 @@ it('files whom the reader told, and lets nobody know before', () => {
   expect(asked(42, 'I am pregnant.')).toEqual([])
 })
 
-it('ends over the break what is two months along, says so once, and carries the rest', () => {
+it('ends over the break what the reader is two months along with, says so once, and carries the rest', () => {
   for (const [since, over] of [[67, true], [68, false]] as const) {
-    hers()
-    set({ pregnancies: { ann: { since, paused: 0, by: reader, day: 14, mark: 'x' } }, decisions: { ann: { what: 'register', along: 20, known: true } } })
+    yours()
+    set({ pregnancies: { [reader]: { since, paused: 0, by: 'ann' } }, decisions: { [reader]: { what: 'register', along: 20, known: true } } })
     const ex = carryModSlices({}, { [id]: state() }, { term: 0, back: 210, characters: {} })
     const save = JSON.parse(JSON.stringify(game().toGameSave()))
-    game().loadSave({ ...save, playthroughId: 'decide', ex }, playthroughRecord({ playerPronouns: 'he' }), {})
+    game().loadSave({ ...save, playthroughId: 'decide', ex }, playthroughRecord({ playerPronouns: 'she' }), {})
     useGameStore.setState({ characters: { ann }, chars: ['ann'] })
-    expect(!Object.hasOwn(state().pregnancies, 'ann')).toBe(over)
+    expect(!Object.hasOwn(state().pregnancies, reader)).toBe(over)
     const report = () => slotStatusLines({ nextSlot: 1, before: { ...game(), sceneLog: [], pendingLines: [] }, ledger: { acts: [] } as never, closingCast: [] })
     expect(report()).toHaveLength(over ? 1 : 0)
     end(0, 0, { acts: [] })
     expect(report()).toHaveLength(0)
-    if (!over) expect(state().decisions.ann).toMatchObject({ what: 'register' })
+    if (!over) expect(state().decisions[reader]).toMatchObject({ what: 'register' })
   }
 })
 

@@ -128,7 +128,7 @@ export type State = {
   cases: Record<string, Case>
   /** Who has registered only after a letter, for good. */
   record: Record<string, true>
-  /** Who has been expelled while the reader stayed. */
+  /** Who lives out of town, expelled while the reader stayed or moved there to have the baby. */
   away: Record<string, Away>
   /** Who holds it against the reader to have left one of them alone. */
   blamed: Record<string, Blames>
@@ -275,7 +275,9 @@ export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' 
  */
 export type Away = { last: number; stand?: 'heart' | 'over' | 'missed' | 'seen'; misses?: number; left?: number; word?: number
   /** The Saturdays she last asked about, last spent with the reader, was last stood up on and last had a check-up on. */
-  asked?: number; met?: number; stood?: number; check?: number }
+  asked?: number; met?: number; stood?: number; check?: number
+  /** She was not expelled but moved out over a break to have the baby, or because she had graduated as well. */
+  moved?: 'out' | 'graduated' }
 /** What somebody holds against the reader: whom they left, the day it was heard, whether from a friend, and how far it has been talked of. */
 export type Blames = { about: string; on: number; friend?: true; close?: true; asked?: true; talked?: true }
 export type How = 'father' | 'secret' | 'knew'
@@ -313,8 +315,8 @@ function openCase(v: unknown): v is Case {
 
 function awayFrom(v: unknown): v is Away {
   if (!v || typeof v !== 'object') return false
-  const { last, stand, misses, left, word, asked, met, stood, check } = v as Away
-  return Number.isSafeInteger(last) && [misses, left, word, asked, met, stood, check].every(optional) && (stand === undefined || ['money', 'heart', 'over', 'missed', 'seen'].includes(stand))
+  const { last, stand, misses, left, word, asked, met, stood, check, moved } = v as Away
+  return Number.isSafeInteger(last) && [misses, left, word, asked, met, stood, check].every(optional) && (stand === undefined || ['money', 'heart', 'over', 'missed', 'seen'].includes(stand)) && (moved === undefined || moved === 'out' || moved === 'graduated')
 }
 /** Saves from before Saturdays promised money, had them come by, or never said since when they were left. */
 const sinceSaturdays = ({ stand, last, misses, left, word, ...days }: Away): Away => ({ ...days, last, ...(stand ? { stand: (stand as string) === 'money' ? 'heart' : stand } : {}),
@@ -365,12 +367,12 @@ function entries<T>(raw: unknown, check: (v: unknown) => v is T): Record<string,
 // The game's own last day of a semester, counted from day 0.
 export const semesterDays = 123
 
-// Two months in by the last day, a pregnancy does not come back with the next semester.
+// Two months in by the last day, the reader's own pregnancy does not come back with the next semester.
 const longestCarried = 56
 
 /** Lays to rest what the break ends: only that it is over, and never how. */
 function overBreak(state: State): State {
-  const over = Object.entries(state.pregnancies).filter(([, { since, paused }]) => semesterDays - since - paused >= longestCarried)
+  const over = Object.entries(state.pregnancies).filter(([key, { since, paused }]) => key === '@reader' && semesterDays - since - paused >= longestCarried)
   if (!over.length) return state
   const gone = new Set(over.map(([key]) => key))
   const left = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => !gone.has(key)))
@@ -464,9 +466,9 @@ export const relationships = saveField<State>(id, {
     ...state,
     term: state.term + 1,
     chances: state.chances.map(c => ({ ...c, slot: c.slot - 2 * back })),
-    // A pregnancy waits out the break: only the semester's own days count.
+    // The reader's own waits out the break. Anybody else's goes on through it.
     pregnancies: Object.fromEntries(Object.entries(state.pregnancies).map(([key, p]) =>
-      [key, { ...p, since: p.since - back, paused: p.paused + Math.max(0, back - semesterDays) }])),
+      [key, { ...p, since: p.since - back, paused: p.paused + (key === '@reader' ? Math.max(0, back - semesterDays) : 0) }])),
     endings: Object.fromEntries(Object.entries(state.endings).map(([key, e]) => [key, e.on === undefined ? e : { ...e, on: e.on - back }])),
     rumors: Object.fromEntries(Object.entries(state.rumors).map(([key, r]) => [key, { ...r, ...(r.out === undefined ? {} : { out: r.out - back }),
       who: Object.fromEntries(Object.entries(r.who).map(([one, k]) => [one, { ...k, on: k.on - back }])) }])),

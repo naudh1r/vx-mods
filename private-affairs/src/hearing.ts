@@ -243,7 +243,7 @@ function briefing(hearing: Hearing, cast: readonly Character[], date: number, st
     '',
     'WHAT IS TRUE',
     ...truths(carriers, date, state),
-    ...abandoned(state).map(her => `The Dean remembers ${nameOf(her)}, who was expelled not long ago${knew(her, state) ? ' over a pregnancy that was the reader\'s' : ' for reasons of her own, which he does not go into'}, and has heard that the reader left her on her own since. He has less patience with the reader for it.`),
+    ...abandoned(state).filter(her => !state.away[her].moved).map(her => `The Dean remembers ${nameOf(her)}, who was expelled not long ago${knew(her, state) ? ' over a pregnancy that was the reader\'s' : ' for reasons of her own, which he does not go into'}, and has heard that the reader left her on her own since. He has less patience with the reader for it.`),
     second ? `The Dean ${test!.given === undefined ? 'knows that the reader gave no sample, and draws his own conclusions from it, but has no proof' : 'has the result on his desk'}. Of the rest he knows only what was said at the first hearing. Never have him or the narration give the rest away.` : `The Dean has not been told any of this. He knows only that there is a pregnancy, ${carriers.includes(reader) ? '' : 'that the reader has been named as the father, '}that it was not registered and that campus talks of it. Never have him or the narration give the rest away.`,
     ''
   ]

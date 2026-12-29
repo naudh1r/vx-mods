@@ -50,8 +50,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
         {pillNote && <span>{pillNote}</span>}
       </div>}
       {away && <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Leaving VU</h4>
-        <strong>Expelled</strong>
+        <h4 className="vu-contact-sub">{state.away[charId].moved ? 'Where she lives' : 'Leaving VU'}</h4>
+        <strong>{state.away[charId].moved ? 'Moved out' : 'Expelled'}</strong>
         <span>{away}</span>
       </div>}
       {over && <div className="vu-contact-field">

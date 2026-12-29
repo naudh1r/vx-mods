@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { afterReachOut, gameOverWords, hangoutCheck, modReachOut, modRequest, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { afterReachOut, gameOverWords, hangoutCheck, modReachOut, modRequest, semesterEnds, setHookRules, slotExpels, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { castableIds, charAwayNow } from '@game/src/renderer/stores/timetable'
 import { READER_SPEAKER, type GameSave } from '@shared/types'
 import { reader } from '../src/conception'
@@ -288,6 +289,36 @@ it('gives two who are told on the same morning a day each', () => {
   relationships.set({ ...state(), pregnancies: { ...state().pregnancies, bea: { since: 0, paused: 0, by: reader } }, told: { ann: '2/13', bea: '2/13' }, cases: { ...state().cases, bea: state().cases.ann } })
   settle()
   expect(state().away).toEqual({ ann: { last }, bea: { last: last + 1 } })
+})
+
+it('has everybody pregnant by the reader live out of town after the break, and write from there', () => {
+  start()
+  const about = (date: number, time: 0 | 1 = 0) => { at(date, time); return modReachOut({ date, time, ledger: null, canText: () => true }) }
+  useGameStore.setState({ graduating: ['bea'], date: 123, time: 0 })
+  relationships.set({ ...state(), cases: {}, pregnancies: Object.fromEntries([['ann', 60], ['bea', 112]].map(([one, since]) => [one, { since: since as number, paused: 0, by: reader, day: 14, mark: 'a' }])), told: { ann: '4/1' }, decisions: { ann: { what: 'register', along: 30, known: true } },
+    checks: { ann: { next: 70, strikes: 1 } }, chances: [{ slot: 244, carrier: 'bea', by: reader, percent: 100 }] })
+  semesterEnds({ graduating: ['bea'] })
+  expect([game().chars, game().charInfo.ann.left?.graduated, game().charInfo.bea.left?.graduated, state().chances]).toEqual([[], undefined, true, []])
+  // Gone on from twice, as from a save of the ending, it changes nothing more.
+  const once = state()
+  semesterEnds({ graduating: [] })
+  expect(state()).toEqual(once)
+  expect([once.away.ann, once.checks]).toEqual([{ last: 123, stand: 'seen', moved: 'out' }, {}])
+
+  const ex = carryModSlices({}, { [id]: state() }, { term: 0, back: 210, characters: {} })
+  const semester = { index: 1, chars: [], alumni: ['ann', 'bea'], classes: {}, occasions: [], jobClosures: {}, weather: [], before: { history: {}, playerSchedule: {}, events: [] },
+    profiles: Object.fromEntries(['ann', 'bea'].map(one => [one, { ...settled, schedule: {}, pursuing: 'resting', left: { how: 'moved' } }])) }
+  const { leavers: _gone, ...save } = JSON.parse(JSON.stringify(game().toGameSave())) as GameSave
+  game().loadSave({ ...save, ex, semester: '2' }, { ...record, semesters: { 2: semester } }, characters)
+  expect(about(0).map(one => one.charId)).toEqual(['ann'])
+  afterReachOut({ charId: 'ann', character: cast[0], reply: {} })
+  expect(about(1).some(one => one.charId === 'ann')).toBe(false)
+  settle()
+  expect([charAwayNow('ann', 5), charAwayNow('ann', 6)]).toEqual([false, true])
+  // Whoever has not told the reader yet does so before anything else.
+  const { ann: _told, ...told } = state().told
+  relationships.set({ ...state(), told, texted: {} })
+  expect(about(3)[0].about).toContain('she found out she is pregnant')
 })
 
 it('ends the game for a reader who goes along', () => {

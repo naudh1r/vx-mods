@@ -1,4 +1,4 @@
-import { awayNews, awayNote, finishWith, partingWith } from './away'
+import { awayNews, awayNote, finishWith, greeted, greetings, partingWith } from './away'
 import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { checkUpTexts } from './checkups'
@@ -75,7 +75,10 @@ function awaitsReading(charId: string, state: State): boolean {
 export function readyToTell(npc: Character, info: CharInfo | undefined, date: number, state: State = relationships.read()): boolean {
   const at = expecting(npc.charId, date, state)
   const open = info && openness(npc, info, date)
-  if (at?.stage !== 'knows' || !open || awaitsReading(npc.charId, state)) return false
+  if (at?.stage !== 'knows' || awaitsReading(npc.charId, state)) return false
+  // She has moved away over it, and no longer keeps that to herself.
+  if (Object.hasOwn(state.away, npc.charId) && state.away[npc.charId].moved) return true
+  if (!open) return false
   const own = state.pregnancies[npc.charId]
   const mark = own.mark ?? String(own.since)
   return roll('tell', npc.charId, mark) < open[0]
@@ -218,7 +221,7 @@ const heardOver = (charId: string, carrier: string) => `${ownField(charId, heard
 /** Whoever has a check-up to speak of and everybody who asks about Saturday text at once; without either, one at most has something to say. */
 export const reachOut: ModHooks['reachOut'] = ctx => {
   const { date, time, ledger, canText } = ctx
-  about = checkUpTexts(date, time, ledger).filter(({ charId }) => canText(charId))
+  about = [...checkUpTexts(date, time, ledger), ...greetings(date, relationships.read())].filter(({ charId }) => canText(charId)).slice(0, 3)
   const first = saysFirst(ctx)
   // Anything else can wait for another evening, a check-up cannot.
   const one = about.length ? undefined : first
@@ -258,7 +261,7 @@ function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHo
     if (!npc || partingWith(charId) || !(news || readyToTell(npc, characterInfo(charId), date, state)) || !canText(charId)) continue
     if (Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < quietSlots) continue
     texting = { charId, kind: news ? 'news' : 'told' }
-    return { charId, about: news ? newsOf(charId, state) : `telling the reader that she found out she is pregnant, in week ${expecting(charId, date, state)!.week}, and that the reader is the father` }
+    return { charId, about: news ? newsOf(charId, state) : `telling the reader that she found out she is pregnant, in week ${expecting(charId, date, state)!.week}, and that the reader is the father${state.away[charId]?.moved ? `. Over the break she ${state.away[charId].moved === 'graduated' ? 'moved' : 'gave up campus because of it and moved'} to a small town up the tram line` : ''}` }
   }
   for (const charId of Object.keys(state.away)) {
     const about = awayNews(charId, date, state)
@@ -316,7 +319,10 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     return wait()
   }
   if (askedOut(charId, now.date, now.time)) return wait()
-  if (awayNews(charId, now.date, relationships.read())) wait()
+  if (awayNews(charId, now.date, relationships.read())) {
+    greeted(charId, now.date)
+    wait()
+  }
   if (expecting(charId, now.date)?.stage !== 'knows') return
   // The opening may come off a save, so its own words say whether she was asked to tell him.
   const said = reply[ownField(charId)]
@@ -329,6 +335,8 @@ const textingField = () => texting && (texting.carrier ? heardOver(texting.charI
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
+    // Where she lives now, and why, is what she is writing about.
+    if (npc.charId !== texting?.charId && relationships.read().away[npc.charId]?.moved && about.some(({ charId }) => charId === npc.charId)) return [`  ${npc.firstName} names no day for a visit in these texts.`]
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
       ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. Nothing is settled yet.`]
         : [`  ${npc.firstName} says nothing of when the reader is coming to see her next.`])]

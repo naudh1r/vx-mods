@@ -5,6 +5,7 @@ import { clinic, clinicExam, clinicLines, relaxRows } from './clinic'
 import { queasyLines, settleSceneStats } from './sickness'
 import { breakLine, supply } from './encounters'
 import { mendPregnancies, reader } from './conception'
+import { moveOut } from './moving'
 import { readerLines } from './decide'
 import { acceptsWithout, habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext, pillTopic } from './pills'
@@ -105,6 +106,7 @@ registerHooks(id, {
   fileFeedPost,
   sceneCall: sendOffer,
   inventoryAction,
+  semesterEnds: moveOut,
   gameEntered() {
     initializeCycle()
     initializePills()

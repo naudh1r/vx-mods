@@ -56,7 +56,7 @@ export function mendPregnancies(season: Season) {
   const pregnancies = Object.fromEntries(Object.entries(state.pregnancies).map(([carrier, own]) => {
     const next = { ...own }
     // Every break adds to `paused`, so a day before this term without any was never paused.
-    if (own.since < 0 && own.paused === 0) next.paused = (season === 'fall' ? 210 : 155) - semesterDays
+    if (carrier === reader && own.since < 0 && own.paused === 0) next.paused = (season === 'fall' ? 210 : 155) - semesterDays
     if (carrier !== reader) {
       next.mark ??= String(own.since)
       next.day ??= indexOf(own.since, characterInfo(carrier)?.moodCycleOffset ?? 0)
@@ -68,13 +68,20 @@ export function mendPregnancies(season: Season) {
 }
 
 /** Rolls each chance whose wait is over, once. The roll belongs to the encounter, so a reload repeats it. */
-export function settleChances({ before }: SlotSettled) {
+export function settleChances({ before }: Pick<SlotSettled, 'before'>) {
   const { season } = before.calendar
   mendPregnancies(season)
+  const now = slotOf(before.date, before.time)
+  rollChances(season, (c, skipped) => now - c.slot - 2 * skipped >= waitSlots)
+}
+
+/** Rolls whatever a semester leaves waiting on somebody else, before its break. */
+export const rollLeft = (season: Season) => rollChances(season, ({ carrier }) => carrier !== reader)
+
+function rollChances(season: Season, isDue: (chance: Chance, skipped: number) => boolean) {
   const run = gameFacts().playthroughId
   const state = relationships.read()
-  const now = slotOf(before.date, before.time)
-  const due = state.chances.filter(c => now - c.slot - 2 * origin(c, state, season).skipped >= waitSlots)
+  const due = state.chances.filter(c => isDue(c, origin(c, state, season).skipped))
   if (!run || !due.length) return
   const pregnancies = { ...state.pregnancies }
   for (const chance of due) {
@@ -84,7 +91,7 @@ export function settleChances({ before }: SlotSettled) {
     const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
     if (roll >= percent * scale * (1 - cut)) continue
     const date = Math.floor(from.slot / 2)
-    pregnancies[carrier] = { since: date - from.back, paused: from.skipped, by, ...(carrier === reader ? {}
+    pregnancies[carrier] = { since: date - from.back, paused: carrier === reader ? from.skipped : 0, by, ...(carrier === reader ? {}
       : { day: indexOf(date, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${from.term}:${from.slot}` }) }
   }
   relationships.set({

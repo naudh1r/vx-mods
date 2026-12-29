@@ -483,6 +483,17 @@ hearing of her own. She never studies at VU again.
 
 No model call is added. It needs the game's `leaveCampus`.
 
+## Part 2C · The break between two semesters
+
+- **It goes on.** An NPC's pregnancy counts every day of the break. The player's own still waits it out, and ends if it was two months along.
+- **Moving out.** As the player goes on from an ending, everybody pregnant by them does not come back (`semesterEnds`, `leaveCampus`): not expelled, but living
+  in a small town up the tram line and finishing her degree from home, or graduated if she has. A night still waiting for its roll is rolled first. Her place on the roster is free, and what is said of her
+  everywhere names no pregnancy but keeps her break posts to quiet evenings. A visit already booked to end it is taken as done.
+- **Writing first.** On the first landings of the semester she texts how the break was and where she lives, up to three of them at once. One who had not told the player says so then instead,
+  whatever they are to each other, if she has their contact. One who was done with the player over the check-ups writes this once and no more.
+- **After that** she is as in Part 2B, with nothing promised until the first visit: Saturdays, check-ups at Hartwell every fourth week, and giving up after three missed in a row. The Dean's office
+  has no say in it any more, and somebody left on her own is held against the player as anybody expelled is.
+
 ## Part 2B · Saturdays, and what leaving her costs
 
 - **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at

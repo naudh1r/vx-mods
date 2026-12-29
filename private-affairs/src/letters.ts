@@ -76,6 +76,11 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
   const cases = { ...state.cases }
   const record = { ...state.record }
   for (const carrier of new Set([...Object.keys(cases), ...Object.keys(state.pregnancies)])) {
+    // Nobody is called in over a place they have given up themselves.
+    if (has(state.away, carrier) && state.away[carrier].moved) {
+      delete cases[carrier]
+      continue
+    }
     const own = carrier === reader
     const old = has(cases, carrier) ? cases[carrier] : undefined
     const along = daysAlong(state, carrier, date)

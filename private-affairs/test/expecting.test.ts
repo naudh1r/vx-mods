@@ -67,15 +67,15 @@ it('goes from a late period to a check-up, to telling the reader, for any roll',
   expect(telling / 200).toBeGreaterThan(0.88)
 })
 
-it('keeps the timeline across a new semester', () => {
+it('goes on through the break between two semesters', () => {
   relationships.set({ ...relationships.read(), pregnancies: { ann: { since: 90, paused: 0, by: '@reader', day: 14, mark: '0:180' } } })
   const at = expecting('ann', 120)
   const ex = carryModSlices({}, { [id]: relationships.read() }, { term: 0, back: 155, characters: {} })
   const save = JSON.parse(JSON.stringify(game().toGameSave()))
   game().loadSave({ ...save, playthroughId: 'expecting', ex }, playthroughRecord({ playerPronouns: 'he' }), {})
   useGameStore.setState({ characters: { ann }, charInfo: { ann: lover() } })
-  // The break past the semester's last day counts for nothing.
-  expect(expecting('ann', 120 - 123)).toEqual(at)
+  expect(expecting('ann', 120 - 155)).toEqual(at)
+  expect(expecting('ann', 0)!.along).toBe(155 - 90)
 })
 
 it('shows no more than a late period, and says nothing outright, until she has told him', () => {

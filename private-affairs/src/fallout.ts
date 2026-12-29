@@ -18,6 +18,8 @@ const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
 
 /** Whether the reader has left anybody on their own. */
+/** What had become of her when the reader left her on her own. */
+const afterwards = (charId: string) => relationships.read().away[charId]?.moved ? 'after she had moved away to have the baby' : 'after she was expelled'
 export const abandoned = (state: State = relationships.read()): string[] => Object.keys(state.away).filter(charId => state.away[charId].left !== undefined)
 /** What somebody holds against the reader, until they have had it out. */
 export const grudge = (charId: string, state: State = relationships.read()): Blames | undefined => has(state.blamed, charId) ? state.blamed[charId] : undefined
@@ -43,7 +45,7 @@ export function settleFallout({ before }: Pick<SlotSettled, 'before'>) {
       const lover = characterInfo(one)?.flags.isLover === true
       const close = friend && (npcPairOf(before.npcRelationships, one, her)?.affinity ?? 0) >= closeAt
       relationships.set({ ...state, blamed: { ...state.blamed, [one]: { about: her, on: date, ...(friend ? { friend: true as const } : {}), ...(close ? { close: true as const } : {}) } } })
-      addMemory(id, one, { date, type: lover || close ? 'hated' : 'disliked', desc: `the reader left ${nameOf(her)} on her own after she was expelled` })
+      addMemory(id, one, { date, type: lover || close ? 'hated' : 'disliked', desc: `the reader left ${nameOf(her)} on her own ${afterwards(her)}` })
     }
   }
 }
@@ -52,7 +54,7 @@ export function settleFallout({ before }: Pick<SlotSettled, 'before'>) {
 export function confrontsOver(charId: string, state: State): string | undefined {
   const own = grudge(charId, state)
   return own && !own.asked && !own.talked && characterInfo(charId)?.flags.isLover
-    ? `confronting the reader over having left ${nameOf(own.about)} on her own after she was expelled, which ${nameOf(charId)} has just heard ${own.friend ? `from ${nameOf(own.about)} herself` : 'on campus'}` : undefined
+    ? `confronting the reader over having left ${nameOf(own.about)} on her own ${afterwards(own.about)}, which ${nameOf(charId)} has just heard ${own.friend ? `from ${nameOf(own.about)} herself` : 'on campus'}` : undefined
 }
 export function confronted(charId: string) {
   const state = relationships.read()
@@ -66,7 +68,7 @@ export function falloutLines(npc: Character, dm: boolean): string[] {
   const { firstName: name } = npc
   const her = nameOf(own.about)
   const lover = characterInfo(npc.charId)?.flags.isLover === true
-  const what = `${name} ${own.friend ? `is ${own.close ? 'a close' : 'a'} friend of ${her}'s and knows from her` : 'has heard on campus'} that the reader left ${her} on her own after she was expelled.`
+  const what = `${name} ${own.friend ? `is ${own.close ? 'a close' : 'a'} friend of ${her}'s and knows from her` : 'has heard on campus'} that the reader left ${her} on her own ${afterwards(own.about)}.`
   if (own.talked) return [`${what} The two have had it out. It is not forgotten, but ${name} does not start over with it.`]
   if (!lover) return [`${what} ${name} thinks less of the reader for it, keeps more of a distance and says why if asked. Only something real from the reader changes that.`]
   return [`${what} It has ${name} asking who the reader is, and whether to stay with them at all${own.close ? `, and ${name} is firmly on ${her}'s side` : ''}. This is about how the reader treats people, not jealousy, so an open relationship is no answer to it. Unless ${dm ? 'RECENT MESSAGES' : 'SCENE SO FAR'} already shows it, ${name} brings it up and wants to hear why. What the reader says to it decides, judged as ${name} really would: owning up to it may win ${name} over, slowly; an excuse, a joke or a shrug may be the end of it. If ${name} ends the relationship, ${name} says so in plain words. Decide nothing before the reader has answered.`]
