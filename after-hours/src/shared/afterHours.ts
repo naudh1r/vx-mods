@@ -228,6 +228,14 @@ export function sleepingTextPrompt(contact: Contact): string {
   return `${contact.firstName} fell asleep before reading the reader's messages. Write the reply ${p.they} sends in the morning after reading them. ${p.They} can mention falling asleep, but there's no need to make a topic of it.`
 }
 
+/** On the morning after a night together, tells whoever shared it that they have parted since. `host` is whose room it was, none for the reader's own. */
+export function partedPrompt(contact: Contact, host: Contact | null): string {
+  const name = contact.firstName
+  return host === null ? `${name} woke up in the reader's room this morning, said goodbye and has gone home since.`
+    : host.firstName === name ? `The reader woke up in ${name}'s room this morning, said goodbye and has gone home since.`
+      : `The reader and ${name} woke up in ${host.firstName}'s room this morning, said goodbye and have each gone home since.`
+}
+
 /** The contact catches up after some time at home away from the phone. */
 export function awayTextPrompt(contact: Contact, time: TimeSlot): string {
   const p = pronounsOf(contact)

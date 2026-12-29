@@ -120,6 +120,7 @@ A Busy status for Bunnyboard, and a night in your room after the evening to text
   their own lines with their expression (five to seven between the two of them when two stayed),
   then the line where you part, where the stage turns to your room without them. The
   usual morning lines follow, then the normal landing. The night itself is not summed up again.
+- Text them that morning and they know you have gone home.
 - Their parting words are part of the morning's narration, not a scene: nothing more is counted for
   them, and the landing after is the ordinary one.
 
