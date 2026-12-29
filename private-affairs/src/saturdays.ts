@@ -262,8 +262,16 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
   if (seen.length) return [seen.includes(charId) ? `The reader has come out to see ${name} just now, and the two are together but for this moment.`
     : `The reader is out of town right now and not on campus, so the two cannot meet at the moment. ${name} only knows where the reader is, and with whom, if they are told.`]
   const next = nextFor(charId, date)
-  if (!waiting(next).includes(charId) || (next === date && time === 1)) return []
-  const { check } = relationships.read().away[charId]
+  const state = relationships.read()
+  if (!Object.hasOwn(state.away, charId)) return []
+  const { check, last, stand, misses = 0 } = state.away[charId]
+  if (!waiting(next).includes(charId)) {
+    // Still packing, or at the hospital, where the way to her is its own.
+    if (date <= last || hospitalStay(charId, date * 2 + time, state)) return []
+    const done = stand !== 'heart' && !(stand === 'seen' && misses < givesUp)
+    return [`${done ? `The reader and ${name} cannot meet any more` : `The reader and ${name} cannot meet for now`}: she lives out of town and never comes to Veridan, and ${done ? 'does not have the reader come out to her' : 'has the reader come out only on a Saturday she has asked them to herself, which is not one of the next few'}. Whatever the reader says and however ${name} feels about it, she invites them nowhere, says yes to no visit, date or meeting and names no day or place for one. Asked to, she turns it down in her own way. The two can still text, and ${done ? 'she may well be kind or forgive them in words, but that changes nothing about it' : 'she can say that she misses them'}.`]
+  }
+  if (next === date && time === 1) return []
   if (tooSoon(charId, date, time)) {
     return [`${name} texts ${next === date + 1 ? 'this evening' : 'on Friday evening'} to settle Saturday, the one day the reader can come out to see her. Until then she does not bring it up, and settles no time if the reader does.`]
   }

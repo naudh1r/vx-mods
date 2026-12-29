@@ -535,6 +535,7 @@ No model call is added. The player's own pregnancy is left as it was.
 - **Staying away.** Standing her up is remembered as the game has it for any plan, and she texts to ask why. A
   Saturday she asked for and did not get counts as missed. After three in a row with no text from the player in three weeks she
   gives up: she says so by text, and a relationship ends with it.
+  She still answers texts after that, but agrees to no visit, as none could take place. The same goes for anybody no Saturday is open for.
 - **Leaving her on her own** is letting her go, never saying goodbye, or having her give up. Her friends hear within four days, and
   whoever knows on campus that the player is the father within a week. They remember it, and insist on a condom until they
   have had it out. The Dean remembers too: one bad answer at a hearing is enough.

@@ -11,7 +11,7 @@ import { leavingNow } from '../src/away'
 import { reachOutPrompt } from '../src/expecting'
 import { settleTalk } from '../src/fallout'
 import { acceptsWithout } from '../src/habit'
-import { checkedUp, planLines, settleVisit, tripBlock, tripLines } from '../src/saturdays'
+import { checkedUp, planLines, settleVisit, tripBlock, tripLines, tripNote } from '../src/saturdays'
 import { id } from '../src/mod'
 import { changePreference, relationships } from '../src/preferences'
 import { settleSexes, sexOf } from '../src/sex'
@@ -231,6 +231,8 @@ it('gives up on a reader who neither comes nor writes for three Saturdays, with 
   settle()
   goodbye('over')
   expect(state().away.ann).toEqual({ last, stand: 'over', left: last })
+  // Nor can she say yes to a visit that no day is open for.
+  expect([tripNote(cast[0], last, 0), tripNote(cast[0], last + 1, 0), tripNote(cast[1], last + 1, 0)].map(lines => lines.length)).toEqual([0, 1, 0])
   expect([game().charInfo.ann.flags.isLover, game().charInfo.ann.left?.quiet, texts(last + 1)]).toEqual([false, true, undefined])
 })
 
