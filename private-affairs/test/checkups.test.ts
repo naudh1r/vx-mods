@@ -1,61 +1,105 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { asksAlong, askedAlong, checkUpIn, checkUpLines } from '../src/checkups'
+import { checkUpBooked, checkUpReport, checkUpTexts, keepCheckUps, nextCheckUp, settleCheckUps } from '../src/checkups'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
-import { READER_SPEAKER } from '@shared/types'
 import { reader } from '../src/conception'
 import { relationships } from '../src/preferences'
+import { stage } from '../src/stage'
 
-const now = vi.hoisted(() => ({ date: 60, time: 1, plan: undefined as string[] | undefined, classes: [] as number[], said: '', classCode: null as string | null, turns: 1, flags: { hadSex: true, blocked: false }, schedule: {} as Record<number, string> }))
+type Said = { sender: string; date: number; time: number }
+const now = vi.hoisted(() => ({ date: 60, time: 1, classes: [] as number[], shifts: [] as number[], sick: false, lover: false, messages: [] as Said[], schedule: {} as Record<number, string>, remembers: [] as string[] }))
 vi.mock('@vx/modkit/renderer', async () => ({
   ...await import('@game/packages/modkit/src/renderer/saveField'), ...await import('@game/packages/modkit/src/renderer/sceneField'),
-  conversation: () => undefined, rosterIds: () => ['ann'],
+  conversation: () => ({ messages: now.messages }), rosterIds: () => ['ann', 'bea'],
   clock: () => ({ date: now.date, time: now.time, season: 'fall' }),
-  gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }),
-  character: (charId: string) => ({ charId, firstName: 'Ann', lastName: 'Vale', gender: 'female' }),
-  characterInfo: () => ({ nameKnown: true, flags: now.flags, schedule: now.schedule, moodCycleOffset: 0 }),
-  readerCommitment: (date: number) => now.classes.includes(date % 7) ? { kind: 'class', name: 'X' } : now.plan ? { kind: 'plan', with: now.plan } : null,
-  scene: () => ({ classCode: now.classCode, lines: Array.from({ length: now.turns }, () => ({ speaker: READER_SPEAKER, text: now.said })) })
+  gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
+  character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female' }),
+  characterInfo: () => ({ nameKnown: true, flags: { hadSex: true, blocked: false, isLover: now.lover }, schedule: now.schedule, moodCycleOffset: 0 }),
+  readerCommitment: (date: number) => now.shifts.includes(date % 7) ? { kind: 'shift', employer: 'X' } : now.classes.includes(date % 7) ? { kind: 'class', name: 'X' } : null,
+  readerSick: () => now.sick, addMemory: (_id: string, _charId: string, { type }: { type: string }) => now.remembers.push(type), scene: () => null
 }))
 
 // 63 is a Monday.
-const evening = 62
-const put = (what: 'register' | 'hide') => relationships.set({ ...relationships.read(), visits: {}, away: {}, cases: {}, pregnancies: { ann: { since: 20, paused: 0, by: reader } }, told: { ann: '2/13' }, decisions: { ann: { what, along: 30, known: true } } })
-beforeEach(() => { useGameStore.setState({ playthroughId: 'x' }); Object.assign(now, { plan: undefined, classes: [], said: '', classCode: null, schedule: {}, turns: 1 }); put('register') })
+const friday = 60
+const put = (...who: string[]) => relationships.set({ ...relationships.read(), visits: {}, checks: {}, away: {}, cases: {},
+  pregnancies: Object.fromEntries(who.map(one => [one, { since: 20, paused: 0, by: reader }])), told: Object.fromEntries(who.map(one => [one, '2/13'])),
+  decisions: Object.fromEntries(who.map(one => [one, { what: 'register' as const, along: 30, known: true }])) })
+const next = (charId = 'ann') => nextCheckUp(charId, now.date)
+beforeEach(() => {
+  stage.set({ item: null })
+  useGameStore.setState({ playthroughId: 'x' })
+  Object.assign(now, { date: friday, time: 1, classes: [], shifts: [], sick: false, lover: false, messages: [], schedule: {}, remembers: [] })
+  put('ann')
+})
+/** Lives through the morning of her next one, and the evening after it. */
+function morning(came = false) {
+  Object.assign(now, { date: next()!, time: 0 })
+  stage.set({ item: null, ...(came ? { checkup: 'ann' } : {}) })
+  const before = { date: now.date, time: 0 } as never
+  const texts = checkUpTexts(now.date, 1, null)
+  const report = checkUpReport({ before, ledger: null } as never).map(line => line.status?.polarity)
+  settleCheckUps({ before, ledger: null })
+  stage.set({ item: null })
+  now.time = 1
+  return { texts: texts.map(({ about }) => about), report }
+}
 
-it('asks along to a check-up every four weeks, on a weekday morning both have free', () => {
-  expect([asksAlong(evening, 1), asksAlong(evening, 0), asksAlong(60, 1), asksAlong(61, 1)]).toEqual(['ann', undefined, undefined, undefined])
-  now.schedule = { 0: 'MATH1' }
-  expect([asksAlong(evening, 1), asksAlong(evening + 1, 1)]).toEqual([undefined, 'ann'])
-  now.schedule = {}
-  now.plan = ['bea']
-  expect(asksAlong(evening, 1)).toBeUndefined()
-  now.plan = undefined
-  expect(askedAlong('ann', evening, 1)).toBe(true)
-  expect([asksAlong(evening + 1, 1), asksAlong(evening + 27, 1), asksAlong(evening + 28, 1)]).toEqual([undefined, undefined, 'ann'])
-  put('hide')
-  expect(asksAlong(evening, 1)).toBeUndefined()
+it('sets a morning that suits both, then Saturday, then whichever costs least, and never one with a shift', () => {
+  const set = () => { put('ann'); keepCheckUps(now.date, 1); return next()! % 7 }
+  expect(set()).toBe(0)
+  now.classes = [0, 1, 2, 3, 4]
+  expect(set()).toBe(5)
+  now.shifts = [5]
+  now.schedule = { 0: 'A', 2: 'A', 4: 'A', 8: 'A' }
+  expect(set()).toBe(3)
+  now.shifts = [0, 1, 2, 3, 4, 5]
+  put('ann')
+  keepCheckUps(now.date, 1)
+  expect(next()).toBeUndefined()
 })
 
-it('asks for a morning the reader has class where the two have none in common, and plays it once they come', () => {
-  // She is free on Thursdays alone, and the reader never is on one.
-  now.schedule = { 0: 'A', 2: 'A', 4: 'A', 8: 'A' }
-  now.classes = [1, 2, 3]
-  expect([0, 1, 2, 3, 4].filter(day => asksAlong(evening + day, 1))).toEqual([3])
-  now.schedule = { 0: 'A', 2: 'A', 4: 'A', 6: 'A', 8: 'A' }
-  expect([0, 1, 2, 3, 4].filter(day => asksAlong(evening + day, 1))).toEqual([0, 4])
-  now.schedule = { 0: 'A', 2: 'A', 4: 'A', 8: 'A' }
-  askedAlong('ann', evening + 3, 1)
-  const plays = (said: string, classCode: string | null = null) => { Object.assign(now, { said, classCode }); return checkUpIn(['ann'], evening + 4, 0) }
-  now.turns = 0
-  expect([checkUpIn(['ann'], evening + 4, 0, 'Check-up with Ann'), checkUpIn(['ann'], evening + 4, 0, 'Coffee')]).toEqual(['ann', undefined])
-  now.turns = 1
-  expect([plays('Go to the check-up with Ann'), plays('Attend class', 'X'), plays('Get coffee')]).toEqual(['ann', undefined, undefined])
+it('comes back every two weeks, never with two on one morning or on one the Dean has taken', () => {
+  put('ann', 'bea')
+  keepCheckUps(now.date, 1)
+  expect([next('ann'), next('bea')]).toEqual([63, 64])
+  morning(true)
+  expect(next('ann')).toBe(77)
+  const state = relationships.read()
+  relationships.set({ ...state, cases: { bea: { until: 60, hearing: 77, letters: [{ kind: 'notice', on: 63 }] } } })
+  keepCheckUps(now.date, 1)
+  expect(next('ann')).toBe(78)
+  expect([checkUpBooked(78, 0)?.with, checkUpBooked(78, 1), checkUpBooked(77, 0)]).toEqual([['ann'], undefined, undefined])
 })
 
-it('plays a check-up only where the reader came for it', () => {
-  askedAlong('ann', evening, 1)
-  expect(checkUpIn(['ann'], evening + 1, 0)).toBeUndefined()
-  now.plan = ['ann']
-  expect([checkUpIn(['ann'], evening + 1, 0), checkUpIn(['ann'], evening + 1, 1), checkUpIn(['bea'], evening + 1, 0)]).toEqual(['ann', undefined, undefined])
-  expect([1, 2, 3, 4].map(turns => { now.turns = turns; return checkUpLines(['ann'], evening + 1, 0).length })).toEqual([1, 1, 1, 0])
+it('counts a missed one, has her say so that evening, and takes a strike back for coming', () => {
+  keepCheckUps(now.date, 1)
+  const first = morning()
+  expect([first.texts.length, first.report, relationships.read().checks.ann.strikes]).toEqual([1, ['negative'], 1])
+  // Whoever could not text says it later, and once.
+  expect(checkUpTexts(now.date + 1, 0, null)).toHaveLength(1)
+  now.messages = [{ sender: 'contact', date: now.date, time: 1 }]
+  expect(checkUpTexts(now.date + 1, 0, null)).toHaveLength(0)
+  expect(morning(true).report).toEqual(['positive'])
+  expect(relationships.read().checks.ann.strikes).toBeUndefined()
+  now.sick = true
+  expect([morning().texts, relationships.read().checks.ann.strikes, now.remembers]).toEqual([[], undefined, ['disliked']])
+})
+
+it('is done with the reader after the third, but for a lover who relents', () => {
+  keepCheckUps(now.date, 1)
+  morning(); morning()
+  expect(morning().texts).toHaveLength(1)
+  expect([next(), now.remembers]).toEqual([undefined, ['disliked', 'hated', 'hated']])
+  now.date += 7
+  keepCheckUps(now.date, 1)
+  expect(next()).toBeUndefined()
+  now.lover = true
+  keepCheckUps(now.date, 1)
+  keepCheckUps(now.date, 1)
+  expect([next() !== undefined, relationships.read().checks.ann.strikes]).toEqual([true, 2])
+})
+
+it('keeps the one a save from before had asked the reader along to', () => {
+  relationships.set({ ...relationships.read(), visits: { ann: 64 - 20 } })
+  keepCheckUps(now.date, 1)
+  expect(next()).toBe(64)
 })

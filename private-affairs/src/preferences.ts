@@ -154,8 +154,10 @@ export type State = {
   rewrites: Record<string, Rewrite>
   /** How many days along she was when she agreed to get checked. */
   checkups: Record<string, number>
-  /** How many days along she is at the latest check-up she asked the reader along to. */
+  /** How many days along she was at her latest check-up. */
   visits: Record<string, number>
+  /** Where the check-ups the reader is expected at stand with each of them. */
+  checks: Record<string, Checks>
   /** The half-day of her latest text meant to tell him. */
   texted: Record<string, number>
   test?: { date: number; positive: boolean }
@@ -187,6 +189,17 @@ export type State = {
   overrides: Record<string, Preference>
   disclosed: Record<string, Preference>
   last: Record<string, string>
+}
+
+/**
+ * Counted in days along: the `next` check-up, the latest one the reader `missed`, and the one after
+ * which it was `over`. `strikes` is how many missed ones stand against them.
+ */
+export type Checks = { next?: number; missed?: number; over?: number; strikes?: number }
+function checksOf(v: unknown): v is Checks {
+  if (!v || typeof v !== 'object') return false
+  const { next, missed, over, strikes } = v as Checks
+  return [next, missed, over, strikes].every(optional)
 }
 
 export type What = 'register' | 'hide' | 'end'
@@ -367,7 +380,7 @@ function overBreak(state: State): State {
   const last = own && !knew('@reader') ? state.endings['@reader'] : undefined
   return {
     ...state,
-    pregnancies: left(state.pregnancies), told: left(state.told), toldAt: left(state.toldAt), decisions: left(state.decisions), checkups: left(state.checkups), visits: left(state.visits), rumors: left(state.rumors),
+    pregnancies: left(state.pregnancies), told: left(state.told), toldAt: left(state.toldAt), decisions: left(state.decisions), checkups: left(state.checkups), visits: left(state.visits), checks: left(state.checks), rumors: left(state.rumors),
     endings: { ...state.endings, ...Object.fromEntries(over.map(([key]) => [key, { how: 'over' as const, date: '', knew: knew(key), known: true, ...(key === '@reader' ? { by: state.pregnancies[key].by } : {}) }])), ...(last ? { '@reader': last } : {}) },
     closing: [...state.closing, ...[...gone].filter(knew)],
     ...(own ? { ...(last ? {} : { heard: {} }), known: undefined, learned: undefined, appointment: undefined } : {})
@@ -382,7 +395,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -399,6 +412,7 @@ export const relationships = saveField<State>(id, {
       rewrites: entries(data.rewrites, rewrite),
       checkups: ofPregnant(entries(data.checkups, (v): v is number => Number.isSafeInteger(v))),
       visits: ofPregnant(entries(data.visits, (v): v is number => Number.isSafeInteger(v))),
+      checks: ofPregnant(entries(data.checks, checksOf)),
       texted: entries(data.texted, (v): v is number => Number.isSafeInteger(v)),
       toldAt: ofPregnant(entries(data.toldAt, (v): v is number => Number.isSafeInteger(v))),
       decisions: ofPregnant(entries(data.decisions, decision)),
@@ -456,6 +470,8 @@ export const relationships = saveField<State>(id, {
     endings: Object.fromEntries(Object.entries(state.endings).map(([key, e]) => [key, e.on === undefined ? e : { ...e, on: e.on - back }])),
     rumors: Object.fromEntries(Object.entries(state.rumors).map(([key, r]) => [key, { ...r, ...(r.out === undefined ? {} : { out: r.out - back }),
       who: Object.fromEntries(Object.entries(r.who).map(([one, k]) => [one, { ...k, on: k.on - back }])) }])),
+    // A new semester brings new mornings, and what was missed stands.
+    checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
     // The office starts over with the semester, but for whom it has told to leave.
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),

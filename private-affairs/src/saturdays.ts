@@ -15,7 +15,7 @@ export const lastSaturday = 117
 export const givesUp = 3
 const silence = 21
 /** Days between two check-ups, and how early one is brought forward to share another's. */
-const checkEvery = 28
+export const checkEvery = 28
 const checkShared = 14
 
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
@@ -270,7 +270,7 @@ export function askPlace(request: StructuredRequest, npc: Character, date: numbe
   const next = saturdayFrom(date)
   const shared = sayShared(request, npc, date, time, text)
   // Her own is on campus, and the talk is of that one.
-  if (checkUpNote(npc.charId, date, time).length) return shared
+  if (checkUpNote(npc.charId, date, time, text).length) return shared
   const said = { ...shared, user: [shared.user, ...hospitalLines(text, false)].join('\n') }
   const { away } = relationships.read()
   if (!placed.test(text) || (next === date && time === 1 && !visiting().length) || !Object.values(away).some(({ check }) => check === next)) return said

@@ -370,10 +370,14 @@ the registration. Ending it is a visit that stands there too, on any morning aft
 before. The player tells the father, or anybody else, in their own words in a scene or a DM. The profile lists who knows.
 
 **An NPC's.** It is hers to decide. What she says in a DM or alone with the player in a scene settles it,
-and one who only means to keep it hidden may still change her mind. One who has registered and said so asks the player along to a check-up at
-Student Health every four weeks, by text on the evening before a weekday morning both have free. In a week without one she picks
-a morning the player has class, or failing that one she has to skip something herself, and says so; never one with a shift or a plan. A yes puts it on the calendar, and it plays from
-the waiting room to the exam room and out, with one doctor of its own; without one she goes alone. Ten days after telling the player she
+and one who only means to keep it hidden may still change her mind. One who has registered and said so has a check-up at
+Student Health about every two weeks, and the player is expected at it as at a shift: it is on the calendar as soon as it is set (`readerBooked`), nobody
+invites the player out then, no plan can be moved onto it, and the landing of that morning reads **CHECK-UP**. It goes on a weekday morning both have free, or else on a Saturday,
+or else on one the player has class or she has to skip something herself; never on one with a shift, a plan, another's check-up, a hearing, a DNA sample or
+somebody out of town to visit. It moves if one of the Dean's does come to fall on it. She reminds the player the evening before, and the scene is an ordinary one, with one doctor of its own.
+Missing one is a strike unless the player has a cold, and she texts about it that evening, in the opening's own call, or at the next landing she can. Coming takes a strike
+back. After the third she ends things, or goes without the player if they are no couple; what her text says is read by the game's own bookkeeping. A lover who is still there a week
+later gives them another chance, on two strikes. The Dean's hearings are on the calendar too. Ten days after telling the player she
 settles it herself, two weeks after finding out if she has not told (three where she means to and has the player's number), and then says so in person, by DM or
 by texting first. Ending it takes until the next day. One who never told the player shows nothing.
 

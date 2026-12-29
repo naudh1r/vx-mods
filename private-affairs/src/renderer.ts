@@ -1,4 +1,4 @@
-import { checkUpLines, checkUpNote, checkUpPlans, seenFirst } from './checkups'
+import { askCheckUp, checkUpBlock, checkUpBooked, checkUpIn, checkUpLines, checkUpNote, checkUpRow, keepCheckUps, noteCheckUp } from './checkups'
 import { examRoom, hospitalLines, waitingRoom } from './hospital'
 import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from './Items'
 import { clinic, clinicExam, clinicLines, relaxRows } from './clinic'
@@ -14,7 +14,7 @@ import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPer
 import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
 import { LetterOpener, LetterPanel, MailPanel, MailTool } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
-import { cutNotes, exercisedStats, fileFeedPost, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, settleSceneStats as heartAtHearing, slotExpels } from './hearing'
+import { cutNotes, exercisedStats, fileFeedPost, hearingBooked, hearingPanel, hearingRow, office, openingBlock, replyLanded, sceneRequest, sceneStaging, settleSceneStats as heartAtHearing, slotExpels } from './hearing'
 import { DeanAtDesk, HearingPanel } from './HearingPanel'
 import { askNow, awayBlock, awayLines, awayNote, goodbyeLines, goodbyePanel, goesToo } from './away'
 import { askFallout, falloutLines } from './fallout'
@@ -77,7 +77,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
   const request = letAsk(asked, asksNow())
   const last = farewellRequest(request, input.date, input.time)
   if (last) return last
-  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + sampleBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger)
+  const block = letterBlock(input.date, input.time) + openingBlock(input.date, input.time) + sampleBlock(input.date, input.time) + awayBlock(input.date, input.time) + tripBlock(input.date, input.time, ledger) + checkUpBlock(input.date, input.time, ledger, [...input.askers, ...(input.owedReplies ?? [])].map(one => one.character.charId))
   if (!block) return request
   const at = request.user.lastIndexOf('YOUR TURN')
   return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}` }
@@ -113,10 +113,12 @@ registerHooks(id, {
     if (!now) return
     mendPregnancies(now.season)
     keepSaturday(now.date)
+    keepCheckUps(now.date, now.time)
   },
   profileTab: playerTab,
   botContact: studentHealth,
-  relaxRows: ctx => [...hearingRow(ctx), ...sampleRow(ctx), ...relaxRows!(ctx)],
+  readerBooked: ({ date, time }) => hearingBooked(date, time) ?? checkUpBooked(date, time) ?? false,
+  relaxRows: ctx => [...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
@@ -125,8 +127,8 @@ registerHooks(id, {
   hangoutCheck,
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel },
   landingStatus: BodyStatus,
-  requests: { dm: (request, ctx) => askPlace(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : seenFirst(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date, ctx.state.time, ctx.query), 'slot-intro': introRequest },
+  requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
+    ledger: (request, ctx) => askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false)))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   afterReachOut,
@@ -148,6 +150,7 @@ registerHooks(id, {
         const away = !state.createdScene && isTrip(cast.map(one => one.charId), state.date)
         if (away) lines.push(...tripLines(cast.map(one => one.charId), state.date, state.time))
         else if (!state.createdScene) lines.push(...checkUpLines(cast.map(one => one.charId), state.date, state.time, query))
+        if (cast.length === 1 && !state.createdScene && checkUpIn([cast[0].charId], state.date, state.time, query) === undefined) lines.push(...checkUpNote(cast[0].charId, state.date, 1, query))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
         if (cast.length && (lines.length || intimate.test(query))) {
           lines.push(supply(state.itemCounts))
@@ -173,9 +176,9 @@ registerHooks(id, {
       }
     },
     'slot-reach-outs': reachOutPrompt,
-    'text-ledger': { lines: ({ charKeys }) => [...planLines(charKeys), ...checkUpPlans(charKeys)] },
+    'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
     'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
-    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time), ...checkUpNote(character.charId, state.date, state.time)] }
+    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

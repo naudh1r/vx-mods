@@ -1,6 +1,6 @@
 import { formatShortGameDate } from '@vx/modkit/renderer'
 import type { Season } from '@vx/modkit/shared'
-import { checkEvery, lastMorning } from './checkups'
+import { nextCheckUp, strikesOut } from './checkups'
 import { writtenOut } from './dates'
 import { Face } from './Face'
 import { hospital } from './hospital'
@@ -8,7 +8,7 @@ import { longDate } from './letters'
 import type { State, What } from './preferences'
 import { testStatus } from './proof'
 import { knowers } from './rumors'
-import { lastSaturday } from './saturdays'
+import { checkEvery, lastSaturday } from './saturdays'
 
 /** How many days a pregnancy takes from the day it began. */
 const term = 266
@@ -17,13 +17,19 @@ const tags: Record<What, string> = { register: 'Registered', hide: 'Not register
 /** When she was last seen by a doctor and when she is next, as far as the reader goes along. */
 function checkUps(charId: string, along: number, registered: boolean, now: { date: number; season: Season }, state: State): string | undefined {
   const away = Object.hasOwn(state.away, charId) ? state.away[charId] : undefined
-  if (away ? away.stand !== 'heart' && away.stand !== 'seen' : !registered) return undefined
-  const last = away ? away.check : Object.hasOwn(state.visits, charId) ? now.date - along + state.visits[charId] : undefined
-  const place = away ? hospital : 'Student Health'
-  if (last === undefined) return `At ${place}, and she’ll ask you along`
-  if (last >= now.date) return `At ${place} on ${longDate(last, now.season)}`
+  if (!away) {
+    if (!registered) return undefined
+    if (state.checks[charId]?.over !== undefined) return 'At Student Health, and she goes without you'
+    const next = nextCheckUp(charId, now.date, state)
+    return `At Student Health${next !== undefined && next >= now.date ? `, next on ${longDate(next, now.season)}`
+      : Object.hasOwn(state.visits, charId) ? `, last on ${longDate(now.date - along + state.visits[charId], now.season)}` : ''}`
+  }
+  if (away.stand !== 'heart' && away.stand !== 'seen') return undefined
+  const last = away.check
+  if (last === undefined) return `At ${hospital}, and she’ll ask you along`
+  if (last >= now.date) return `At ${hospital} on ${longDate(last, now.season)}`
   const next = last + checkEvery
-  return `At ${place}, last on ${longDate(last, now.season)}${next > now.date && next <= (away ? lastSaturday : lastMorning - 1) ? `, next around ${formatShortGameDate(next, now.season)}` : ''}`
+  return `At ${hospital}, last on ${longDate(last, now.season)}${next > now.date && next <= lastSaturday ? `, next around ${formatShortGameDate(next, now.season)}` : ''}`
 }
 
 /** Her pregnancy as far as the reader knows of it. */
@@ -36,8 +42,9 @@ export function Expecting({ charId, along, told, what, now, state }: {
   const dna = own?.test?.told ? 'Called off, as you owned up to the Dean' : test && (test[0] === 'DNA test by' ? `Your sample is due by ${longDate(test[1], now.season)}`
     : test[0] === 'Result' ? `The result comes on ${longDate(test[1], now.season)}` : `Second hearing on ${longDate(test[1], now.season)}`)
   const seen = checkUps(charId, along, what === 'register', now, state)
-  const others = knowers(charId, state)
   const away = Object.hasOwn(state.away, charId)
+  const strikes = seen && !away ? state.checks[charId]?.strikes : undefined
+  const others = knowers(charId, state)
   return (
     <div className="vu-contact-field pa-expecting">
       <h4 className="vu-contact-sub">Pregnancy</h4>
@@ -54,6 +61,7 @@ export function Expecting({ charId, along, told, what, now, state }: {
       <dl>
         <dt>Told you</dt><dd>{writtenOut(told, now)}</dd>
         {seen && <><dt>Check-ups</dt><dd>{seen}</dd></>}
+        {!!strikes && <><dt>Strikes</dt><dd>{strikes} of {strikesOut}</dd></>}
         {dna && <><dt>DNA test</dt><dd>{dna}</dd></>}
         {others.length > 0 && <><dt>Also knows</dt><dd className="pa-faces">{others.map(one => <Face key={one} charId={one} />)}</dd></>}
       </dl>

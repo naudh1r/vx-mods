@@ -1,4 +1,5 @@
 import { settleAway } from './away'
+import { settleCheckUps } from './checkups'
 import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
 import { keepSaturday } from './saturdays'
@@ -310,6 +311,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
   spreadRumors(ctx)
   settleCases(ctx)
+  settleCheckUps(ctx)
 }
 
 function settleSlot(ctx: SlotSettled) {

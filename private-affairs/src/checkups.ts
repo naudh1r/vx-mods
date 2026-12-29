@@ -1,132 +1,292 @@
-import { character, characterInfo, clock, readerCommitment, scene } from '@vx/modkit/renderer'
-import { charKeyOf, READER_SPEAKER, type StructuredRequest } from '@vx/modkit/shared'
+import { addMemory, character, characterInfo, clock, conversation, readerCommitment, readerSick, scene, startStagedScene, type ReaderAppointment, type RelaxRow, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { READER_SPEAKER, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { clinic, clinicExam } from './clinic'
 import { daysAlong } from './conception'
 import { expecting } from './expecting'
-import { relationships, type State } from './preferences'
+import { hearingDay, longDate } from './letters'
+import { id } from './mod'
+import { relationships, type Checks, type State } from './preferences'
 import { calledFor, sampleDue } from './proof'
+import { waiting } from './saturdays'
+import { stage } from './stage'
 
-/** Check-ups at Student Health of whoever carries the reader's child and is still at the university. */
+/**
+ * Check-ups at Student Health of whoever carries the reader's child and is still at the university:
+ * the mornings they are on, which the reader has to keep as they do a shift, and what missing one costs.
+ */
 
-export const checkEvery = 28
+/** Days from one check-up to the next, give or take three for a better morning. */
+export const checkEvery = 14
+const give = 3
+/** Days between registering and the first. */
+const ahead = 3
+/** Missed ones it takes for her to be done with the reader. */
+export const strikesOut = 3
+/** Days a lover who is still there after that takes to have the reader along again. */
+const relents = 7
 // From when the finals fill everybody's mornings.
-export const lastMorning = 112
-const springBreak = [47, 55] as const
+const lastMorning = 112
 
+const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'Somebody'
+const nth = ['', 'first', 'second', 'third']
 export const doctor = 'Dr. Marchetti, a careful, soft-spoken woman in her forties who goes by the book, never speaks of another patient and lets a long look say the rest'
+
+const own = (charId: string, state: State): Checks => has(state.checks, charId) ? state.checks[charId] : {}
+function put(charId: string, checks: Checks, more: Partial<State> = {}) {
+  const state = relationships.read()
+  relationships.set({ ...state, ...more, checks: { ...state.checks, [charId]: checks } })
+}
 
 /** Whether she has registered, and both she and the reader know where the other stands. */
 function registered(charId: string, date: number, state: State): boolean {
-  const own = Object.hasOwn(state.decisions, charId) ? state.decisions[charId] : undefined
-  return own?.what === 'register' && own.known && !Object.hasOwn(state.away, charId) && expecting(charId, date, state)?.stage === 'told'
-}
-
-/** Whether her check-up is on `date`, once she has asked the reader along. */
-export function checkUpOn(charId: string, date: number, state: State = relationships.read()): boolean {
-  return Object.hasOwn(state.visits, charId) && state.visits[charId] === daysAlong(state, charId, date) && registered(charId, date, state)
-}
-
-/** Whether she has a class or a shift on a morning. */
-function busy(charId: string, date: number): boolean {
+  const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
   const info = characterInfo(charId)
-  const slot = date % 7 * 2
-  return !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
+  return decision?.what === 'register' && decision.known && !has(state.away, charId) && expecting(charId, date, state)?.stage === 'told'
+    && !!info?.nameKnown && !info.flags.blocked
 }
 
-/** How many mornings she looks ahead for a better one. */
-const week = 7
-
-/** What a check-up on the morning of `date` costs: nothing, the reader's class, whatever she has then, or both. Undefined where there can be none. */
-function cost(charId: string, date: number, state: State): number | undefined {
-  if (date % 7 > 4 || date >= lastMorning) return undefined
-  if (clock()?.season === 'spring' && date >= springBreak[0] && date < springBreak[1]) return undefined
-  if (sampleDue(date, state) || Object.values(state.cases).some(own => calledFor(own) === date)) return undefined
-  // A class can be missed. A shift and a plan with somebody else are not hers to ask for.
-  const reader = readerCommitment(date, 0)
-  return reader && reader.kind !== 'class' ? undefined : (reader ? 1 : 0) + (busy(charId, date) ? 2 : 0)
+/** The day of her next check-up, counted from `date`, where one is set. */
+export function nextCheckUp(charId: string, date: number, state: State = relationships.read()): number | undefined {
+  const { next } = own(charId, state)
+  const along = next === undefined || !registered(charId, date, state) ? undefined : daysAlong(state, charId, date)
+  return along === undefined ? undefined : date - along + next!
 }
 
-/** Who asks the reader along to a check-up tomorrow morning, where no other of the week costs the two less: one at a time, whoever has waited longest. */
-export function asksAlong(date: number, time: number, state: State = relationships.read()): string | undefined {
-  if (time !== 1) return undefined
-  const next = date + 1
-  const since = (charId: string) => (daysAlong(state, charId, next) ?? 0) - (Object.hasOwn(state.visits, charId) ? state.visits[charId] : state.decisions[charId].along - checkEvery + 2)
-  return Object.keys(state.decisions).filter(charId => {
-    const info = characterInfo(charId)
-    if (!registered(charId, date, state) || !info?.nameKnown || info.flags.blocked || since(charId) < checkEvery) return false
-    const costs = Array.from({ length: week }, (_, i) => cost(charId, next + i, state))
-    return costs[0] !== undefined && costs.every(one => one === undefined || one >= costs[0]!)
-  }).sort((a, b) => since(b) - since(a))[0]
-}
+/** Whose check-up is on `on`, as things stand on `date`. */
+const whoseOn = (on: number, date: number, state: State): string | undefined =>
+  Object.keys(state.checks).find(charId => nextCheckUp(charId, date, state) === on)
 
-/** What she texts the reader about it. */
-export function about(charId: string, date: number): string {
-  const between = [readerCommitment(date + 1, 0) ? 'the reader has a class then' : '', busy(charId, date + 1) ? 'she would have to be elsewhere herself and is skipping it' : ''].filter(Boolean).join(' and ')
-  return `asking the reader to come along to a check-up for the baby at Student Health tomorrow morning, as she would rather not sit there alone${between ? `. She knows that ${between}, but it is the only morning, so she asks all the same and leaves it to the reader` : ''}`
-}
+/** Whether the reader is wanted elsewhere on a morning, by the Dean, for a sample or by whoever lives out of town. */
+const taken = (on: number, state: State) =>
+  sampleDue(on, state) !== undefined || Object.values(state.cases).some(one => calledFor(one) === on) || waiting(on, state).length > 0
 
-/** Files that she has asked, once her text has landed; whether it was that text. */
-export function askedAlong(charId: string, date: number, time: number): boolean {
-  const state = relationships.read()
-  if (asksAlong(date, time, state) !== charId) return false
-  relationships.set({ ...state, visits: { ...state.visits, [charId]: daysAlong(state, charId, date + 1)! } })
-  return true
-}
-
-/** What a text with her is told between her asking and the visit. */
-export function checkUpNote(charId: string, date: number, time: number): string[] {
-  const today = time === 0 && checkUpOn(charId, date)
-  if (!today && !(time === 1 && checkUpOn(charId, date + 1))) return []
-  const name = nameOf(charId)
-  return [`${name} has a check-up for the baby at Student Health ${today ? 'this morning' : 'tomorrow morning'}, with ${doctor.split(',')[0]}, and has asked the reader along. The time is not hers to move. ${today ? '' : 'Once the reader says yes, she says it back in plain words, like "tomorrow morning then". '}If they cannot make it, she goes alone and takes that as she really would.`]
-}
-
-/** What the bookkeeping of an evening's texts is told of a check-up the next morning. */
-export function checkUpPlans(charKeys: readonly string[]): string[] {
+/** What a check-up on the morning of `on` costs the two, the lower the better, or undefined where there can be none. */
+function cost(charId: string, on: number, state: State): number | undefined {
   const now = clock()
-  if (now?.time !== 1) return []
-  return Object.keys(relationships.read().visits).filter(charId => {
-    const npc = character(charId)
-    return !!npc && charKeys.includes(charKeyOf(npc.firstName, npc.lastName)) && checkUpOn(charId, now.date + 1)
-  }).map(charId => `PLANS counts the reader saying yes to ${nameOf(charId)}'s check-up tomorrow, in the day slot. Title it "Check-up with ${nameOf(charId)}", and have its description say it is at Student Health.`)
+  const saturday = on % 7 === 5
+  if (!now || on >= lastMorning || taken(on, state) || (!saturday && hearingDay(on, now.season) !== on)) return undefined
+  const info = characterInfo(charId)
+  const slot = on % 7 * 2
+  const hers = !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
+  const reader = readerCommitment(on, 0)
+  // A class can be missed. A shift and a plan with somebody else are not hers to ask for.
+  if (reader && reader.kind !== 'class') return undefined
+  if (saturday) return hers || reader ? undefined : 1
+  return reader ? hers ? 4 : 2 : hers ? 3 : 0
 }
 
-/** Whose check-up the scene being played is, where the reader came for it. */
-export function checkUpIn(cast: readonly string[], date: number, time: number, query = ''): string | undefined {
-  const charId = time === 0 ? cast.find(one => checkUpOn(one, date)) : undefined
-  const has = charId && readerCommitment(date, 0)
-  if (!has) return undefined
-  if (has.kind === 'plan') return has.with.includes(charId) ? charId : undefined
-  // A class is named before any plan beside it, so what the reader set out to do tells the two apart: the scene's first line, or the one about to open it.
-  const [first] = (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER)
-  return has.kind === 'class' && !scene()?.classCode && /\b(?:check-?ups?|student health)\b/i.test(first?.text ?? query) ? charId : undefined
+/** The morning her next check-up goes on: of the week around when it is due, the one that costs least, and of those the nearest. */
+function pick(charId: string, date: number, state: State): number | undefined {
+  const along = daysAlong(state, charId, date)!
+  const last = has(state.visits, charId) ? date - along + state.visits[charId] : undefined
+  const due = last === undefined ? date + ahead : last + checkEvery
+  const from = last === undefined ? due : Math.max(date + 2, due - give)
+  const others = Object.keys(state.checks).filter(one => one !== charId).map(one => nextCheckUp(one, date, state))
+  return Array.from({ length: 7 }, (_, i) => from + i)
+    .flatMap(on => { const costs = others.includes(on) ? undefined : cost(charId, on, state); return costs === undefined ? [] : [{ on, costs }] })
+    .sort((a, b) => a.costs - b.costs || Math.abs(a.on - due) - Math.abs(b.on - due))[0]?.on
 }
 
-/** How many turns the reader has had in this scene since the one that began it. */
-const turnsIn = () => Math.max(0, (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).length - 1)
+/** Sets a morning for everybody who has none, and another where the reader has come to be wanted elsewhere on it. */
+export function keepCheckUps(date: number, time: number) {
+  for (const charId of Object.keys(relationships.read().decisions)) {
+    const state = relationships.read()
+    if (!registered(charId, date, state)) continue
+    const along = daysAlong(state, charId, date)!
+    const checks = own(charId, state)
+    if (checks.over !== undefined) {
+      if (!characterInfo(charId)?.flags.isLover || along < checks.over + relents) continue
+      const { over: _over, ...rest } = checks
+      put(charId, { ...rest, strikes: strikesOut - 1 })
+      continue
+    }
+    // A save from before they were set ahead holds the one she has asked the reader along to.
+    const asked = checks.next === undefined && has(state.visits, charId) && (state.visits[charId] > along || (time === 0 && state.visits[charId] === along)) ? state.visits[charId] : undefined
+    const next = checks.next ?? asked
+    const on = next === undefined ? undefined : date - along + next
+    if (next !== undefined && (next > along || (next === along && time === 0)) && !taken(on!, state)) {
+      if (asked !== undefined) put(charId, { ...checks, next: asked })
+      continue
+    }
+    const set = pick(charId, date, asked === undefined ? state : { ...state, visits: Object.fromEntries(Object.entries(state.visits).filter(([one]) => one !== charId)) })
+    if (set === undefined && checks.next === undefined) continue
+    const { next: _next, ...rest } = checks
+    put(charId, set === undefined ? rest : { ...rest, next: along + set - date })
+  }
+}
 
-/** What the reply about to be written plays of a check-up: the waiting room, the exam room, and out again. */
-export function checkUpLines(cast: readonly string[], date: number, time: number, query = ''): string[] {
-  const charId = checkUpIn(cast, date, time, query)
-  const turn = turnsIn()
-  if (!charId || turn > 2) return []
+/** What the reader's own calendar holds of them. */
+export function checkUpBooked(on: number, time: number): ReaderAppointment | undefined {
+  const now = clock()
+  const charId = now && time === 0 && on >= now.date ? whoseOn(on, now.date, relationships.read()) : undefined
+  return charId === undefined ? undefined
+    : { title: `Check-up with ${nameOf(charId)}`, text: `${nameOf(charId)} has a check-up for the baby at Student Health and wants you there.`, with: [charId] }
+}
+
+/** The way there, on the landing of its morning. */
+export function checkUpRow({ date, time }: { date: number; time: number }): RelaxRow[] {
+  const charId = time === 0 ? whoseOn(date, date, relationships.read()) : undefined
+  if (charId === undefined) return []
   const name = nameOf(charId)
-  const others = cast.filter(one => one !== charId).map(nameOf).join(' and ')
-  const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
-  const staff = `The doctor is ${doctor}. Doctors have no character key, so narration tells what they do and quotes what they say.`
-  const well = 'All is well. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.'
-  return [turn === 0
-    ? `This reply plays in the waiting room of Student Health, on the ${clinic.name} background. ${name} has a check-up for the pregnancy this morning and has asked the reader along. The two wait together, and she takes the waiting as she really would. Nobody is called in yet. ${stop}`
-    : turn === 1
-      ? `The doctor comes to the door and calls ${name} in, and the reader goes with her into the exam room, on the ${clinicExam.name} background from that line on. ${others ? `${others} stays behind in the waiting room, and nobody says in front of anybody who does not know what the visit is for. ` : ''}${staff} Put the reader in the middle of the visit: have the doctor ask ${name} how she has been, answer what the two want to know, and turn to the reader too, with a question or something to do for her. ${well} ${stop}`
-      : `The visit comes to its end, and ${name} and the reader step back out to the waiting room, on the ${clinic.name} background. ${staff} The doctor has one parting remark for the reader about the next check-up, in four weeks. Then the two have what is left of the morning, wherever they take it.`]
+  return [{
+    label: `Go to ${name}’s check-up`, due: 'CHECK-UP', opens: true,
+    onPick: () => {
+      startStagedScene(id, [charId], `I go to Student Health with ${name} for her check-up.`, () => { stage.set({ item: null, checkup: charId }) },
+        () => { const now = clock(); return now?.time === 0 && nextCheckUp(charId, now.date) === now.date })
+        .catch(error => console.warn('[private-affairs] going to the check-up failed:', error))
+    }
+  }]
 }
 
-/** Keeps a check-up from ending before she has been seen. */
-export function seenFirst<T extends StructuredRequest>(request: T, cast: readonly string[], date: number, time: number, query = ''): T {
-  const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
-  if (!checkUpIn(cast, date, time, query) || turnsIn() >= 2 || !properties || !('end_scene' in properties)) return request
-  const { end_scene: _end, ...rest } = properties
-  return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
+const topic = /\b(?:check[ -]?ups?|student health|clinic|doctor|appointments?|ultrasounds?|scans?)\b/i
+
+/** Whose check-up the scene being played is: the reader went there for it, or has come to speak of it with her that morning. */
+export function checkUpIn(cast: readonly string[], date: number, time: number, query = ''): string | undefined {
+  const charId = time === 0 ? whoseOn(date, date, relationships.read()) : undefined
+  if (charId === undefined || !cast.includes(charId)) return undefined
+  if (stage.read().checkup === charId) return charId
+  const said = (scene()?.lines ?? []).filter(line => line.speaker === READER_SPEAKER).map(line => line.text)
+  return [...said, query].some(text => topic.test(text)) ? charId : undefined
+}
+
+const missedSoFar = (strikes: number) => strikes ? ` The reader has missed ${strikes === 1 ? 'one' : 'two'} of her check-ups, and she has not forgotten it.` : ''
+
+/** What a scene on the morning of a check-up is told. */
+export function checkUpLines(cast: readonly string[], date: number, time: number, query = ''): string[] {
+  const state = relationships.read()
+  const charId = time === 0 ? whoseOn(date, date, state) : undefined
+  if (charId === undefined) return []
+  const name = nameOf(charId)
+  if (!cast.includes(charId)) return [`${name} is at Student Health this morning and nowhere else, so she does not turn up in this scene.`]
+  const strikes = own(charId, state).strikes ?? 0
+  if (checkUpIn(cast, date, time, query) === undefined) {
+    return [`${name} has a check-up for the baby at Student Health this morning, and expects the reader to come along. The time is not hers to move.${missedSoFar(strikes)}`]
+  }
+  const others = cast.filter(one => one !== charId).map(nameOf).join(' and ')
+  return [`${stage.read().checkup === charId ? `This scene is ${name}'s check-up for the pregnancy at Student Health, and it begins in the waiting room.` : `${name} has her check-up for the pregnancy at Student Health this morning.`} She is in week ${expecting(charId, date, state)!.week}, and the reader is the father. The waiting room is on the ${clinic.name} background and the exam room, where the doctor sees her with the reader beside her, on ${clinicExam.name}. The doctor is ${doctor}. Doctors have no character key, so narration tells what they do and quotes what they say.${others ? ` ${others} may not know what the visit is for, and nobody says it in front of anybody who does not.` : ''} All is well, and the next check-up is in about two weeks. Nobody, the doctor included, names a due date or whether it is a girl or a boy, shows a birth or decides anything about the pregnancy.${missedSoFar(strikes)}`]
+}
+
+const seenField = 'privateAffairsCheckedUp'
+/** Asks the end of a scene that came to her check-up by some other way than the landing whether they went. */
+export function askCheckUp(request: StructuredRequest): StructuredRequest {
+  const now = clock()
+  const view = scene()
+  const charId = now && view && !view.created && !view.replay ? checkUpIn(view.cast, now.date, now.time) : undefined
+  const { properties, required } = request.schema.schema
+  if (charId === undefined || stage.read().checkup === charId || !properties || typeof properties !== 'object' || !Array.isArray(required)) return request
+  return {
+    ...request,
+    user: `${request.user}\nFor ${seenField}, return true only if, in SCENE SO FAR, the reader was at Student Health with ${nameOf(charId)} for her check-up this morning. Talking of it or planning to go does not count. Otherwise return false.`,
+    schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, [seenField]: { type: 'boolean' } }, required: [...required, seenField] } }
+  }
+}
+
+type Morning = { charId: string; how: 'came' | 'sick' | 'missed'; strikes: number }
+/** What a morning that is over, or about to be, comes to for whoever had a check-up on it. */
+function morning(date: number, time: number, ledger: object | null | undefined, state: State): Morning | undefined {
+  const charId = time === 0 ? whoseOn(date, date, state) : undefined
+  if (charId === undefined) return undefined
+  const { strikes = 0 } = own(charId, state)
+  if (stage.read().checkup === charId || (ledger as Record<string, unknown> | null | undefined)?.[seenField] === true) return { charId, how: 'came', strikes: Math.max(0, strikes - 1) }
+  // A cold excuses the reader as it does from a shift.
+  return readerSick(date, 0) ? { charId, how: 'sick', strikes } : { charId, how: 'missed', strikes: strikes + 1 }
+}
+
+const status = (text: string, polarity?: 'positive' | 'negative'): SceneLine => ({ speaker: '', text, status: { marks: [], ...(polarity ? { polarity } : {}) } })
+/** What the report of that morning says of it. */
+export function checkUpReport({ before, ledger }: SlotReport): SceneLine[] {
+  if (before.replaying || before.createdScene) return []
+  const state = relationships.read()
+  const now = morning(before.date, before.time, ledger, state)
+  if (!now) return []
+  const name = nameOf(now.charId)
+  if (now.how === 'came') return own(now.charId, state).strikes ? [status(`You came to ${name}’s check-up. That takes back a strike, so you have ${now.strikes} of ${strikesOut}.`, 'positive')] : []
+  return [now.how === 'sick' ? status(`You were too sick to go to ${name}’s check-up. It doesn’t count against you.`)
+    : status(`You missed ${name}’s check-up. That’s strike ${now.strikes} of ${strikesOut}.`, 'negative')]
+}
+
+/** Files how the morning went, and sets the next one. */
+export function settleCheckUps({ before, ledger }: Pick<SlotSettled, 'before' | 'ledger'>) {
+  const { date, time } = before
+  const state = relationships.read()
+  const now = morning(date, time, ledger, state)
+  if (now) {
+    const { charId, how, strikes } = now
+    const along = daysAlong(state, charId, date)!
+    put(charId, {
+      ...(strikes && strikes < strikesOut ? { strikes } : {}),
+      ...(how === 'missed' ? { missed: along, ...(strikes >= strikesOut ? { over: along } : {}) } : {})
+    }, { visits: { ...state.visits, [charId]: along } })
+    if (how === 'missed') {
+      addMemory(id, charId, { date, type: strikes > 1 ? 'hated' : 'disliked', desc: strikes >= strikesOut ? 'the reader missed yet another check-up for the baby, after she had said it would be the last time'
+        : `the reader did not come to her check-up for the baby${strikes > 1 ? ' again' : ''}, and she sat there alone` })
+    }
+  }
+  keepCheckUps(date, time === 0 ? 1 : time)
+}
+
+/** Whether she has written to the reader since the morning of `date`. */
+const wroteSince = (charId: string, date: number) => !!conversation(charId)?.messages.some(message =>
+  message.sender === 'contact' && message.date * 2 + message.time > date * 2)
+
+/** Whoever still has to tell the reader what she thinks of a missed one on `date`, with how many that makes; the text for the evening is written while its morning is being settled. */
+export function hurt(charId: string, date: number, time: number, ledger?: object | null, state: State = relationships.read()): number | undefined {
+  const now = clock()
+  if (now && now.date === date && now.time === 0 && time === 1) {
+    const over = morning(date, 0, ledger, state)
+    if (over?.charId === charId && over.how === 'missed') return over.strikes
+  }
+  const { missed, strikes = 0, over } = own(charId, state)
+  const along = missed === undefined ? undefined : daysAlong(state, charId, date)
+  if (along === undefined || along > missed! + 3 || wroteSince(charId, date - along + missed!)) return undefined
+  return over === undefined ? strikes : strikesOut
+}
+
+const upset = (charId: string, count: number) => count >= strikesOut
+  ? characterInfo(charId)?.flags.isLover ? 'She had told them that one more would be the last. She ends the relationship with the reader now, in so many words, and goes to her check-ups without them from here on'
+    : 'She had told them that one more would be the last. She tells the reader that she goes to her check-ups without them from here on'
+  : count === 2 ? 'She is angrier than the last time, and lets them know that one more would be the last' : 'She is hurt and angry, and says so in her own way'
+
+/** Whoever texts the reader about a check-up as a slot opens: over one they missed, and the evening before the next. */
+export function checkUpTexts(date: number, time: number, ledger: object | null | undefined): { charId: string; about: string }[] {
+  const state = relationships.read()
+  const over = Object.keys(state.checks).flatMap(charId => {
+    const count = hurt(charId, date, time, ledger, state)
+    return count ? [{ charId, about: `the check-up for the baby that the reader did not come to, the ${nth[count]} one they have missed. ${upset(charId, count)}` }] : []
+  })
+  const next = time === 1 ? whoseOn(date + 1, date, state) : undefined
+  if (next === undefined || over.some(({ charId }) => charId === next)) return over
+  const info = characterInfo(next)
+  const slot = (date + 1) % 7 * 2
+  const skips = !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
+  return [...over, { charId: next, about: `reminding the reader of her check-up for the baby at Student Health tomorrow morning, which the two have known of for a while${skips ? '. She is skipping something of her own for it' : ''}` }]
+}
+
+/** What a chat with her is told of the last one, and of the next where it is near or comes up. */
+export function checkUpNote(charId: string, date: number, time: number, text = ''): string[] {
+  const state = relationships.read()
+  const name = nameOf(charId)
+  const { missed, over, strikes = 0 } = own(charId, state)
+  const since = missed === undefined ? undefined : daysAlong(state, charId, date)! - missed
+  const next = nextCheckUp(charId, date, state)
+  const near = next !== undefined && (next === date ? time === 0 : next === date + 1)
+  return [
+    ...(since !== undefined && since >= 0 && since <= 3 ? [`${name} had a check-up for the baby at Student Health ${since ? 'the other day' : 'this morning'}, and the reader did not come. It is the ${nth[over === undefined ? strikes : strikesOut] || 'first'} one they have missed. ${over === undefined ? 'She has not got over it, and what the reader says now matters.' : 'She had said it would be the last, and she goes without them from here on.'}`] : []),
+    ...(next !== undefined && next >= date && (near || topic.test(text)) ? [`${name}'s next check-up for the baby is ${next === date ? 'this morning' : next === date + 1 ? 'tomorrow morning' : `on ${longDate(next, clock()?.season ?? 'spring')}, in the morning`} at Student Health, with ${doctor.split(',')[0]}. The reader has it on their calendar and is expected there. The time is not hers to move, and it is an appointment, not a plan the two still have to make.`] : [])
+  ]
+}
+
+/** Adds that to the request for her reply. */
+export function noteCheckUp(request: StructuredRequest, charId: string, date: number, time: number, text: string): StructuredRequest {
+  const note = checkUpNote(charId, date, time, text)
+  return note.length ? { ...request, user: [request.user, ...note].join('\n') } : request
+}
+
+/** What the opening is told where she is texting about something else already, so that she says this as well. */
+export function checkUpBlock(date: number, time: number, ledger: object | null | undefined, texting: readonly string[]): string {
+  return texting.flatMap(charId => {
+    const count = hurt(charId, date, time, ledger)
+    return count ? [`MISSED CHECK-UP\nThe reader did not come to ${nameOf(charId)}'s check-up for the baby at Student Health, the ${nth[count]} one they have missed. ${upset(charId, count)}. She is texting this slot anyway, so that is what her text opens on, and whatever else it was for has to sound like it comes from somebody who feels that way.\n\n`] : []
+  }).join('')
 }

@@ -1,4 +1,4 @@
-import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, openPanel, rosterIds, scene, startStagedScene, type ModBackground, type ModHooks, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, openPanel, rosterIds, type ReaderAppointment, scene, startStagedScene, type ModBackground, type ModHooks, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { pregnantTopic } from './decide'
@@ -7,7 +7,7 @@ import { knew, lastDays } from './away'
 import { abandoned } from './fallout'
 import { id } from './mod'
 import { relationships, type Fate, type State } from './preferences'
-import { calledFor, mayTest, putOff, sampleBy } from './proof'
+import { calledFor, calls, mayTest, putOff, sampleBy } from './proof'
 import { heardOf } from './rumors'
 import { learnOfEach } from './saturdays'
 import { atHearing, blames, denials, hersWays, marks, moods, questions, sides, stage, type Hearing, type Blame, type Denial, type Hers, type Mark, type Mood, type Question, type Side } from './stage'
@@ -56,6 +56,15 @@ export function heldOn(date: number, called: boolean, state: State = relationshi
 export function dueNow(state: State = relationships.read()): string[] {
   const now = clock()
   return now?.time === 0 ? heldOn(now.date, true, state) : []
+}
+
+/** What the reader's own calendar holds of it, once the letter that calls them has come. */
+export function hearingBooked(date: number, time: number): ReaderAppointment | undefined {
+  const now = clock()
+  const state = relationships.read()
+  if (!now || time !== 0 || date < now.date) return undefined
+  const carriers = heldOn(date, true, state).filter(carrier => state.cases[carrier].letters.some(letter => letter.reader && letter.on <= now.date && calls(letter, state.cases[carrier])))
+  return carriers.length ? { title: again(carriers, date, state) ? 'Second hearing' : 'Hearing', text: 'The Dean expects you in his office at 10:00 a.m.', with: carriers.filter(carrier => carrier !== reader) } : undefined
 }
 
 /** The way to the hearing on the landing of its morning, which opens the window that asks who comes along. */
