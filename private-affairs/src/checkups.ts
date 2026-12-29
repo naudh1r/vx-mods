@@ -204,9 +204,9 @@ export function checkUpReport({ before, ledger }: SlotReport): SceneLine[] {
   const now = morning(before.date, before.time, ledger, state)
   if (!now) return []
   const name = nameOf(now.charId)
-  if (now.how === 'came') return own(now.charId, state).strikes ? [status(`You came to ${name}’s check-up. That takes back a strike, so you have ${now.strikes} of ${strikesOut}.`, 'positive')] : []
-  return [now.how === 'sick' ? status(`You were too sick to go to ${name}’s check-up. It doesn’t count against you.`)
-    : status(`You missed ${name}’s check-up. That’s strike ${now.strikes} of ${strikesOut}.`, 'negative')]
+  if (now.how === 'came') return own(now.charId, state).strikes ? [status(`You came to ${name}’s check-up this time.`, 'positive')] : []
+  return [now.how === 'sick' ? status(`You were too sick to go to ${name}’s check-up. She won’t hold it against you.`)
+    : status(`You missed ${name}’s check-up.`, 'negative')]
 }
 
 /** Files how the morning went, and sets the next one. */

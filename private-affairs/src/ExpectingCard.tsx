@@ -1,7 +1,7 @@
 import { formatShortGameDate } from '@vx/modkit/renderer'
 import type { Season } from '@vx/modkit/shared'
 import { term } from './birth'
-import { nextCheckUp, strikesOut } from './checkups'
+import { nextCheckUp } from './checkups'
 import { writtenOut } from './dates'
 import { Face } from './Face'
 import { hospital } from './hospital'
@@ -43,7 +43,6 @@ export function Expecting({ charId, along, told, what, now, state }: {
     : test[0] === 'Result' ? `The result comes on ${longDate(test[1], now.season)}` : `Second hearing on ${longDate(test[1], now.season)}`)
   const seen = checkUps(charId, along, what === 'register', now, state)
   const away = Object.hasOwn(state.away, charId)
-  const strikes = seen && !away ? state.checks[charId]?.strikes : undefined
   const others = knowers(charId, state)
   const sex = knownSex(charId, state)
   return (
@@ -63,7 +62,6 @@ export function Expecting({ charId, along, told, what, now, state }: {
         <dt>Told you</dt><dd>{writtenOut(told, now)}</dd>
         {sex && <><dt>Baby</dt><dd>It’s a {sex}</dd></>}
         {seen && <><dt>Check-ups</dt><dd>{seen}</dd></>}
-        {!!strikes && <><dt>Strikes</dt><dd>{strikes} of {strikesOut}</dd></>}
         {dna && <><dt>DNA test</dt><dd>{dna}</dd></>}
         {others.length > 0 && <><dt>Also knows</dt><dd className="pa-faces">{others.map(one => <Face key={one} charId={one} />)}</dd></>}
       </dl>

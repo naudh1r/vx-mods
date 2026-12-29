@@ -388,10 +388,10 @@ or else on one the player has class or she has to skip something herself; never 
 somebody out of town to visit. It moves if one of the Dean's does come to fall on it. She reminds the player the evening before, and the scene is an ordinary one, with one doctor of its own.
 Missing one is a strike unless the player has a cold, and she texts about it that evening, in the opening's own call, or at the next landing she can. What cannot wait, like this, the evening-before reminder and news of the pregnancy or the baby,
 she texts through a class or a shift too, and can be answered there: `textWhileBusy` opens her thread for that half-day, and her reply comes at the next landing. Coming takes a strike
-back. After the third she ends things, or goes without the player if they are no couple; what her text says is read by the game's own bookkeeping. A lover who is still there a week
+back. The count is never shown: on the second she says herself that one more would be the last. After the third she ends things, or goes without the player if they are no couple; what her text says is read by the game's own bookkeeping. A lover who is still there a week
 later gives them another chance, on two strikes. The Dean's hearings are on the calendar too. Ten days after telling the player she
 settles it herself, two weeks after finding out if she has not told (three where she means to and has the player's number), and then says so in person, by DM or
-by texting first. Ending it takes until the next day. One who never told the player shows nothing.
+by texting first. Ending it takes until the next day, or the day she has named. One who never told the player shows nothing.
 
 **After ending one.** Nothing is lost for good and nobody is punished. For two weeks an NPC is written as
 quieter and more easily tired. One whose pregnancy the player never knew of only seems down. The player rests for three
