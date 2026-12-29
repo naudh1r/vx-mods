@@ -282,7 +282,7 @@ export type Test = { on: number; by: number; given?: number; refused?: true; tol
 /**
  * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, `apart`
  * being both expelled with the reader having put it on her, who had
- * come to speak for them, `with` being the reader giving up their seat for somebody expelled, and on a missed one whether somebody called in as well was expelled too. `baby` is what the two of them have some months later.
+ * come to speak for them, `with` being the reader giving up their seat for somebody expelled, and on a missed one whether somebody called in as well was expelled too. `baby` is what the reader and whoever they leave with have some months later.
  */
 export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' | 'father' | 'with'; who: string[]; by?: string; gone?: true; baby?: 'boy' | 'girl' }
 /**

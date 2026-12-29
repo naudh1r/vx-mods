@@ -8,7 +8,7 @@ import { atGoodbye, atHearing } from './stage'
 /** The words a playthrough ends on once the Dean has expelled the reader. */
 
 const farewellField = 'privateAffairsFarewell'
-/** What follows the goodbye of a reader who went along: the two of them with the baby, some months on. */
+/** What follows the goodbye of a reader who leaves with her: the two of them with the baby, some months on. */
 const laterField = 'privateAffairsLater'
 /** How many lines a written goodbye has to have, and how many are played. */
 const least = 4
@@ -179,7 +179,7 @@ export function farewellRequest(request: StructuredRequest, date: number, time: 
       ...(said.length ? [`In the Dean's office the reader said, in this order: ${said.map(line => `"${line}"`).join(' ')}`] : []),
       ...(names ? [`How ${names} and the reader part follows from how the reader has treated her in all of this, and from who she is. Somebody who was stood by may be close. Somebody who was lied about, blamed or left to it is hurt, cold or angry, and shows it: no hand held, no leaning on the reader and no quiet forgiveness that was not earned.`] : []),
       `${baby ? `In ${farewellField}, nobody` : 'Nobody'} brings in a birth, a due date or the years after, nobody is let back in, and there are no headings or dates.`,
-      ...(baby ? [`For ${laterField}, go on from there with three to five more lines of the same kind, some months later: ${names} and the reader have a healthy baby ${baby} and share a small, cheap place far from Veridan. Neither has a job or a degree and the money does not stretch, which one or two small things show with dry humor. Let it pick up something the two of them really said, did or wanted in RECENTLY, and let ${names} be who she is. They are tired and may bicker, but they are good to each other and to the baby, and neither would undo it. Nothing is solved: no job, win or help turns up. The birth itself is not told of. Give the baby a first name that fits ${names} and this story, and use it. End on a small moment between the three of them.`] : []),
+      ...(baby ? [`For ${laterField}, go on from there with three to five more lines of the same kind, some months later: ${names} and the reader have a healthy baby ${baby} and share a small, cheap place far from Veridan. Neither has a job or a degree and the money does not stretch, which one or two small things show with dry humor. Let it pick up something the two of them really said, did or wanted in RECENTLY, and let ${names} be who she is. Whatever stood between them at the goodbye has been had out since. They are tired and may bicker, but they are good to each other and to the baby, and neither would undo it. Nothing is solved: no job, win or help turns up. The birth itself is not told of. Give the baby a first name that fits ${names} and this story, and use it. End on a small moment between the three of them.`] : []),
       `Only ${baby ? 'these two are' : 'this is'} read. Keep every other field as short as it may be, with one short line in "lines" and empty lists.`
     ].join('\n'),
     schema: { ...request.schema, schema: {

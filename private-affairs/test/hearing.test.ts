@@ -11,6 +11,7 @@ import { lettersOf } from '../src/letters'
 import { READER_SPEAKER } from '@vx/modkit/shared'
 import { giveSample, mayOwnUp, ownUp, refuseSample, sampleDue } from '../src/proof'
 import { relationships, type State } from '../src/preferences'
+import { sexOf } from '../src/sex'
 import { stage, type Mark } from '../src/stage'
 import '../src/renderer'
 
@@ -193,11 +194,12 @@ it('judges whoever was called in apart, once the reader goes, and ends on what c
   expect(end({ hearingHers: 'evasive', hearingBlame: 'self' })).toEqual(['behind', true])
   expect(end({ hearingBlame: 'her' }, { hearingBlame: 'none', hearingHers: 'open' })).toEqual(['apart', false])
   expect(end({ hearingHers: 'evasive' })).toEqual(['together', false])
+  expect(state().fate?.baby).toBe(sexOf('ann'))
   const { lines, title, message } = words()
   expect([title === own.title, lines.length > 4, message[0].includes('Ann')]).toEqual([false, true, true])
   // Its own words where the last call wrote enough of them.
   const farewell = ['One.', 'Two.', ' ', 'Three.', 'Four.', 7]
-  expect(words({ privateAffairsFarewell: farewell }).lines).toEqual(['One.', 'Two.', 'Three.', 'Four.'])
+  expect(words({ privateAffairsFarewell: farewell }).lines.slice(0, 4)).toEqual(['One.', 'Two.', 'Three.', 'Four.'])
   expect(words({ privateAffairsFarewell: ['One.'] }).lines).toEqual(lines)
   relationships.set({ ...state(), fate: { kind: 'missed', who: ['ann'], gone: true } })
   expect(words().message[0]).toContain('Ann went in alone, and was expelled too.')

@@ -6,6 +6,7 @@ import { latest, longDate } from './letters'
 import { knew, lastDays } from './away'
 import { abandoned } from './fallout'
 import { id } from './mod'
+import { sexOf } from './sex'
 import { relationships, type Fate, type State } from './preferences'
 import { calledFor, calls, mayTest, putOff, sampleBy } from './proof'
 import { heardOf } from './rumors'
@@ -482,7 +483,11 @@ export function fateOf(hearing: Hearing | undefined, absent: readonly string[], 
   }
   if (!expels(hearing)) return undefined
   const who = calledIn(hearing.carriers)
-  if (who.length) return { kind: !herGoes(hearing) ? 'behind' : blamed(hearing.notes) === 'her' ? 'apart' : 'together', who, ...(hearing.with ? { by: hearing.with } : {}) }
+  if (who.length) {
+    const kind = !herGoes(hearing) ? 'behind' : blamed(hearing.notes) === 'her' ? 'apart' : 'together'
+    const state = relationships.read()
+    return { kind, who, ...(hearing.with ? { by: hearing.with } : {}), ...(kind === 'together' && who.length === 1 && has(state.pregnancies, who[0]) ? { baby: sexOf(who[0], state) } : {}) }
+  }
   const father = relationships.read().pregnancies[reader]?.by
   return hearing.with && hearing.with === father && characterInfo(father)?.flags.isLover ? { kind: 'father', who: [father] }
     : { kind: 'alone', who: [], ...(hearing.with ? { by: hearing.with } : {}) }
