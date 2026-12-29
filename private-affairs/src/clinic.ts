@@ -29,15 +29,15 @@ export function clinicLines(query: string, bg: string | null): string[] {
 // A blood test, so it finds one days before a home test is sure to.
 const findable = 10
 
-/** What brings the reader in this morning: a queasy one this week, a late period or a cold. */
+/** What brings the reader in this morning: a queasy one this week, a late period or a cold. Being seen settles what came before it, and a late period for a week. */
 export function reasons(date: number, state: State) {
   const { playthroughId, readerPronouns } = gameFacts()
   const own = readerGenderOf(readerPronouns) === 'female'
   const now = slotOf(date, 0)
   return {
     own,
-    queasy: Array.from({ length: 7 }, (_, i) => date - i).some(one => one >= 0 && queasy(reader, one, state)),
-    late: own && !state.known && !!playthroughId && !!ownCycle(date, playthroughId, state).late,
+    queasy: Array.from({ length: 7 }, (_, i) => date - i).some(one => one >= 0 && one > (state.seenOn ?? -1) && queasy(reader, one, state)),
+    late: own && (state.seenOn === undefined || date - state.seenOn >= 7) && !state.known && !!playthroughId && !!ownCycle(date, playthroughId, state).late,
     cold: !!state.cold && now >= state.cold[0] && now <= state.cold[1]
   }
 }
@@ -111,7 +111,7 @@ export function settleVisit({ before }: SlotSettled) {
   const along = daysAlong(state, reader, before.date)
   const seen = now && own?.what === 'register' && along !== undefined
     ? { decisions: { ...state.decisions, [reader]: { ...own, seen: along, nagged: undefined } } } : {}
-  relationships.set({ ...state, visit: undefined, visitFor: undefined, ...seen, ...(now && found && !state.known ? foundOut(state) : {}) })
+  relationships.set({ ...state, visit: undefined, visitFor: undefined, ...(seenDoctor ? { seenOn: before.date } : {}), ...seen, ...(now && found && !state.known ? foundOut(state) : {}) })
   // Only a blood test takes until the evening. Anything else the doctor has said already.
   if (now && !(seenDoctor && readerGenderOf(gameFacts().readerPronouns) !== 'female')) botSays(id, lines)
 }

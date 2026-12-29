@@ -4,7 +4,7 @@ import { afterDmReply, afterReachOut, modReachOut, promptRequired, relaxRows, se
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
-import { askDecisions, askGroup, newsField, checkupDue, decideField, hasNews, mayEnd, mayRegister, openTo, overField, readerField, readerLines } from '../src/decide'
+import { askDecisions, askGroup, goesField, newsField, wentField, checkupDue, decideField, hasNews, mayEnd, mayRegister, openTo, overField, readerField, readerLines, settleDecisions } from '../src/decide'
 import { charKeyOf } from '@shared/types'
 import { reader } from '../src/conception'
 import { expecting, expectingLines } from '../src/expecting'
@@ -66,13 +66,13 @@ it('takes a decision from her own words, and back when the reply is rewritten', 
   hers()
   at(41)
   expect(asked(41, 'Dinner?')).toEqual([])
-  expect(asked(41, 'Should you register?')).toEqual([decideField])
+  expect(asked(41, 'Should you register?')).toEqual([decideField, goesField])
   dm({ [decideField]: 'register' })
   expect(state().decisions.ann).toMatchObject({ what: 'register', known: true })
   dm({ [decideField]: 'none' })
   expect(state().decisions).toEqual({})
   dm({ [decideField]: 'hide' })
-  expect(asked(43, 'Will you still not register?')).toEqual([decideField])
+  expect(asked(43, 'Will you still not register?')).toEqual([decideField, goesField])
   dm({ [decideField]: 'none' })
   expect(state().decisions).toEqual({})
   // A rewrite gives back what stood before it.
@@ -112,6 +112,20 @@ it('waits for nobody she cannot reach', () => {
   expect(alone).toBeDefined()
   expect(reached! - alone!).toBeGreaterThanOrEqual(0)
   expect(reached! - alone!).toBeLessThanOrEqual(7)
+})
+
+it('waits for the weekday she has named, and has nothing to tell whoever went with her', () => {
+  for (const went of [true, false]) {
+    hers()
+    at(41)
+    // Day 41 is a Sunday.
+    dm({ [decideField]: 'end', [goesField]: 'Wednesday' })
+    end(42); end(43)
+    expect(state().decisions.ann.what).toBe('end')
+    expect(asked(43, 'Hi.')).toEqual([])
+    settleDecisions(44, '3/4', { [wentField]: went })
+    expect([state().pregnancies, state().endings.ann.on, state().endings.ann.known]).toEqual([{}, 44, went])
+  }
 })
 
 it('ends hers the day after she decides to, and keeps only that', () => {

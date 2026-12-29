@@ -312,7 +312,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   keepSaturday(before.date + before.time, slotOf(before.date, before.time) + 1)
   settleFallout(ctx)
   // After what she said in the scene, which comes before anything she settles alone.
-  settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season))
+  settleDecisions(before.date, formatNumericGameDate(before.date, before.calendar.season), ctx.closingCast.length === 1 ? ctx.ledger : null)
   spreadRumors(ctx)
   settleCases(ctx)
   settleCheckUps(ctx)

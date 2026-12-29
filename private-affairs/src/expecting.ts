@@ -130,7 +130,7 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   const around = isOut(npc.charId) ? ' Word of it has got around campus.' : ''
   if (at.stage === 'told') {
     return [`${fact} The reader knows. ${where === 'group' ? `${here ? `So does ${here}. Nobody else here does` : 'Nobody else here does'}, and neither of them mentions it aloud.` : confidants ? `Besides the reader she has told only ${confidants}.` : 'She has told nobody else.'}${around} `
-      + decisionLine(npc, at.along, where) + (where === 'group' ? '' : sexLine(npc.charId))]
+      + decisionLine(npc, at.along, where) + (where === 'group' || relationships.read().decisions[npc.charId]?.what === 'end' ? '' : sexLine(npc.charId))]
   }
   if (where !== 'group' && readyToTell(npc, info, date)) {
     return [`${fact} Student Health confirmed it. The reader does not know yet, ${unless}. She has made up her mind to tell the reader, and does it once, ${where === 'dm' ? 'in this chat' : 'in this scene'}, in her own way, when there is a moment for it. Never as a goodbye or once the scene is closing: then it waits for another time.${decided(npc.charId)}`]

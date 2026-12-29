@@ -303,10 +303,11 @@ as usual. A morning scene is told that a queasy character feels unwell, and neve
 It has nothing to do with the game's colds.
 
 **Go to Student Health** stands under Relax in the morning after a queasy morning in
-the last week, with a late period or with a cold. It is a scene of its own, written like any other: the player waits
-among whoever else is unwell that morning, sees the doctor alone and hears what it is. The save decides who sits there:
-at most two, of those whose cold is felt or who woke up queasy and whose name the player knows, and only then one
-stranger with a cold (`startStagedScene` with `strangers`). Why somebody is queasy is never said.
+the last week, with a late period or with a cold. Being seen settles it until
+the next queasy morning, and a late period for a week. It is a scene of its own, written like any other: the mod tells it who the player runs into
+in the waiting room, what the doctor finds and what it costs, and leaves the rest to the writer. It cannot end before the doctor. The save decides who
+sits there: at most two, of those whose cold is felt or who woke up queasy, with one the player has never met first (`startStagedScene` with
+`strangers`). Whoever has decided to end a pregnancy is not among them. Why somebody is queasy is said only where the player knows.
 
 A visit costs $40, medicine included, which the closing report counts as money spent (`src/bills.ts`). It ends a cold with that morning, its
 cough and all (`treatReaderCold`), where cold medicine only ends the stage it is taken in.
@@ -368,6 +369,9 @@ Every pregnancy, and every chance still waiting, pauses over breaks between seme
 A pregnancy can be registered with Student Health until week 8, ended until week 10, or left
 unregistered, at the risk of a letter from the Dean. While she is undecided and could still end it, she knows what a birth costs, and only what the player
 tells her of how they would pay. Nothing reads the player's balance.
+
+One who decides to end it goes the next morning, or on the morning of the weekday she has named in that text or scene. With the player there, the scene is that appointment
+and she has nothing left to tell. Otherwise she texts which day it was.
 
 **The player's own.** Once she knows, Student Health's chat offers *What are my options?*, *Register* and
 *End the pregnancy*, the last two after a second yes. Somebody who finds out later than week 8 may still

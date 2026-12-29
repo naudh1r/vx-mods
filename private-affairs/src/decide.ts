@@ -5,11 +5,15 @@ import { daysAlong, reader } from './conception'
 import { expecting, readyToTell } from './expecting'
 import { birthCosts, hospital } from './hospital'
 import { id } from './mod'
-import { gist, latest, lettersOf, mayRegisterLate } from './letters'
+import { gist, latest, lettersOf, mayRegisterLate, weekdays } from './letters'
 import { heardOf, isOut, overheardLine } from './rumors'
 import { relationships, type Decision, type Effects, type State, type What } from './preferences'
 
 export const decideField = 'privateAffairsDecides'
+/** The weekday she has named for ending it. */
+export const goesField = 'privateAffairsGoes'
+/** Whether the reader has gone there with her. */
+export const wentField = 'privateAffairsWent'
 export const newsField = 'privateAffairsToldDecision'
 export const readerField = 'privateAffairsReaderTold'
 export const overField = 'privateAffairsReaderToldOver'
@@ -83,7 +87,8 @@ export const settledOn: Record<What, string> = {
 
 /** What she has to say, as it reads after her name. */
 export function newsOf(charId: string, state: State = relationships.read()): string {
-  return has(state.endings, charId) ? 'telling the reader that she has ended the pregnancy'
+  const on = has(state.endings, charId) ? state.endings[charId].on : undefined
+  return has(state.endings, charId) ? `telling the reader that she has ended the pregnancy${on === undefined || on < 0 ? '' : `, at Student Health on ${weekdays[on % 7]} morning`}`
     : `telling the reader that she has decided to ${settledOn[state.decisions[charId].what]}`
 }
 
@@ -105,6 +110,16 @@ function lateFor(carrier: string): boolean {
 // She goes by the reader's word alone, as she cannot know what they have.
 const money = `Having a baby at ${hospital} costs about $${birthCosts.toLocaleString('en-US')}, more than she can easily pay alone. She knows that and may wonder aloud how the two of them would manage. She does not know what money the reader has, only what they tell her, and neither narration nor she says how much it is. A plan, a job, a joke or silence each tell her something, beside how the reader has treated her, and none of them settles it by itself. `
 
+/** How far along she is on the day she ends it. */
+const goesOn = ({ along, goes }: Decision) => goes ?? along + 1
+/** When that is, seen from a day on which she is `along`. */
+function goesWhen(decision: Decision, along: number): string {
+  const days = goesOn(decision) - along
+  const now = clock()
+  return days <= 0 ? 'this morning' : days === 1 || !now ? 'tomorrow morning' : `on ${weekdays[(now.date + days) % 7]} morning`
+}
+const appointment = (name: string) => `If this scene has the reader at Student Health with her, it is for that. They come in together, she gives her name at the front desk and they wait until she is called. Whether the reader goes in with her or waits outside is up to the two of them. What is done there is never shown or described: a line of narration passes over it, and the scene goes on after, with ${name} tired and the two of them on their way. ${fair}`
+
 /** Where her decision stands, for a scene or text in which the reader knows she is pregnant. */
 export function decisionLine(npc: Character, along: number, where: 'scene' | 'group' | 'dm'): string {
   const { charId } = npc
@@ -117,12 +132,13 @@ export function decisionLine(npc: Character, along: number, where: 'scene' | 'gr
   const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
   if (!decision) {
     const open = openTo(along, lateFor(charId))
-    return `She has not decided what to do. ${where === 'group' ? '' : `If they talk it through she may decide to ${open.map(what => settledOn[what]).join(', or to ')}. It is hers to decide, ${written ? '' : 'she needs no hurry, '}and the reader cannot decide it for her. ${open.includes('end') ? money : ''}`}${bounds}`
+    return `She has not decided what to do. ${where === 'group' ? '' : `If they talk it through she may decide to ${open.map(what => settledOn[what]).join(', or to ')}. It is hers to decide, ${written ? '' : 'she needs no hurry, '}and the reader cannot decide it for her. ${open.includes('end') ? `${money}Ending it takes one morning at Student Health, on any day she likes, with the reader there or without. ` : ''}`}${bounds}`
   }
   if (!decision.known) {
     return `She has decided to ${settledOn[decision.what]}. The reader does not know that yet${where === 'group' ? ', and she says nothing of it here' : `, unless ${source(where === 'dm')} shows it, and she says so once there is a moment for it. ${notGoodbye}`}. ${bounds}`
   }
-  return `She has decided to ${settledOn[decision.what]}${decision.what === 'end' ? `, and goes ${along > decision.along ? 'today' : 'tomorrow'}` : ''}. ${bounds}`
+  const ends = decision.what === 'end'
+  return `She has decided to ${settledOn[decision.what]}${ends ? `, and goes ${goesWhen(decision, along)}` : ''}. ${ends && where === 'scene' && along >= goesOn(decision) ? `${appointment(npc.firstName)} ` : ''}${bounds}`
 }
 
 /** What is said of a pregnancy of hers that is over, or undefined without one. */
@@ -232,8 +248,17 @@ export function askDecisions(request: StructuredRequest, npc: Character, date: n
     const ways = openTo(at.along, lateFor(charId))
     if (open || fresh === 'decided') {
       fields[decideField] = { type: 'string', enum: ['none', ...ways] }
+      if (ways.includes('end')) {
+        fields[goesField] = { type: 'string', enum: ['none', ...weekdays] }
+        rules.push(`For ${goesField}, return the weekday on which ${name} has said, in ${where}, that she will go to Student Health to end the pregnancy, on her own or with the reader. Return none where she has named no day or is not ending it.`)
+      }
       rules.push(`For ${decideField}, return what ${name} herself has clearly made up her mind to do about her pregnancy in ${where}: ${ways.map(what => `${what} (${settledOn[what]})`).join(', ')}. Return none while she is unsure, has only been asked or advised, or the reader says it for her.`)
     }
+  }
+  const settled = has(state.decisions, charId) ? state.decisions[charId] : undefined
+  if (!dm && at && settled?.what === 'end' && at.along >= goesOn(settled)) {
+    fields[wentField] = { type: 'boolean' }
+    rules.push(`For ${wentField}, return true only if, in ${where}, the reader has been at Student Health with ${name} for ending her pregnancy. Otherwise return false.`)
   }
   const own = ownNews(state)
   if (own && !has(own.known, charId) && mayTell(text, has(state.confided, charId), state)) {
@@ -252,27 +277,30 @@ export function askDecisions(request: StructuredRequest, npc: Character, date: n
 }
 
 /** What a reply settles. `told` says she tells him of the pregnancy in the same breath. */
-export function decisionSaid(npc: Character, response: object, date: number, told = false): Pick<Effects, 'decision' | 'news' | 'readerTold' | 'readerOver'> {
+export function decisionSaid(npc: Character, response: object, date: number, told = false): Pick<Effects, 'decision' | 'goes' | 'news' | 'readerTold' | 'readerOver'> {
   const state = relationships.read()
   const at = expecting(npc.charId, date, state)
   const what = decideField in response ? response[decideField] : undefined
   const settled = has(state.decisions, npc.charId) ? state.decisions[npc.charId].what : undefined
   const own = ownNews(state)
   const open = at && (at.stage === 'told' || told) ? openTo(at.along, lateFor(npc.charId)).filter(one => one !== settled) : []
+  const day = what === 'end' && goesField in response ? (weekdays as unknown[]).indexOf(response[goesField]) : -1
+  // The next one of that name, as today's is under way.
+  const goes = at && day >= 0 ? at.along + ((day - date % 7 + 7) % 7 || 7) : undefined
   return {
-    ...(open.includes(what as What) ? { decision: what as What } : {}),
+    ...(open.includes(what as What) ? { decision: what as What, ...(goes !== undefined && mayEnd(goes) ? { goes } : {}) } : {}),
     ...(newsField in response && response[newsField] === true && hasNews(npc.charId, state) ? { news: true } : {}),
     ...(own && (response as Record<string, unknown>)[own.field] === true && !has(own.known, npc.charId) ? { [own.effect]: true } : {})
   }
 }
 
-export function applyDecisions(charId: string, { decision, news, readerTold, readerOver }: Pick<Effects, 'decision' | 'news' | 'readerTold' | 'readerOver'>, date: string, today: number) {
+export function applyDecisions(charId: string, { decision, goes, news, readerTold, readerOver }: Pick<Effects, 'decision' | 'goes' | 'news' | 'readerTold' | 'readerOver'>, date: string, today: number) {
   const state = relationships.read()
   let next = state
   const along = daysAlong(state, charId, today)
   const before = has(state.decisions, charId) ? state.decisions[charId] : undefined
   if (decision && along !== undefined && has(state.told, charId) && (!before || before.what === 'hide')) {
-    next = { ...next, decisions: { ...next.decisions, [charId]: { what: decision, along, known: true } } }
+    next = { ...next, decisions: { ...next.decisions, [charId]: { what: decision, along, known: true, ...(goes === undefined ? {} : { goes }) } } }
   }
   if (news) {
     if (has(next.endings, charId)) next = { ...next, endings: { ...next.endings, [charId]: { ...next.endings[charId], known: true } } }
@@ -319,7 +347,7 @@ function decideAlone(npc: Character, date: number, along: number, mark: string):
 }
 
 /** What a day brings to pregnancies already known: her decision made alone, or carried out. */
-export function settleDecisions(date: number, label: string) {
+export function settleDecisions(date: number, label: string, ledger: object | null = null) {
   for (const charId of Object.keys(relationships.read().pregnancies)) {
     const npc = charId === reader ? undefined : character(charId)
     const state = relationships.read()
@@ -328,7 +356,11 @@ export function settleDecisions(date: number, label: string) {
     const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
     if (has(state.away, charId) && !decision) continue
     if (decision) {
-      if (decision.what === 'end' && at.along > decision.along) finish(charId, label, date)
+      if (decision.what === 'end' && at.along >= goesOn(decision)) {
+        finish(charId, label, date)
+        // Nobody has to be told of what they were there for.
+        if (ledger && (ledger as Record<string, unknown>)[wentField] === true) applyDecisions(charId, { news: true }, label, date)
+      }
       continue
     }
     if (at.stage === 'told' && !has(state.toldAt, charId)) {

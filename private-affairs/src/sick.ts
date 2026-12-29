@@ -1,4 +1,4 @@
-import { character, characterInfo, clock, freeForInvitation, gameFacts, readerCommitment, rosterIds, startStagedScene, treatReaderCold, type RelaxRow } from '@vx/modkit/renderer'
+import { character, characterInfo, clock, freeForInvitation, gameFacts, readerCommitment, rosterIds, scene, startStagedScene, treatReaderCold, type RelaxRow } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { doctor, nextCheckUp } from './checkups'
 import { clinic, clinicExam, reasons } from './clinic'
@@ -11,7 +11,7 @@ import { stage } from './stage'
 
 /** The reader seeing the doctor at Student Health when unwell, among whoever else is that morning. */
 
-/** How many sit in the waiting room with the reader, and how many of them the reader has yet to meet. */
+/** How many sit in the waiting room with the reader, and how many of them the reader has yet to meet, who come first. */
 const seats = 2
 const strangers = 1
 const springBreak = [47, 54] as const
@@ -43,14 +43,14 @@ export function alsoWaiting(date: number, state: State = relationships.read()): 
   const busy = readerCommitment(date, 0)
   const away = clock()?.season === 'spring' && date >= springBreak[0] && date <= springBreak[1]
   const free = rosterIds().filter(charId => characterInfo(charId) && !(busy?.kind === 'plan' && busy.with.includes(charId))
-    && nextCheckUp(charId, date, state) !== date && state.cases[charId]?.hearing !== date && (!away || freeForInvitation(charId)))
+    && nextCheckUp(charId, date, state) !== date && state.cases[charId]?.hearing !== date && state.decisions[charId]?.what !== 'end' && (!away || freeForInvitation(charId)))
   const roll = new Map(free.map(charId => [charId, seededRand(`${id}:waiting:v1:${playthroughId}:${state.term}:${date}:${charId}`)()]))
   const ill = (charId: string) => feelsIll(characterInfo(charId)?.cold, slotOf(date, 0))
   const drawn = free.sort((a, b) => roll.get(a)! - roll.get(b)!)
-  const known = drawn.filter(charId => characterInfo(charId)!.nameKnown && (ill(charId) || queasy(charId, date, state))).slice(0, seats)
-  // Nobody the reader has never met is there with something that cannot be told.
-  const others = drawn.filter(charId => !characterInfo(charId)!.nameKnown && ill(charId)).slice(0, Math.min(strangers, seats - known.length))
-  return [...known, ...others]
+  const unwell = drawn.filter(charId => ill(charId) || queasy(charId, date, state))
+  const met = (charId: string) => characterInfo(charId)!.nameKnown
+  const others = unwell.filter(charId => !met(charId)).slice(0, strangers)
+  return [...unwell.filter(met).slice(0, seats - others.length), ...others]
 }
 
 export const sickRow = (): RelaxRow => ({
@@ -86,34 +86,38 @@ function finding(date: number, state: State): string {
   ].join(' ')
 }
 
-/** What that scene is told. */
+/** What that scene is told: what brings the reader in, who else is there and what the doctor finds. The rest is the scene's own. */
 export function sickLines(cast: readonly string[], date: number): string[] {
   if (!atDoctor()) return []
   const state = relationships.read()
   const why = reasons(date, state)
   const reason = listed([...(why.cold ? ['a cold'] : []), ...(why.queasy ? ['feeling queasy'] : []), ...(why.late ? ['a late period'] : [])]) || 'not feeling right'
-  const where = `This scene is at Student Health this morning. The reader has come because of ${reason}. The waiting room is on the ${clinic.name} background and the exam room on ${clinicExam.name}. A few other students cough and wait there, and none of them has a name or says anything that matters.`
-  const visit = `The doctor is ${doctor}. She has no character key, so narration tells what she does and quotes what she says. She asks the reader how they have been and since when, and has a look at them. ${finding(date, state)}`
-  const fee = `On the way out the reader pays $${visitCosts} at the front desk, medicine included, in a line of narration and no more.`
-  if (!cast.length) return [where, `The reader waits for a moment and is then called in. ${visit} ${fee} The scene is over once they have talked and the reader has left.`]
-  const names = listed(cast.map(nameOf))
-  const many = cast.length > 1
+  const known = cast.filter(charId => characterInfo(charId)?.nameKnown)
+  const met = listed([...known.map(nameOf), ...(known.length < cast.length ? ['someone they don\'t know'] : [])])
   const keys = (what: 'hide' | 'show') => cast.map(charId => { const npc = character(charId)!; return `"${what}:${charKeyOf(npc.firstName, npc.lastName)}"` }).join(' and ')
-  const company = cast.map(charId => feelsIll(characterInfo(charId)?.cold, slotOf(date, 0)) ? `${nameOf(charId)} is there with a cold of her own${characterInfo(charId)?.nameKnown ? '' : ', and she and the reader have never met: they do not know each other\'s names'}.`
-    : `${nameOf(charId)} is there because she has felt queasy since waking up. She makes nothing of it, and if asked says that it is nothing.`).join(' ')
-  const stop = 'Stop there and leave the answer to the reader. Do not end the scene.'
-  const turn = turnsIn()
-  return [where, turn === 0 ? `${company} The reader sits down near ${many ? 'them' : 'her'}, all of them unwell and with time to kill. Nobody is called in yet. ${stop}`
-    : turn === 1 ? `${company} They are still waiting and go on talking. At the very end of this reply the doctor comes to the door and calls the reader in. ${stop}`
-    : turn === 2 ? `The reader follows the doctor into the exam room, alone, on its background from that line on. ${names} ${many ? 'stay' : 'stays'} outside, neither seen nor heard: put ${keys('hide')} on that line. ${visit} In this reply she only asks and examines, and has not said yet what it is. ${stop}`
-    : turn === 3 ? `Still in the exam room, the doctor tells the reader what it is. ${visit} Then the reader steps back out into the waiting room, on its background: put ${keys('show')} on that line. ${fee} ${names} ${many ? 'want' : 'wants'} to know how it went.`
-    : `The reader is done with the doctor and back in the waiting room with ${names}. ${many ? 'They have' : 'She has'} yet to be called in. The scene ends once they have said goodbye.`]
+  const company = cast.map(charId => {
+    const name = nameOf(charId)
+    if (feelsIll(characterInfo(charId)?.cold, slotOf(date, 0))) return `${name} is there with a cold of her own.`
+    return Object.hasOwn(state.told, charId) && Object.hasOwn(state.pregnancies, charId)
+      ? `${name} is there because she has felt queasy since waking up. It is the pregnancy, which she keeps from anybody but the reader.`
+      : `${name} is there because she has felt queasy since waking up. She makes nothing of it, and if asked says that it is nothing.`
+  })
+  return [
+    `This scene is at Student Health this morning, and the reader has come because of ${reason}. The waiting room is on the ${clinic.name} background and the exam room on ${clinicExam.name}. A few other students cough and wait there, and none of them has a name or says anything that matters.`,
+    ...(turnsIn() ? [] : [`The scene opens with the reader coming in and giving their name at the front desk, and nobody calls them in yet.${cast.length ? ` In the waiting room they happen to run into ${met}.` : ''}`]),
+    ...(cast.length ? [company.join(' ')] : []),
+    `Whenever it fits, the reader is called in and sees the doctor alone, once. The doctor is ${doctor}. She has no character key, so narration tells what she does and quotes what she says. She asks the reader how they have been and since when, has a look at them, and then says what it is. ${finding(date, state)}${cast.length ? ` ${listed(cast.map(nameOf))} ${cast.length > 1 ? 'stay' : 'stays'} outside, neither seen nor heard: put ${keys('hide')} on the line that enters the exam room, and ${keys('show')} on the one that comes back to the waiting room.` : ''}`,
+    `On the way out the reader pays $${visitCosts} at the front desk, medicine included, in a line of narration and no more. The scene does not end before all that. Whatever SCENE SO FAR shows of it already is done and not played again.`
+  ]
 }
 
 /** Keeps it from ending before the reader has seen the doctor. */
-export function staysIll<T extends StructuredRequest>(request: T, cast: readonly string[]): T {
+export function staysIll<T extends StructuredRequest>(request: T): T {
   const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
-  if (!atDoctor() || !cast.length || turnsIn() >= 3 || !properties || !('end_scene' in properties)) return request
+  if (!atDoctor() || !properties || !('end_scene' in properties)) return request
+  const turn = turnsIn()
+  // Let go after a while even so, as a reply may never name her.
+  if (turn > 4 || (turn > 1 && scene()?.lines.some(({ text }) => text.includes(doctor.split(/[ ,]/)[1])))) return request
   const { end_scene: _end, ...rest } = properties
   return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
 }

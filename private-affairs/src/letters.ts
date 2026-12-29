@@ -48,7 +48,7 @@ export function hearingDay(date: number, season: Season): number {
   return day >= from && day <= to ? officeDay(to + 1, season) : day
 }
 
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const longDate = (date: number, season: Season) => `${weekdays[date % 7]}, ${formatShortGameDate(date, season)}`
 
 /** The latest letter that has arrived over `carrier`'s pregnancy. */

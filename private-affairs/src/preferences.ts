@@ -170,6 +170,8 @@ export type State = {
   risk?: number
   /** The half-day of a clinic visit whose result is still owed. */
   visit?: number
+  /** The day the reader last saw the doctor at Student Health for feeling unwell. */
+  seenOn?: number
   /** The half-days the reader's latest cold shows through. */
   cold?: [number, number]
   habit: Habit
@@ -222,8 +224,8 @@ function babiesOf(v: unknown): v is Baby[] {
 }
 
 export type What = 'register' | 'hide' | 'end'
-/** `along` counts the days of the pregnancy; `was` is what the reader still takes it to be; `seen` and `nagged` keep the reader's own check-ups. */
-export type Decision = { what: What; along: number; known: boolean; was?: What; seen?: number; nagged?: number }
+/** `along` counts the days of the pregnancy, `goes` those on the day she ends it where she has named one; `was` is what the reader still takes it to be; `seen` and `nagged` keep the reader's own check-ups. */
+export type Decision = { what: What; along: number; known: boolean; was?: What; goes?: number; seen?: number; nagged?: number }
 /**
  * `knew` is whether the reader knew of the pregnancy, `known` whether they know it is over. Until
  * they do, `before` is what they still take for true. `on` is the day it ended, and of the reader's
@@ -247,8 +249,8 @@ const optional = (v: unknown) => v === undefined || Number.isSafeInteger(v)
 
 function decision(v: unknown): v is Decision {
   if (!v || typeof v !== 'object') return false
-  const { what, along, known, seen, nagged, was } = v as Decision
-  return isWhat(what) && (was === undefined || isWhat(was)) && Number.isSafeInteger(along) && typeof known === 'boolean' && optional(seen) && optional(nagged)
+  const { what, along, known, seen, nagged, was, goes } = v as Decision
+  return isWhat(what) && (was === undefined || isWhat(was)) && Number.isSafeInteger(along) && typeof known === 'boolean' && optional(seen) && optional(nagged) && optional(goes)
 }
 
 function ending(v: unknown): v is Ending {
@@ -348,7 +350,7 @@ function blames(v: unknown): v is Blames {
 
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
-  decision?: What; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true }
+  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -357,10 +359,10 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, pillsWhy, choice, told, check, decision, news, readerTold, readerOver, others, how, fathers, talked } = effects
+  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean') && (pillsWhy === undefined || typeof pillsWhy === 'string')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
-    && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision))
+    && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision)) && optional(goes)
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
     && (readerOver === undefined || readerOver === true)
     && flag(talked) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
@@ -460,6 +462,7 @@ export const relationships = saveField<State>(id, {
       notice: data.notice === 'positive' || data.notice === 'negative' || data.notice === 'dose' ? data.notice : undefined,
       risk: Number.isSafeInteger(data.risk) ? data.risk : undefined,
       visit: Number.isSafeInteger(data.visit) ? data.visit : undefined,
+      seenOn: Number.isSafeInteger(data.seenOn) ? data.seenOn : undefined,
       cold: Array.isArray(data.cold) && data.cold.length === 2 && data.cold.every(Number.isSafeInteger) ? data.cold : undefined,
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
@@ -513,6 +516,7 @@ export const relationships = saveField<State>(id, {
     visit: undefined,
     visitFor: undefined,
     asking: undefined,
+    seenOn: undefined,
     cold: undefined,
     slot: undefined,
     until: state.until !== undefined && state.until > back ? state.until - back : undefined,

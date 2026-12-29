@@ -109,6 +109,18 @@ it('offers a visit only for a reason, and texts the result once the morning is o
   expect(said).toHaveLength(1)
 })
 
+it('offers no second visit for what the doctor has seen already', () => {
+  start('he')
+  const date = Array.from({ length: 60 }, (_, i) => i + 7).find(d => queasy(reader, d, relationships.read()) && !queasy(reader, d + 1, relationships.read()))!
+  const [row] = morning(date)
+  expect(row).toBeDefined()
+  row.onPick()
+  end()
+  expect(morning(date + 1)).toEqual([])
+  const next = Array.from({ length: 60 }, (_, i) => date + 1 + i).find(d => queasy(reader, d, relationships.read()))!
+  expect(morning(next)).toHaveLength(1)
+})
+
 it('leaves nothing from a visit whose morning never ended', () => {
   pregnant(0)
   morning(26)[0].onPick()
@@ -165,7 +177,7 @@ it('gives no pregnancy away by naming the hospital', () => {
   expect(hospitalLines('I was at the hospital.', false)[0]).not.toMatch(/matern|pregnan|baby/i)
 })
 
-it('seats whoever is ill that morning, those he knows first and one stranger at most', () => {
+it('seats whoever is ill that morning, two at most and one stranger first', () => {
   const cold = (more = {}) => ({ strain: 0, since: 10, incubation: 2, ...more })
   // Felt from the 13th half-day on: ten of them, six where it is mild, and none after a dose in the last stage.
   const days = (one: object) => Array.from({ length: 20 }, (_, i) => 10 + i).filter(slot => feelsIll(one as never, slot))
@@ -178,5 +190,9 @@ it('seats whoever is ill that morning, those he knows first and one stranger at 
   Object.assign(folk, { bea: { nameKnown: true, cold: cold() } })
   expect([here().length, here()[0]]).toEqual([2, 'bea'])
   Object.assign(folk, { cat: { nameKnown: true, cold: cold() } })
-  expect([...here()].sort()).toEqual(['bea', 'cat'])
+  expect([here().length, ['bea', 'cat'].includes(here()[0]), ['dee', 'eve'].includes(here()[1])]).toEqual([2, true, true])
+  // Whoever goes there to end a pregnancy is not there for a queasy stomach.
+  delete folk.dee; delete folk.eve
+  set({ decisions: { bea: { what: 'end', along: 20, known: true } } })
+  expect(here()).toEqual(['cat'])
 })
