@@ -14,6 +14,11 @@ import { relationships, type Effects, type How, type Knower, type Rumor, type St
 export const othersField = 'privateAffairsOthersTold'
 export const howField = 'privateAffairsHowTold'
 
+// "Baby" by itself is what lovers call each other.
+const childTopic = /\b(?:(?:my|our|your|her|his|their|the|\w+['’]?s) (?:baby|child|kid|bump)|bab(?:y|ies) (?:is|are|was) (?:mine|yours|his|ours)|gender reveal|baby shower|ultrasound|check-?ups?|(?:the|its|baby(?:['’]s)?) (?:father|dad))\b/i
+/** Whether a pregnancy may have come up, in however few words. */
+const mayTell = (text: string) => mayBeAboutReader(text) || childTopic.test(text)
+
 type Mood = 'trusted' | 'friend' | 'angry'
 /** The daily chance somebody tells a friend, and how many they tell at most. */
 const talk: Record<Mood, readonly [number, number]> = { trusted: [0.01, 1], friend: [0.04, 1], angry: [0.1, 3] }
@@ -146,7 +151,7 @@ function takenHard(who: string, carrier: string, by: string, { father, from }: K
 export function heardLines(npc: Character, cast: readonly string[], date: number, text: string, where: 'scene' | 'group' | 'dm'): string[] {
   const state = relationships.read()
   const { charId, firstName: name } = npc
-  const raised = pregnantTopic.test(text)
+  const raised = pregnantTopic.test(text) || childTopic.test(text)
   return Object.entries(state.rumors).flatMap(([carrier, rumor]) => {
     const knower = carrier === reader || carrier === charId ? undefined : heardOf(charId, carrier, state)
     if (!knower) return []
@@ -198,7 +203,7 @@ export function sharedWith(carrier: string, cast?: readonly string[]): string {
 const fatherOf = (carrier: string) => { const her = carrier === reader ? undefined : character(carrier); return `father_${her ? charKeyOf(her.firstName, her.lastName) : 'reader'}` }
 
 export function askRumors(request: StructuredRequest, cast: readonly Character[], text: string, dm = false): StructuredRequest {
-  if (!mayBeAboutReader(text)) return request
+  if (!mayTell(text)) return request
   const state = relationships.read()
   const { properties, required } = request.schema.schema
   if (!properties || typeof properties !== 'object' || !Array.isArray(required)) return request

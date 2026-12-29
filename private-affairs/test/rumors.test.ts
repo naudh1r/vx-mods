@@ -162,6 +162,9 @@ it('gives nothing of hers away before she has told the reader', () => {
 })
 
 it('files whom the reader tells, of whose, and what they promised', () => {
+  hers()
+  // Few words are enough, but not what lovers call each other.
+  expect(["ann's baby. and mine", 'anns baby is mine', 'We went to her check-up', 'Hey baby, miss you'].map(text => (required([bea], text) as string[]).includes(othersField))).toEqual([true, true, true, false])
   hers({})
   const about = charKeyOf(ann.firstName, ann.lastName)
   expect(required([bea], 'Dinner?')).toEqual([])
