@@ -33,7 +33,7 @@ vi.mock('@vx/modkit/renderer', async () => {
     // The game's own, but for the switch it asks first.
     leaveCampus: (_id: string, key: string, leaving: object) => { game().leaveCampus(key, leaving); return { ok: true, data: null } },
     clock: () => ({ date: game().date, time: game().time, season: 'spring' }), scene: () => playing.cast.length ? { cast: playing.cast, created: false, replay: false, lines: Array.from({ length: playing.turns }, () => ({ speaker: READER_SPEAKER, text: '' })) } : null,
-    readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
+    charCommitment: () => null, readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
     addMemory: (_id: string, key: string, memory: { type: string }) => { remembered.push([key, memory.type]) },
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
     conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),

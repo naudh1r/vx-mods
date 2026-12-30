@@ -1,5 +1,5 @@
 import { awayNews, awayNote, finishWith, greeted, greetings, partingWith } from './away'
-import { character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
+import { charCommitment, character, characterInfo, clock, conversation, formatNumericGameDate, gameFacts, rosterIds, scene, type ModHooks } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, seededRand, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { saidSex, sexAdded, sexLine, sexText, untold } from './sex'
 import { birthFields, birthRules, birthTexts, saidBirth } from './birth'
@@ -210,10 +210,10 @@ let births: ReturnType<typeof birthTexts> = []
 export const asksNow = () => asking
 /** Who has something to say in it that waits for no class or shift to be over. */
 const pressing = new Set<string>()
-const busyAt = (charId: string, date: number, time: number): boolean => {
-  const info = characterInfo(charId)
-  const slot = date % 7 * 2 + time
-  return !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
+/** The class or shift she has in a half-day, as a sentence about her names it. */
+export function busyWith(charId: string, date: number, time: number): string | undefined {
+  const held = charCommitment(charId, date, time as 0 | 1)
+  return held ? held.kind === 'class' ? `her ${held.name} class` : `her shift at ${held.employer}` : undefined
 }
 /** Whoever texts first through a class or a shift can be answered there too, for as long as that half-day lasts. */
 export const textWhileBusy: ModHooks['textWhileBusy'] = ({ charId }) => {
@@ -270,7 +270,10 @@ export const reachOut: ModHooks['reachOut'] = ctx => {
   const picked = pickTexts(ctx)
   // Of everybody asked after, only those who do write keep their thread open.
   for (const charId of pressing) if (!picked.some(one => one.charId === charId)) pressing.delete(charId)
-  return picked.map(({ charId, about }) => ({ charId, about: busyAt(charId, ctx.date, ctx.time) ? `${about}. She is in class or at work right now and writes all the same, in a few words` : about }))
+  return picked.map(({ charId, about }) => {
+    const busy = busyWith(charId, ctx.date, ctx.time)
+    return { charId, about: busy ? `${about}. She is at ${busy} right now and writes all the same, in a few words` : about }
+  })
 }
 
 /** On an evening nobody has anything weightier, whoever has started or stopped the pill with her new cycle says so. */

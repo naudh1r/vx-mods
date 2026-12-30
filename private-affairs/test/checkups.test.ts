@@ -15,7 +15,7 @@ vi.mock('@vx/modkit/renderer', async () => ({
   gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
   character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female' }),
   characterInfo: () => ({ nameKnown: true, flags: { hadSex: true, blocked: false, isLover: now.lover }, schedule: now.schedule, moodCycleOffset: 0 }),
-  readerCommitment: (date: number) => now.shifts.includes(date % 7) ? { kind: 'shift', employer: 'X' } : now.classes.includes(date % 7) ? { kind: 'class', name: 'X' } : null,
+  charCommitment: () => null, readerCommitment: (date: number) => now.shifts.includes(date % 7) ? { kind: 'shift', employer: 'X' } : now.classes.includes(date % 7) ? { kind: 'class', name: 'X' } : null,
   readerSick: () => now.sick, addMemory: (_id: string, _charId: string, { type }: { type: string }) => now.remembers.push(type), scene: () => null
 }))
 

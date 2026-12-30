@@ -2,7 +2,7 @@ import { addMemory, character, characterInfo, clock, conversation, readerCommitm
 import { READER_SPEAKER, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { clinic, clinicExam } from './clinic'
 import { daysAlong } from './conception'
-import { expecting } from './expecting'
+import { busyWith, expecting } from './expecting'
 import { hearingDay, longDate } from './letters'
 import { sexAtCheckUp } from './sex'
 import { id } from './mod'
@@ -262,10 +262,8 @@ export function checkUpTexts(date: number, time: number, ledger: object | null |
   })
   const next = time === 1 ? whoseOn(date + 1, date, state) : undefined
   if (next === undefined || over.some(({ charId }) => charId === next)) return over
-  const info = characterInfo(next)
-  const slot = (date + 1) % 7 * 2
-  const skips = !!(info?.schedule as Record<number, unknown> | undefined)?.[slot] || !!info?.job?.shifts.some(shift => shift === slot)
-  return [...over, { charId: next, about: `reminding the reader of her check-up for the baby at Student Health tomorrow morning, which the two have known of for a while${skips ? '. She is skipping something of her own for it' : ''}` }]
+  const skips = busyWith(next, date + 1, 0)
+  return [...over, { charId: next, about: `reminding the reader of her check-up for the baby at Student Health tomorrow morning, which the two have known of for a while${skips ? `. She is skipping ${skips} for it` : ''}` }]
 }
 
 /** What a chat with her is told of the last one, and of the next where it is near or comes up. */

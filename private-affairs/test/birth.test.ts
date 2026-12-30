@@ -12,7 +12,7 @@ vi.mock('@vx/modkit/renderer', async () => ({
   modIsOn: () => true, clock: () => ({ date: now.date, time: now.time, season: 'fall' }), gameFacts: () => ({ playthroughId: 'x', readerPronouns: 'he' }), formatShortGameDate: String,
   character: (charId: string) => ({ charId, firstName: charId, lastName: 'Vale', gender: 'female', baseAppearance: ['1girl', 'pink_hair', 'red_eyes'] }),
   characterInfo: () => ({ nameKnown: true, flags: { hadSex: true, gaveContactInfo: true, blocked: false } }), rosterIds: () => [], conversation: () => undefined,
-  readerCommitment: () => null, readerSick: () => now.sick, addMemory: (_: string, _who: string, { type }: { type: string }) => now.remembers.push(type),
+  charCommitment: () => null, readerCommitment: () => null, readerSick: () => now.sick, addMemory: (_: string, _who: string, { type }: { type: string }) => now.remembers.push(type),
   leaveCampus: (_: string, _who: string, { quiet }: { quiet?: boolean }) => { now.quiet.push(quiet); return { ok: true, data: null } },
   scene: () => now.cast.length ? { cast: now.cast, lines: [], created: false, replay: false } : null
 }))

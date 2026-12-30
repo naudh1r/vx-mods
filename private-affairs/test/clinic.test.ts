@@ -22,7 +22,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const clock = () => ({ date: useGameStore.getState().date, time: useGameStore.getState().time })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   return { formatNumericGameDate, registerHooks, saveField, recordField, sceneField, gameFacts, clock, characterInfo: (key: string) => folk[key], character: (key: string) => folk[key] && { charId: key, firstName: key, lastName: 'Vale' }, rosterIds: () => Object.keys(folk),
-    readerCommitment: () => null, freeForInvitation: () => true, scene: () => null, conversation: () => undefined,
+    charCommitment: () => null, readerCommitment: () => null, freeForInvitation: () => true, scene: () => null, conversation: () => undefined,
     startStagedScene: async (_: string, cast: readonly string[], _action: string, initialize: () => void) => { opened.push(cast); initialize() },
     treatReaderCold: (mod: string) => { treated.push(mod) },
     botSays: (_: string, lines: string[]) => { said.push([...lines]); return true }, bunnybotSays: () => true }
