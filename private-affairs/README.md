@@ -268,14 +268,14 @@ From this folder run the kit's `bin/vxmod.mjs pack` with Node, then use
 ## Phase 4A · Pregnancy
 
 An encounter recorded with a risk above zero waits three days, then rolls once
-at half its cycle band. One chance waits per partner and half-day. The roll belongs
+at half its cycle band, or at all of it on days 13–15. One chance waits per partner and half-day. The roll belongs
 to the encounter, so loading a save does not change it. A period that comes
 within the wait, one that was already due, or a pregnancy already begun, ends the chance. Encounters from
 before this version never roll, and neither does an unconfirmed one. Only
 encounters between the player and an NPC count, for whichever of them is female.
 
 At four unprotected encounters a cycle, on random days, a simulation gives about
-a 39% chance over one semester (13% at one, 63% at eight).
+a 51% chance over one semester (16% at one, 77% at eight).
 
 Female players use these from My stuff on the landing:
 
@@ -536,7 +536,7 @@ No model call is added. The player's own pregnancy is left as it was.
 ## Part 3B · Couples of their own
 
 A man and a woman on the roster who are dating can have a pregnancy the player is no part of (`src/couples.ts`). It lives in
-`couples`, apart from the player's `pregnancies`, and only one is ever under way.
+`couples`, apart from the player's `pregnancies`. Each couple's is its own, however many are under way, and a man who dates several women may have one with each.
 
 - **How it begins.** On a half-day the game has the two keep to one of their rooms, rolled there and then from her cycle, her pills and
   whether either insists on condoms. About one couple in three that lasts a month has one. Nobody who carries the player's child can conceive this way, and nobody already
@@ -549,7 +549,7 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 - **The Dean.** A hidden one that is out is called to a hearing some two weeks later, held off screen, unless the two register four days before it, one in five. Both stay 40%, he goes 25%, both go 20%, she goes 15%.
   Whoever goes is gone at once, with no goodbye. A hearing that would fall after the last day of classes waits for the next semester.
 - **Left out.** No check-ups, bills or birth scene. The report says when the baby has come.
-- **In the waiting room.** Two in five mornings the player sees the doctor for something of their own, a couple who are expecting sit there together in place of whoever else is unwell.
+- **In the waiting room.** Two in five mornings the player sees the doctor for something of their own, one couple who are expecting sit there together in place of whoever else is unwell.
 
 **Whose is it?** (`src/doubt.ts`) Where the player and whoever she is dating both had a real chance within one of her cycles, a night on the pill or with a condom not counting unless it took, the father is in doubt.
 

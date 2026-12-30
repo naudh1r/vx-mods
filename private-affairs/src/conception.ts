@@ -8,8 +8,8 @@ import { foundOut, relationships, semesterDays, type Chance, type State } from '
 /** The reader among those who can conceive; no character's id can match it. */
 export const reader = '@reader'
 
-// Fictional game balance: the bands in cycle.ts at half strength, rolled once three days have passed.
-const scale = 0.5
+// Fictional game balance: the bands in cycle.ts, at half strength below her likeliest days, rolled once three days have passed.
+const scale = (percent: number) => percent >= 25 ? 1 : 0.5
 const waitSlots = 6
 const doses = [[2, 0.95], [4, 0.85], [waitSlots, 0.6]] as const
 
@@ -94,7 +94,7 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
     const from = origin(chance, state, season)
     if (Object.hasOwn(pregnancies, carrier) || bledSince(chance, from, run)) continue
     const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
-    if (roll >= percent * scale * (1 - cut)) continue
+    if (roll >= percent * scale(percent) * (1 - cut)) continue
     const date = Math.floor(from.slot / 2)
     // Another's, rolled on the night itself, stands unless the reader had been first.
     const theirs = Object.hasOwn(couples, carrier) && !couples[carrier].over ? couples[carrier] : undefined

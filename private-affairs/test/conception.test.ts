@@ -56,19 +56,21 @@ function taken(percent: number, cut?: number) {
   return Object.keys(relationships.read().pregnancies).length / 40
 }
 
-it('takes at half the band, and at what a dose leaves of it', () => {
+it('takes at half the band but for the likeliest days, and at what a dose leaves of it', () => {
   // The NPC cycle offset is 0 here, so the wait holds no period for them, however late the last one ran.
-  expect(taken(30)).toBeGreaterThan(13)
-  expect(taken(30)).toBeLessThan(17)
-  expect(taken(30, 0.95)).toBeLessThan(2)
+  expect(taken(30)).toBeGreaterThan(27)
+  expect(taken(30)).toBeLessThan(33)
+  expect(taken(30, 0.95)).toBeLessThan(3)
+  expect(taken(15)).toBeGreaterThan(6)
+  expect(taken(15)).toBeLessThan(9)
   expect(taken(2)).toBeLessThan(2)
 })
 
 it('waits three days, rolls once and answers the same after a reload', () => {
   const outcome = (by: string) => {
     relationships.set({ ...relationships.read(), chances: [], pregnancies: {} })
-    expose(3, reader, by, 100)
-    expose(3, reader, by, 100)
+    expose(3, reader, by, 30)
+    expose(3, reader, by, 30)
     expect(relationships.read().chances).toHaveLength(1)
     settle(8)
     expect(relationships.read().chances).toHaveLength(1)
@@ -80,9 +82,9 @@ it('waits three days, rolls once and answers the same after a reload', () => {
     expect(relationships.read().pregnancies).toEqual(first)
     return !!first[reader]
   }
-  const all = Array.from({ length: 24 }, (_, i) => outcome(`p${i}`))
+  const all = Array.from({ length: 40 }, (_, i) => outcome(`p${i}`))
   expect(new Set(all).size).toBe(2)
-  expect(Array.from({ length: 24 }, (_, i) => outcome(`p${i}`))).toEqual(all)
+  expect(Array.from({ length: 40 }, (_, i) => outcome(`p${i}`))).toEqual(all)
 })
 
 it('takes no second chance once pregnant, and none that a period followed', () => {

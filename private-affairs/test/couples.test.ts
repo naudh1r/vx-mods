@@ -81,6 +81,28 @@ it('takes a night in of two who are dating, and never leaves the father in doubt
   expect(state().chances).toEqual([])
 })
 
+it('keeps two of one man apart, and lets a second begin beside another', () => {
+  start(0)
+  const cara = character({ charId: 'cara', firstName: 'Cara', lastName: 'Moss' })
+  useGameStore.setState({ date: 60, time: 0, chars: ['ann', 'bob', 'cara'], characters: { ...game().characters, cara }, charInfo: { ...game().charInfo, cara: charInfo({ nameKnown: true }) } })
+  const quiet: Couple = { with: 'bob', on: 5, mark: 'm', what: 'register', since: 30, told: true, out: 40 }
+  relationships.set({ ...state(), couples: { ann: quiet, cara: { with: 'bob', on: 10, mark: 'n' } } })
+  expect(coupleLines(cast[1], 60, '', 'scene')).toHaveLength(2)
+  // With Ann there he says nothing of the one nobody knows about.
+  expect(coupleLines(cast[1], 60, '', 'group', ['ann', 'bob'])).toEqual([])
+  applyCouple('bob', { couple: 'hide' }, 60)
+  expect([state().couples.ann, state().couples.cara]).toEqual([quiet, { with: 'bob', on: 10, mark: 'n', told: true, what: 'hide', since: 60 }])
+  let begun = 0
+  for (let run = 0; run < 40; run++) {
+    start(run)
+    relationships.set({ ...state(), couples: { cara: quiet } })
+    useGameStore.setState({ chars: ['ann', 'bob', 'cara'], characters: { ...game().characters, cara } })
+    for (let date = 31; date < 61; date++) slot(date, 1)
+    if (state().couples.ann) begun++
+  }
+  expect(begun).toBeGreaterThan(5)
+})
+
 const hidden: Couple = { with: 'bob', on: 5, mark: '', what: 'hide', since: 30, out: 40 }
 /** Plays it from the day campus knows to the end of March. */
 function hearing(run: number) {
@@ -167,7 +189,7 @@ it('keeps the father in doubt between the reader and another, and lets nothing o
   const first = new Set<string>()
   for (let run = 0; run < 60; run++) {
     start(run)
-    relationships.set({ ...state(), couples: { ann: { with: 'bob', on: 46, mark: 'm' } }, near: { ann: { mine: 45 } }, chances: [{ slot: 90, carrier: 'ann', by: reader, percent: 100 }] })
+    relationships.set({ ...state(), couples: { ann: { with: 'bob', on: 46, mark: 'm' } }, near: { ann: { mine: 45 } }, chances: [{ slot: 90, carrier: 'ann', by: reader, percent: 30 }] })
     slot(48, 1, 'gym')
     expect(state().pregnancies).toEqual({})
     const { on, doubt } = state().couples.ann

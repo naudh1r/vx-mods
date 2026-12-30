@@ -43,13 +43,17 @@ function foundOn(her: string, own: Couple): number {
   return own.on + cycleLength - start + span(4, 9, roll('found', own, her))
 }
 
-/** The pregnancy `charId` is one of the two in, once they know of it and until it is old news. */
-function sharedBy(charId: string, date: number, state: State = relationships.read()): { her: string; own: Couple } | undefined {
-  for (const [her, own] of Object.entries(state.couples)) {
-    if ((her === charId || own.with === charId) && date >= foundOn(her, own) && !(own.over && date - own.over.on > fresh)) return { her, own }
-  }
-  return undefined
+type Shared = { her: string; own: Couple }
+/**
+ * Every pregnancy `charId` is one of the two in, once they know of it and until it is old news. He may have
+ * more than one: first whichever still has something open, and last those that are over.
+ */
+function allShared(charId: string, date: number, state: State = relationships.read()): Shared[] {
+  const open = ({ over, doubt, what, told, out }: Couple) => over ? 0 : doubt && !doubt.he ? 4 : !what ? 3 : !told && out === undefined ? 2 : 1
+  return Object.entries(state.couples).flatMap(([her, own]) => (her === charId || own.with === charId) && date >= foundOn(her, own) && !(own.over && date - own.over.on > fresh) ? [{ her, own }] : [])
+    .sort((a, b) => open(b.own) - open(a.own))
 }
+const sharedBy = (charId: string, date: number, state?: State): Shared | undefined => allShared(charId, date, state)[0]
 
 export const knowsOfTheirs = (charId: string, date: number): boolean => { const at = sharedBy(charId, date); return !!at && !at.own.over }
 
@@ -61,9 +65,12 @@ export function shownOnPage(charId: string, date: number, state: State): { him?:
 
 /** Two who sit in the waiting room on a morning the reader comes in for something else. */
 export function waitingCouple(date: number, state: State): [string, string] | undefined {
-  const found = Object.entries(state.couples).find(([her, own]) => !own.over && date >= foundOn(her, own) && rosterIds().includes(own.with)
-    && npcPairOf(npcRelationships(), her, own.with)?.dating !== undefined && seededRand(`${id}:couple:waiting:v1:${gameFacts().playthroughId}:${date}:${her}`)() < 0.4)
-  return found && [found[0], found[1].with]
+  const rand = seededRand(`${id}:couple:waiting:v1:${gameFacts().playthroughId}:${date}`)
+  if (rand() >= 0.4) return undefined
+  const found = Object.entries(state.couples).filter(([her, own]) => !own.over && date >= foundOn(her, own) && rosterIds().includes(own.with)
+    && npcPairOf(npcRelationships(), her, own.with)?.dating !== undefined)
+  const pair = found[Math.floor(rand() * found.length)]
+  return pair && [pair[0], pair[1].with]
 }
 
 function put(her: string, more: Partial<Couple>) {
@@ -90,7 +97,7 @@ function nightIn({ before }: Pick<SlotSettled, 'before'>) {
     const mark = `${state.term}:${slotOf(date, time)}`
     const took = roll('conceive', { mark }, her) * 100 < percent
     if (took || (!covered && !careful)) relationships.set(noteNear(state, her, date, him))
-    if (!took || Object.values(state.couples).some(one => !one.over) || has(state.couples, her) || has(state.pregnancies, her) || has(state.babies, her) || has(state.away, her) || has(state.away, him)
+    if (!took || has(state.couples, her) || has(state.pregnancies, her) || has(state.babies, her) || has(state.away, her) || has(state.away, him)
       || state.pregnancies[reader]?.by === him || date - (state.endings[her]?.on ?? -apart) < apart) continue
     relationships.set({ ...relationships.read(), couples: { ...state.couples, [her]: { with: him, on: date, mark } } })
   }
@@ -264,7 +271,9 @@ export function coupleReport({ before, ledger, closingCast }: Pick<SlotReport, '
   const { couples } = relationships.read()
   const lines = Object.entries(couples).flatMap(([her, own]) => {
     if (!own.news || (!characterInfo(her)?.nameKnown && !characterInfo(own.with)?.nameKnown)) return []
-    const [text, polarity] = headlines[own.news](shown(her), shown(own.with))
+    const [all, polarity] = headlines[own.news](shown(her), shown(own.with))
+    // He may have gone over another before this one was heard.
+    const text = own.news === 'warned' && !rosterIds().includes(own.with) ? `${shown(her)} had her hearing with the Dean. She gets to stay.` : all
     return [{ text, ...(polarity ? { polarity } : {}) }]
   })
   for (const [her, him] of relationships.read().fathers) lines.push({ text: headlines.mine(shown(her), shown(him))[0] })
@@ -285,8 +294,8 @@ export function coupleReport({ before, ledger, closingCast }: Pick<SlotReport, '
 /** Whoever of the two a scene is asked about: the one alone with the reader, or her with him beside her. */
 function speakerOf(cast: readonly Character[], date: number): Character | undefined {
   if (cast.length < 2) return cast[0]
-  const at = cast.length === 2 ? sharedBy(cast[0].charId, date) : undefined
-  return at && cast.every(({ charId }) => charId === at.her || charId === at.own.with) ? cast.find(({ charId }) => charId === at.her) : undefined
+  const at = cast.length === 2 ? allShared(cast[0].charId, date).find(({ her, own }) => cast.every(({ charId }) => charId === her || charId === own.with)) : undefined
+  return at && cast.find(({ charId }) => charId === at.her)
 }
 export function theirSpeaker(view: SceneView | null, date: number): Character | undefined {
   if (!view || view.created || view.replay || !view.cast?.length) return undefined
@@ -317,7 +326,7 @@ function standing(her: string, own: Couple, season: Season): string {
   // Where the reader is called in as well, the office goes by its letters.
   const called = own.doubt?.named ? relationships.read().cases[her] : undefined
   const hearing = called ? called.letters.some(({ kind, on }) => kind === 'notice' && on <= (clock()?.date ?? 0)) && !called.test ? called.hearing : undefined : own.hearing
-  if (verdict) return `At a hearing over it the Dean ${verdict === 'warned' ? 'let both of them stay' : `expelled ${verdict === 'both' ? 'both of them' : `${nameOf(verdict === 'him' ? him : her)}, but not ${nameOf(verdict === 'him' ? her : him)}`}`}.`
+  if (verdict) return `At a hearing over it the Dean ${verdict === 'warned' ? `let ${rosterIds().includes(him) ? 'both of them' : nameOf(her)} stay` : `expelled ${verdict === 'both' ? 'both of them' : `${nameOf(verdict === 'him' ? him : her)}, but not ${nameOf(verdict === 'him' ? her : him)}`}`}.`
   if (!what) return 'The two have not decided what to do.'
   if (what === 'end') return 'They have decided to end the pregnancy.'
   if (what === 'register') return 'They have registered it with Student Health, as the university requires, and have nothing to fear from the Dean.'
@@ -329,23 +338,21 @@ export function coupleLines(npc: Character, date: number, text: string, where: '
   const state = relationships.read()
   const season = clock()?.season ?? 'spring'
   const name = npc.firstName
-  const at = sharedBy(npc.charId, date, state)
-  if (at) {
-    const { her, own } = at
+  const theirs = allShared(npc.charId, date, state).flatMap(({ her, own }) => {
     // With nobody but the two there, it is told once and as if to one of them.
-    if (cast.length === 2 && cast.includes(her) && cast.includes(own.with)) return npc.charId === her ? coupleLines(npc, date, text, 'scene') : []
+    if (cast.length === 2 && cast.includes(her) && cast.includes(own.with)) { if (npc.charId !== her) return []; where = 'scene' }
     const known = !!own.told || own.out !== undefined
     if (where === 'group' && !known) return []
     if (own.over) return !known ? [] : [own.over.how === 'born' ? `${nameOf(her)} has had her baby, and ${nameOf(own.with)} is the father.` : `${nameOf(her)} was pregnant${own.doubt && npc.charId === her ? `, by the reader or by ${nameOf(own.with)},` : ` by ${nameOf(own.with)}`} and ended it a few days ago.${own.out === undefined ? ` Besides the two, only the reader knows${where === 'group' ? `, and ${name} does not mention it here` : ''}.` : ''}`]
     return [`${fact(npc.charId, her, own)}, in week ${Math.floor((date - own.on) / 7) + 1}. ${own.doubt ? doubtLines(npc.charId, her, own, date, season) : 'The reader has nothing to do with it.'} ${standing(her, own, season)} ${known
       ? `The reader knows${own.out === undefined && where === 'group' ? `, but nobody else here does, and ${name} does not mention it` : ''}.`
       : `The reader does not know, unless ${where === 'dm' ? 'RECENT MESSAGES already show' : 'SCENE SO FAR already shows'} otherwise. Whether ${name} says so is up to ${name}.`}${!own.what && where !== 'group' ? ` What the reader has to say about it may sway ${name}.` : ''}`]
-  }
+  })
   // Anybody else has it from campus, and only while it is news or somebody asks.
-  return Object.entries(state.couples).flatMap(([her, own]) => {
+  return [...theirs, ...Object.entries(state.couples).flatMap(([her, own]) => {
     if (own.out === undefined || npc.charId === her || npc.charId === own.with || date - (own.over?.on ?? (own.verdict ? own.hearing : undefined) ?? own.out) > fresh || !new RegExp(`\\b(?:${nameOf(her)}|${nameOf(own.with)})\\b`, 'i').test(text)) return []
     return [`${name} knows what all of campus does: ${own.doubt?.named ? `${nameOf(her)} is pregnant, and nobody can say whether by ${nameOf(own.with)}, her boyfriend, or by the reader` : `${nameOf(own.with)} got ${nameOf(her)} pregnant`}.${own.verdict ? ` ${standing(her, own, season)}` : ''}`]
-  })
+  })]
 }
 
 /** The same for a chat, which goes by what the reader has just written. */
@@ -366,15 +373,16 @@ export function askCouple(request: StructuredRequest, npc: Character | undefined
   const { firstName: name } = npc
   const { her, own } = at
   const where = dm ? `${name}'s new reply` : 'SCENE SO FAR'
+  const several = allShared(npc.charId, date).length > 1
   const asks: Record<string, object> = {}
   const rules: string[] = []
   const due = !!own.doubt && resultIn(own, date) && npc.charId === her
   // Where he is only one of several, nothing but what he learned is asked.
   const alone = dm || !scene()?.cast || scene()!.cast!.length < 2 || npc.charId === her
   if (alone && (due || !own.what || (!own.told && (own.out === undefined || (own.doubt && npc.charId === her))))) {
-    const what = due ? 'the result of the DNA test' : `the pregnancy${own.doubt && npc.charId === her ? ', and that the reader may be the father' : ''}`
+    const what = due ? 'the result of the DNA test' : `${several ? `${nameOf(her)}'s` : 'the'} pregnancy${own.doubt && npc.charId === her ? ', and that the reader may be the father' : ''}`
     asks[field] = { type: 'string', enum: ['none', 'told', ...(own.what || due ? [] : ['register', 'hide', 'end'])] }
-    rules.push(`For ${field}, go by ${where}: ${own.what || due ? '' : `"register", "hide" or "end" where ${name} says in plain words that this is what they will do about the pregnancy, a maybe not counting, `}"told" where ${name} has ${own.what || due ? '' : 'only '}let the reader know of ${what}, and otherwise "none".`)
+    rules.push(`For ${field}, go by ${where}: ${own.what || due ? '' : `"register", "hide" or "end" where ${name} says in plain words that this is what they will do about ${several ? `${nameOf(her)}'s` : 'the'} pregnancy, a maybe not counting, `}"told" where ${name} has ${own.what || due ? '' : 'only '}let the reader know of ${what}, and otherwise "none".`)
   }
   if (own.doubt && npc.charId === her && !own.doubt.agreed && testTopic.test(request.user.slice(-6000))) {
     asks[testField] = { type: 'boolean' }
@@ -413,13 +421,17 @@ export function applyCouple(charId: string, { couple: said, dna, he }: Pick<Effe
   if (said === 'told' && charId === her && own.doubt && resultIn(own, date)) settleFather(her, date, clock()?.season ?? 'spring')
 }
 
+/** Whether there is something the reader has yet to be told of by whoever would tell them. */
+const owed = (her: string, own: Couple, date: number): boolean => date > foundOn(her, own)
+  && !!(own.say || (own.doubt && !own.over && (!own.told || resultIn(own, date))) || (!own.told && own.out === undefined && !own.over))
+
 /** Whichever of the two has something to tell the reader, and what. */
 export function coupleText(date: number, time: number, canText: (charId: string) => boolean): { charId: string; about: string } | undefined {
   const state = relationships.read()
   const season = clock()?.season ?? 'spring'
   for (const [her, own] of Object.entries(state.couples)) {
     const charId = teller(her, own, date)
-    if (!charId || date <= foundOn(her, own) || !(own.say || (own.doubt && !own.over && (!own.told || resultIn(own, date))) || (!own.told && own.out === undefined && !own.over))) continue
+    if (!charId || !owed(her, own, date)) continue
     if ((has(state.texted, charId) && slotOf(date, time) - state.texted[charId] < quietSlots) || !canText(charId)) continue
     if (own.over) return { charId, about: charId === her ? `letting the reader know that the pregnancy is over: she and ${nameOf(own.with)} have ended it` : `letting the reader know that the pregnancy is over: he and ${nameOf(her)} have ended it` }
     if (own.doubt) {
@@ -437,7 +449,9 @@ export function coupleText(date: number, time: number, canText: (charId: string)
 }
 /** One of the two has said so in a text. */
 export function toldByText(charId: string, date: number) {
-  const at = sharedBy(charId, date)
+  // The one the text was asked for, which comes first in the save as it did there.
+  const due = Object.entries(relationships.read().couples).find(([her, own]) => teller(her, own, date) === charId && owed(her, own, date))
+  const at = due ? { her: due[0], own: due[1] } : sharedBy(charId, date)
   if (!at) return
   put(at.her, { told: true, say: undefined })
   if (at.own.doubt && !at.own.over && resultIn(at.own, date)) settleFather(at.her, date, clock()?.season ?? 'spring')
@@ -445,15 +459,13 @@ export function toldByText(charId: string, date: number) {
 
 /** What somebody posting knows of their own. What becomes of it is theirs to say. */
 export function couplePosterNote({ charId, firstName }: Character, date: number): string[] {
-  const at = sharedBy(charId, date)
-  if (!at || at.own.over?.how === 'ended') return []
-  const { her, own } = at
-  return [`  ${own.over ? `${nameOf(her)} has just had her baby, and ${nameOf(own.with)} is the father` : own.doubt && (charId === her || own.doubt.he) ? `${fact(charId, her, own)}, by ${nameOf(own.with)} or by the reader` : `${fact(charId, her, own)}${own.doubt ? ', and he takes it for his' : ''}`}${own.over || own.verdict || !own.what ? '' : own.what === 'register' ? ', and it is registered with the university' : own.what === 'hide' ? ', and the two have kept it from the university' : ', and the two mean to end it'}. Whether any of that goes into this post is up to ${firstName}.`]
+  return allShared(charId, date).filter(({ own }) => own.over?.how !== 'ended').map(({ her, own }) => `  ${own.over ? `${nameOf(her)} has just had her baby, and ${nameOf(own.with)} is the father` : own.doubt && (charId === her || own.doubt.he) ? `${fact(charId, her, own)}, by ${nameOf(own.with)} or by the reader` : `${fact(charId, her, own)}${own.doubt ? ', and he takes it for his' : ''}`}${own.over || own.verdict || !own.what ? '' : own.what === 'register' ? ', and it is registered with the university' : own.what === 'hide' ? ', and the two have kept it from the university' : ', and the two mean to end it'}. Whether any of that goes into this post is up to ${firstName}.`)
 }
 
 /** Takes a post of either that gives it away for the news it is. */
 export function couplePosted(charId: string, texts: readonly string[], date: number) {
-  const at = sharedBy(charId, date)
+  const all = allShared(charId, date)
+  const at = all.find(({ her, own }) => own.with === charId && texts.some(text => new RegExp(`\\b${nameOf(her)}\\b`, 'i').test(text))) ?? all.find(({ own }) => !own.over && own.out === undefined) ?? all[0]
   // Hers may name the reader too.
   const reads = gameFacts().readerName
   if (at && !at.own.over && at.own.doubt && !at.own.doubt.named && charId === at.her && reads && texts.some(text => new RegExp(`@reader\\b|\\b${reads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text))) return name(at.her, date, true)
