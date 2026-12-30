@@ -533,6 +533,25 @@ No model call is added. It needs the game's `leaveCampus`.
 
 No model call is added. The player's own pregnancy is left as it was.
 
+## Part 3B · Couples of their own
+
+A man and a woman on the roster who are dating can have a pregnancy the player is no part of (`src/couples.ts`). It lives in
+`couples`, apart from the player's `pregnancies`, and only one is ever under way.
+
+- **How it begins.** On a half-day the game has the two keep to one of their rooms, rolled there and then from her cycle, her pills and
+  whether either insists on condoms. About one couple in three that lasts a month has one. The father is never in doubt: nobody who carries the player's child, or was with the player
+  in the last thirty days, can conceive this way, and nobody already pregnant by another can by the player.
+- **What comes of it.** She finds out four to nine days after a missed period and tells him. The two decide a few days later, later still where one of them is close to the player:
+  hidden 40%, registered 35%, ended 25%. One of them saying so to the player, alone in a scene or a chat, settles it instead.
+- **How the player learns.** Whoever of the two is close enough texts first and asks what the player thinks, then writes again as things move on. Otherwise campus hears within two weeks, four times in five,
+  and the closing report says so. Both are told of it in every scene and chat; anybody else only once it is out, for two weeks, and only where one of the two is named.
+- **Their posts are their own.** The poster is told how things stand and that what goes into the post is up to them. Nothing is held back, and one that gives it away puts it all over campus.
+- **The Dean.** A hidden one that is out is called to a hearing some two weeks later, held off screen, unless the two register four days before it, one in five. Both stay 40%, he goes 25%, both go 20%, she goes 15%.
+  Whoever goes is gone at once, with no goodbye. A hearing that would fall after the last day of classes waits for the next semester.
+- **Left out.** No check-ups, bills or birth scene. The report says when the baby has come.
+
+No model call is added, and one more field is asked for only in a scene or chat alone with one of the two while it is open.
+
 ## Part 2B · Saturdays, and what leaving her costs
 
 - **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at

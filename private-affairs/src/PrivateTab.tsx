@@ -5,6 +5,7 @@ import { Expecting } from './ExpectingCard'
 import { expecting, shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
+import { shownOnPage } from './couples'
 import { ageOf, babyOf, unnamed } from './birth'
 import { NamePanel } from './NamePanel'
 import { writtenOut } from './dates'
@@ -24,6 +25,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const cycle = npc && now && shownCycle(npc, info, now.date, state)
   const choice = npc && knownPreference(npc, state)
   const pregnant = now && !state.endings[charId] && Object.hasOwn(state.told, charId) ? expecting(charId, now.date, state) : undefined
+  const theirs = now ? shownOnPage(charId, now.date, state) : undefined
   const decision = state.decisions[charId]
   const away = now ? awayStanding(charId, now.date, state) : undefined
   const ending = state.endings[charId]
@@ -73,7 +75,12 @@ function PrivatePanel({ charId }: ContactTabProps) {
         <strong>Ended</strong>
         <span>{writtenOut(over.date, now)}</span>
       </div>}
-      {!pregnant && !before && cycle && (state.sharedCycles[charId] === true
+      {theirs && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Pregnancy</h4>
+        <strong>{theirs.him} is the father</strong>
+        <span>Week {theirs.week}</span>
+      </div>}
+      {!pregnant && !before && !theirs && cycle && (state.sharedCycles[charId] === true
         ? <CycleTracker cycle={cycle} />
         : <div className="vu-contact-field"><h4 className="vu-contact-sub">Cycle tracker</h4><strong>Not shared</strong></div>)}
     </Card>

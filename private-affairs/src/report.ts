@@ -5,6 +5,7 @@ import { foresee, sceneLines, type Reported } from './encounters'
 import { decisionSaid, groupTold } from './decide'
 import { expecting, toldField } from './expecting'
 import { rumorsSaid, unaired } from './rumors'
+import { coupleReport } from './couples'
 import { awayReport } from './away'
 import { birthReport } from './birth'
 import { checkUpReport } from './checkups'
@@ -150,6 +151,7 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
     lines.push(status(carrier === reader ? 'Conversations stop when you walk past. Everyone seems to know you’re pregnant...'
       : `People go quiet when ${character(carrier)?.firstName} walks in. Everyone seems to know she’s pregnant...`, 'negative'))
   }
+  for (const { text, polarity } of coupleReport(ctx)) lines.push(status(text, polarity))
   if (ledger) for (const charId of relationships.read().closing) {
     const name = charId === reader ? undefined : character(charId)?.firstName
     lines.push(status(name ? `Nobody brings up ${name}’s pregnancy anymore. Whatever happened over the break stays between the two of you.`

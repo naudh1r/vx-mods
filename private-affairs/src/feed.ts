@@ -2,6 +2,7 @@ import { character, characterInfo, clock, gameFacts, rosterIds, type ModHooks, t
 import { charKeyOf, seededRand, type Character } from '@vx/modkit/shared'
 import { checkedUp } from './saturdays'
 import { reader } from './conception'
+import { couplePosted } from './couples'
 import { expecting } from './expecting'
 import { fileFeedPost as heldOverHearing } from './hearing'
 import { sceneLines } from './encounters'
@@ -56,15 +57,19 @@ function announce(carrier: string, answered: readonly string[], date: number) {
   relationships.set({ ...state, rumors: { ...state.rumors, [carrier]: { ...rumor, who, out: rumor?.out ?? date, aired: true } } })
 }
 
+type Filing = Parameters<NonNullable<ModHooks['fileFeedPost']>>[0]
+const writtenIn = (reply: Filing['reply']) => [reply.comments, reply.posterReplies].flatMap(all => Array.isArray(all) ? all as { from?: unknown; text?: unknown }[] : [])
+const textsOf = ({ post, reply }: Filing) => [post.text, ...writtenIn(reply).map(one => String(one?.text ?? ''))]
+
 /** Keeps a post made of the last scene off the feed where it could let out what nobody may know, and takes one that may for the news it is. */
-export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
+const fileOwn: NonNullable<ModHooks['fileFeedPost']> = (filing, ctx) => {
   void heldOverHearing!(filing, ctx)
   const { reply } = filing
   const now = clock()
   if (filing.held || !now) return
   const state = relationships.read()
-  const written = [reply.comments, reply.posterReplies].flatMap(all => Array.isArray(all) ? all as { from?: unknown; text?: unknown }[] : [])
-  const texts = [filing.post.text, ...written.map(one => String(one?.text ?? ''))]
+  const written = writtenIn(reply)
+  const texts = textsOf(filing)
   const ofScene = !!(reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)
   // A post made of the scene is known by the scene, any other only by its words.
   const whose = ofScene ? about : lets(texts) ? carriers(state).filter(who => who === filing.charId || texts.some(text => character(who) && text.includes(character(who)!.firstName))) : []
@@ -77,6 +82,13 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
   const answered = rosterIds().filter(charId => { const npc = character(charId); return !!npc && written.some(one => one?.from === charId || one?.from === charKeyOf(npc.firstName, npc.lastName)) })
   // Somebody else's word for it is no announcement.
   for (const carrier of whose.includes(filing.charId) ? [filing.charId] : ofScene ? whose : []) announce(carrier, answered, now.date)
+}
+
+export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
+  void fileOwn(filing, ctx)
+  const now = clock()
+  // Two others may say what they like of their own, and campus reads it.
+  if (now && !filing.held && lets(textsOf(filing))) couplePosted(filing.charId, now.date)
 }
 
 /** What an ordinary post of somebody's is told, where they know of something to keep off it. */

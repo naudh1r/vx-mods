@@ -8,6 +8,7 @@ import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
 import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, quietLine, pregnantTopic as topic, settledOn } from './decide'
 import { confronted, confrontsOver } from './fallout'
+import { carriesAnothers, coupleText, knowsOfTheirs, toldByText } from './couples'
 import { asksFor, asksOut, askedOut } from './saturdays'
 import { id } from './mod'
 import { cycleNews, cycleTurn, tellCycle } from './pillReasons'
@@ -96,6 +97,11 @@ export function shownCycle(npc: Character, info: CharInfo | undefined, date: num
   if (!cycle || !run) return cycle
   const delay = (start: number) => npcDelayOf(run, npc.charId, state.term, start)
   const at = expecting(npc.charId, date, state)
+  if (!at && carriesAnothers(npc.charId, state)) {
+    const { on } = state.couples[npc.charId]
+    const start = indexOf(on, info?.moodCycleOffset ?? 0)
+    return cycleSeen(start + date - on + 1, on < 0 ? 0 : delay(on - start))
+  }
   if (!at) return cycleSeen(cycle.day, delay(date - cycle.day + 1))
   const { since } = state.pregnancies[npc.charId]
   const day = cycleLength + at.late + 1
@@ -104,7 +110,8 @@ export function shownCycle(npc: Character, info: CharInfo | undefined, date: num
 
 /** What a scene or a text of hers is told: only what she knows herself, and who else does. */
 export function expectingLines(npc: Character, info: CharInfo | undefined, date: number, text: string, where: 'scene' | 'group' | 'dm', cast: readonly string[] = []): string[] {
-  if (!info?.flags.hadSex || !npcCycle(npc, info, date)) return []
+  // Another's child has lines of its own.
+  if (!info?.flags.hadSex || !npcCycle(npc, info, date) || knowsOfTheirs(npc.charId, date)) return []
   const name = npc.firstName
   const at = expecting(npc.charId, date)
   const over = !at || at.stage === 'unaware' ? endingLine(npc, date, text, where) : undefined
@@ -197,7 +204,7 @@ export function applyExpecting(charId: string, { told, check }: Pick<Effects, 't
 
 // A text of hers that left it unsaid is let stand for two days.
 const quietSlots = 4
-let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills'; carrier?: string } | undefined
+let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills' | 'couple'; carrier?: string } | undefined
 /** Who asks to meet in the opening being written: for Saturday. */
 let asking: readonly string[] = []
 /** Who texts about a check-up in it. */
@@ -233,8 +240,9 @@ const heardField = 'privateAffairsHeardOf'
 const blamesField = 'privateAffairsBlames'
 const lastField = 'privateAffairsLastWord'
 const pillsField = 'privateAffairsPillNews'
+const coupleField = 'privateAffairsCoupleNews'
 const sexField = 'privateAffairsSaidWhich'
-const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills') => kind === 'pills' ? pillsField : kind === 'last' ? lastField : kind === 'told' ? toldField : kind === 'news' ? newsField : kind === 'blames' ? blamesField : heardField
+const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills' | 'couple') => kind === 'couple' ? coupleField : kind === 'pills' ? pillsField : kind === 'last' ? lastField : kind === 'told' ? toldField : kind === 'news' ? newsField : kind === 'blames' ? blamesField : heardField
 /** Which pregnancy a text was about rides in the field's name, as she may have another to bring up by the time it lands. */
 const heardOver = (charId: string, carrier: string) => `${ownField(charId, heardField)}_about_${carrier.replace(/\W/g, '')}`
 
@@ -262,7 +270,7 @@ const pickTexts = (ctx: Parameters<NonNullable<ModHooks['reachOut']>>[0]): reado
   const news = one && texting?.charId === one.charId && (texting.kind === 'news' || texting.kind === 'told') && Object.hasOwn(relationships.read().away, one.charId) ? one : undefined
   const asks = out.filter(charId => charId !== news?.charId).map(charId => ({ charId, about: asksFor(charId, date) }))
   asking = asks.map(({ charId }) => charId)
-  if (!asks.length) return about.length ? about : [one ?? pillNews(ctx) ?? []].flat()
+  if (!asks.length) return about.length ? about : [one ?? theirNews(ctx) ?? pillNews(ctx) ?? []].flat()
   if (!news) texting = undefined
   return [...(news ? [news] : []), ...about, ...asks]
 }
@@ -274,6 +282,13 @@ export const reachOut: ModHooks['reachOut'] = ctx => {
     const busy = busyWith(charId, ctx.date, ctx.time)
     return { charId, about: busy ? `${about}. She is at ${busy} right now and writes all the same, in a few words` : about }
   })
+}
+
+/** Then one of two others who are expecting, with what they want the reader to know. */
+function theirNews({ date, time, canText }: Parameters<NonNullable<ModHooks['reachOut']>>[0]): { charId: string; about: string } | undefined {
+  const found = coupleText(date, time, canText)
+  if (found) texting = { charId: found.charId, kind: 'couple' }
+  return found
 }
 
 /** On an evening nobody has anything weightier, whoever has started or stopped the pill with her new cycle says so. */
@@ -356,6 +371,10 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     if (reply[ownField(charId, pillsField)] === true) tellCycle(npc, characterInfo(charId), now.date)
     return
   }
+  if (typeof reply[ownField(charId, coupleField)] === 'boolean') {
+    if (reply[ownField(charId, coupleField)] === true) toldByText(charId, now.date)
+    return wait()
+  }
   if (typeof reply[ownField(charId, lastField)] === 'boolean') {
     if (reply[ownField(charId, lastField)] === true) finishWith(charId)
     return wait()
@@ -384,7 +403,7 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
       ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. She sends it as three separate texts in "texts", not one or two: one short sentence in each, never two sentences in one. Nothing is settled yet.`]
         : [`  ${npc.firstName} says nothing of when the reader is coming to see her next.`])]
-    if (npc.charId === texting?.charId && texting.kind === 'pills') return [`  For ${textingField()}, return true only if, in her texts, ${npc.firstName} has told the reader that. Otherwise return false.`]
+    if (npc.charId === texting?.charId && (texting.kind === 'pills' || texting.kind === 'couple')) return [`  For ${textingField()}, return true only if, in her texts, ${npc.firstName} has told the reader that. Otherwise return false.`]
     if (npc.charId === texting?.charId) return texting.kind === 'blames' || texting.kind === 'last' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
     if (about.some(({ charId }) => charId === npc.charId)) return [`  The reader knows ${npc.firstName} is pregnant and has the check-ups on their calendar. Their time is not hers to move, and she makes no other plan in these texts.`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
@@ -402,7 +421,7 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */
 export const noPeriod: ModHooks['noPeriod'] = ({ charId, date }) => {
-  if (Object.hasOwn(relationships.read().pregnancies, charId)) return true
+  if (Object.hasOwn(relationships.read().pregnancies, charId) || carriesAnothers(charId)) return true
   const npc = character(charId)
   // A game from before the hook passed the day asks about today.
   const day = date ?? clock()?.date

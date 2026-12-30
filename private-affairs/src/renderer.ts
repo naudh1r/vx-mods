@@ -39,6 +39,7 @@ import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { askCouple, coupleLines, couplePosterNote, tellCouple } from './couples'
 import { askBills } from './bills'
 import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
@@ -135,8 +136,8 @@ registerHooks(id, {
   hangoutCheck,
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
-  requests: { dm: (request, ctx) => askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage),
-    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(ledgerRequest(request, ctx), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
+  requests: { dm: (request, ctx) => askCouple(tellCouple(askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.newMessage), ctx.character, ctx.state.date, true),
+    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), aloneWith(), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   textWhileBusy,
@@ -181,6 +182,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene')))
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
         if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
@@ -190,7 +192,7 @@ registerHooks(id, {
     },
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
-    'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date)] },
+    'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date), ...couplePosterNote(character, date)] },
     dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
