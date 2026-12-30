@@ -265,6 +265,12 @@ it('keeps a hidden pregnancy off the feed, and takes an announcement for the new
   set({ decisions: { ann: { what: 'register', along: 25, known: true } } })
   scene('You talk about the baby on the tram.')
   expect([await post('What a trip.'), state().rumors.ann?.aired]).toEqual([false, undefined])
+  // Under a post of the scene talk of names is enough, under any other it is nothing.
+  await post('Still arguing over names.', { photoScenePost: false })
+  expect(state().rumors.ann?.aired).toBeUndefined()
+  await post('Still arguing over names.')
+  expect(state().rumors.ann?.aired).toBe(true)
+  set({ rumors: {} })
   expect(await post('One more cabin boy aboard.', { comments: [{ from: charKeyOf(bea.firstName, bea.lastName), text: 'A boy! Congratulations!' }] })).toBe(false)
   expect(state().rumors.ann).toMatchObject({ out: 30, aired: true, who: { bea: { father: true, seen: true } } })
 })

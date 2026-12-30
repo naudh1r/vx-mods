@@ -528,7 +528,7 @@ No model call is added. It needs the game's `leaveCampus`.
   The first comes by itself: at the landing right after the birth for a player who was there, with the news for one who missed it, and with her first text back after a break.
   Nothing with the baby goes on the feed, and a day at the hospital leaves no photo behind.
 - **After-scene posts** (`src/feed.ts`). One made of a scene a pregnancy or a baby came up in stays off the feed, unless the pregnancy is registered and still going on. There, a post
-  whose words or replies give it away is an announcement: word is out on campus, whoever answered knows, and one in three of the player's other lovers has read it.
+  whose words or replies give it away, her own already by talk of names or a congratulation, is an announcement: word is out on campus, whoever answered knows, and one in three of the player's other lovers has read it.
   Their ordinary posts are told to leave it out, and kept off where their words still give it away.
 
 No model call is added. The player's own pregnancy is left as it was.

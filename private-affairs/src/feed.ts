@@ -40,6 +40,8 @@ const plain = /\b(?:pregnan\w*|ultrasound|sonogram|gender reveal|baby shower|due
 const cheers = /\bcongrat\w*/i
 const news = /\b(?:bab(?:y|ies)|boy|girl|son|daughter|parents?|mom|mum|dad|little one|family)\b/i
 const lets = (texts: readonly string[]) => texts.some(text => plain.test(text) || (cheers.test(text) && news.test(text)))
+/** What is enough under her own post of a scene already known to be about it. */
+const hints = /\b(?:congrat\w*|nam(?:e|es|ing))\b/i
 
 /** Files that a pregnancy has been announced: campus knows, and so do whoever has answered and some of the reader's lovers. */
 function announce(carrier: string, answered: readonly string[], date: number) {
@@ -71,7 +73,7 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
     filing.held = true
     return
   }
-  if (!lets(texts)) return
+  if (!lets(texts) && !(ofScene && whose.includes(filing.charId) && texts.some(text => hints.test(text)))) return
   const answered = rosterIds().filter(charId => { const npc = character(charId); return !!npc && written.some(one => one?.from === charId || one?.from === charKeyOf(npc.firstName, npc.lastName)) })
   // Somebody else's word for it is no announcement.
   for (const carrier of whose.includes(filing.charId) ? [filing.charId] : ofScene ? whose : []) announce(carrier, answered, now.date)
