@@ -5,7 +5,8 @@ import { clinic, clinicExam } from './clinic'
 import { reader } from './conception'
 import { cycleLength, indexOf } from './cycle'
 import { expecting } from './expecting'
-import { hearingDay, lastDay, longDate } from './letters'
+import { heldOn } from './hearing'
+import { hearingDay, lastDay, longDate, officeDay } from './letters'
 import { id } from './mod'
 import { pace, turnsIn } from './pace'
 import { relationships, type Couple, type State } from './preferences'
@@ -21,6 +22,8 @@ import { stage } from './stage'
 const testable = 49
 const wait = 7
 const byHerself = 245
+/** What it costs the reader where the Dean has not asked for it. */
+export const testCosts = 100
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
 const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
@@ -65,9 +68,15 @@ export function settleFather(her: string, date: number, season: Season, reported
   const { doubt, ...rest } = own
   const trial = doubt.dean && !doubt.mine ? hearingDay(date + 3, season) : Infinity
   const known = reported && (!!own.told || own.out !== undefined)
-  if (!doubt.mine) return relationships.set({ ...state, couples: { ...couples, [her]: { ...rest, say: undefined, ...(trial <= lastDay ? { trial } : {}), ...(known ? { news: 'his' as const } : {}) } } })
+  // The office closes a case it has written to the reader about in writing, whoever had the test done.
+  const open = state.cases[her]
+  const clears = !doubt.mine || (!!open?.test && (!!open.test.unsure || !!open.test.asked))
+  const cases = open && !open.closed && !open.test?.found && clears && open.letters.some(({ reader: sent }) => sent)
+    ? { ...state.cases, [her]: { ...open, test: { ...(open.test ?? { on: date, by: date, other: own.with }), found: doubt.mine ? 'reader' as const : 'other' as const },
+      letters: [...open.letters, { kind: 'found' as const, on: officeDay(date + 1, season), reader: true as const }] } } : state.cases
+  if (!doubt.mine) return relationships.set({ ...state, cases, couples: { ...couples, [her]: { ...rest, say: undefined, ...(trial <= lastDay ? { trial } : {}), ...(known ? { news: 'his' as const } : {}) } } })
   const { [her]: _ended, ...endings } = state.endings
-  relationships.set({ ...state, couples, endings, ...(known ? { fathers: [...state.fathers, [her, own.with] as [string, string]] } : {}),
+  relationships.set({ ...state, cases, couples, endings, ...(known ? { fathers: [...state.fathers, [her, own.with] as [string, string]] } : {}),
     pregnancies: { ...state.pregnancies, [her]: { since: own.on, paused: 0, by: reader, day: indexOf(own.on, characterInfo(her)?.moodCycleOffset ?? 0), mark: own.mark } },
     ...(own.told ? { told: { ...state.told, [her]: formatNumericGameDate(date, season) }, toldAt: { ...state.toldAt, [her]: date - own.on } } : {}),
     ...(own.what ? { decisions: { ...state.decisions, [her]: { what: own.what, along: own.since! - own.on, known: !!own.told } } } : {}),
@@ -89,6 +98,13 @@ export function heLearns(her: string, date: number) {
   addMemory(id, own.with, { date, type: 'hated', desc: `found out that the reader could be the father of the baby his girlfriend ${nameOf(her)} is having` })
 }
 
+/** Whether the hearing over it comes before any morning a test could still be done on. */
+function lateFor(her: string, date: number): boolean {
+  const own = relationships.read().cases[her]
+  const from = (clock()?.time ?? 0) === 0 ? date : date + 1
+  return !!own && !own.test && own.hearing !== undefined && own.hearing >= date && from >= own.hearing
+}
+
 /** What everybody in on it knows of the father, as told to one of the two. */
 export function doubtLines(charId: string, her: string, own: Couple, date: number, season: Season): string {
   const { with: him, doubt, told } = own
@@ -104,14 +120,15 @@ export function doubtLines(charId: string, her: string, own: Couple, date: numbe
     doubt.he ? `${he} knows that it may be the reader's.` : `${he} takes it for his, and ${she} has not told him otherwise.`,
     ...(told || known || charId === him ? [] : [written ? `She has never told the reader that it may be theirs. The reader has it from a letter of the Dean's, and may well ask her why.` : 'She has not told the reader that it may be theirs.']),
     ...(known ? [] : [doubt.test !== undefined ? `The samples for a DNA test have been taken, and the result is due around ${longDate(resultOn(own)!, season)}.`
-      : doubt.agreed ? `They have agreed on a DNA test at Student Health, ${date - own.on < testable ? 'which can be done from week 8 on' : 'on a morning that suits both'}.`
-        : 'A DNA test at Student Health can tell from week 8 on. The university pays for it, and it takes both of them agreeing to it.'])
+      : `${doubt.agreed ? `They have agreed on a DNA test at Student Health, ${date - own.on < testable ? 'which can be done from week 8 on' : 'on a morning that suits both'}.`
+        : 'A DNA test at Student Health can tell from week 8 on, and takes both of them agreeing to it.'} Done on their own it costs the reader $${testCosts}. Where the Dean asks for it, it is free.${lateFor(her, date) ? ' No morning is left for one before the hearing, but either of them can ask the Dean for it there.' : ''}`])
   ].join(' ')
 }
 
 /** The way to the test, on a morning she is free. */
 export function testRow({ date, time }: { date: number; time: number }): RelaxRow[] {
-  if (time !== 0) return []
+  // Nobody is offered a way to miss their own hearing.
+  if (time !== 0 || heldOn(date, true).length) return []
   const due = (on: number) => Object.entries(relationships.read().couples).find(([her, { doubt, told, over, on: since }]) =>
     doubt?.agreed && told && !over && doubt.test === undefined && !relationships.read().cases[her]?.test && on - since >= testable && rosterIds().includes(her) && !charCommitment(her, on, 0) && freeForInvitation(her))?.[0]
   const her = due(date)
@@ -132,7 +149,7 @@ export function testLines(cast: readonly string[]): string[] {
   if (!her || !cast.includes(her)) return []
   const name = nameOf(her)
   return [`This scene is at Student Health this morning, where the reader and ${name} give their samples for the DNA test. ${pace(`the reader and ${name} meet on the way or at the door and go in together`)} The waiting room is on the ${clinic.name} background.${turnsIn()
-    ? ` The samples are taken in the exam room, on ${clinicExam.name}, by ${doctor}: some blood from ${name}'s arm, and a swab along the inside of the reader's cheek. The doctor has no character key, so narration tells what she does and quotes what she says. It costs them nothing. The result takes about a week and goes to ${name}. Nobody can say or guess today what it will be.` : ''}`]
+    ? ` The samples are taken in the exam room, on ${clinicExam.name}, by ${doctor}: some blood from ${name}'s arm, and a swab along the inside of the reader's cheek. The doctor has no character key, so narration tells what she does and quotes what she says. On the way out the reader pays $${testCosts} for it at the front desk, in a line of narration and no more. The result takes about a week and goes to ${name}. Nobody can say or guess today what it will be.` : ''}`]
 }
 
 /** Files the samples once that scene is over. */

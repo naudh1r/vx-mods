@@ -4,11 +4,14 @@ import { turns } from './birth'
 import { slotOf } from './conception'
 import { birthCosts, hospital } from './hospital'
 import { relationships } from './preferences'
+import { testCosts } from './doubt'
 import { atDoctor, visitCosts } from './sick'
+import { stage } from './stage'
 
 /** What the scene being closed is owed for, which the game takes as money spent in it. */
 function owed(cast: readonly string[]): { what: string; costs: number } | undefined {
   if (atDoctor()) return { what: 'seeing the doctor at Student Health', costs: visitCosts }
+  if (stage.read().dna) return { what: 'the DNA test at Student Health', costs: testCosts }
   const now = clock()
   const births = now ? turns(slotOf(now.date, now.time), cast, relationships.read()).filter(({ how }) => how === 'there' || how === 'late').length : 0
   return births ? { what: `the birth at ${hospital}`, costs: births * birthCosts } : undefined

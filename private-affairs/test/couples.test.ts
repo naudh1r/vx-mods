@@ -7,7 +7,7 @@ import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { READER_SPEAKER } from '@shared/types'
 import { expose, reader } from '../src/conception'
 import { applyCouple, askCouple, coupleLines, couplePosterNote, coupleText, shownOnPage } from '../src/couples'
-import { settleDoubts } from '../src/doubt'
+import { settleDoubts, testRow } from '../src/doubt'
 import { heldOn } from '../src/hearing'
 import { lettersOf, paragraphs } from '../src/letters'
 import { giveSample, sampleDue } from '../src/proof'
@@ -192,7 +192,7 @@ it('makes one that is the reader’s after all theirs in every way, and leaves a
 })
 
 /** Ann's hidden pregnancy, with campus naming the reader beside Bob, brought to the hearing the reader is called to. */
-function called(mine: boolean, denial: Denial[]) {
+function called(mine: boolean, denial: Denial[], sampled = false) {
   both(mine)
   relationships.set({ ...state(), couples: { ann: { ...state().couples.ann, what: 'hide', since: 55, out: 56, doubt: { ...state().couples.ann.doubt, named: true } } } })
   let date = 57
@@ -202,6 +202,13 @@ function called(mine: boolean, denial: Denial[]) {
     if (state().cases.ann) relationships.set({ ...state(), cases: { ann: { ...state().cases.ann, answered: true } } })
   }
   expect([lettersOf(date).map(({ letter }) => letter.kind), state().couples.ann.told]).toEqual([['warning', 'notice'], undefined])
+  if (sampled) {
+    const { ann } = state().couples
+    relationships.set({ ...state(), couples: { ann: { ...ann, told: true, doubt: { ...ann.doubt, agreed: true } } } })
+    useGameStore.setState({ date, time: 0 })
+    expect(testRow({ date, time: 0 })).toEqual([])
+    relationships.set({ ...state(), couples: { ann: { ...ann, told: true, doubt: { ...ann.doubt, agreed: true, test: date - 1 } } } })
+  }
   stage.set({ item: null, hearing: { carriers: ['ann'], notes: denial.map((one, i) => ({ at: i, mood: 'stern', turn: true, read: true, denial: one, answers: [{ question: 'knew', mark: 'honest' }, { question: 'why', mark: 'honest' }, { question: 'hush', mark: 'honest' }] })) } })
   slot(date, 0, 'gym')
   stage.set({ item: null })
@@ -228,6 +235,31 @@ it('hears the reader over a child that may not be theirs, and lets the test clea
   // It is Bob's to answer for from here on, and nothing calls the reader back.
   expect([state().cases, state().pregnancies, state().couples.ann.doubt, Object.keys(state().couples)]).toEqual([{}, {}, undefined, ['ann']])
   expect(state().couples.ann.trial ?? state().couples.ann.verdict).toBeDefined()
+})
+
+it('takes the samples the two gave by themselves, and closes in writing what it had written about', () => {
+  for (const mine of [true, false]) {
+    const held = called(mine, ['unsure', 'agreed'], true)
+    expect(state().cases.ann.test).toMatchObject({ given: held - 1, unsure: true })
+    const kinds = new Set<string>()
+    for (let date = held; date < held + 14; date++) {
+      expect(sampleDue(date)).toBeUndefined()
+      for (const { letter } of lettersOf(date)) kinds.add(letter.kind)
+      slot(date, 1, 'gym')
+    }
+    expect([kinds.has('found'), kinds.has('result'), state().cases, Object.keys(state().pregnancies)]).toEqual([true, false, {}, mine ? ['ann'] : []])
+  }
+  // Cleared before any hearing was held, which is then off.
+  both(false)
+  relationships.set({ ...state(), couples: { ann: { ...state().couples.ann, told: true, what: 'hide', since: 55, out: 56, doubt: { named: true, agreed: true, test: 60 } } },
+    cases: { ann: { until: 64, hearing: 75, answered: true, letters: [{ kind: 'warning', on: 58, reader: true }, { kind: 'notice', on: 66, reader: true }] } } })
+  const kinds = new Set<string>()
+  for (let date = 66; date < 76; date++) {
+    slot(date, 1, 'gym')
+    for (const { letter } of lettersOf(date + 1)) kinds.add(letter.kind)
+    if (date > 69) expect(heldOn(75, true)).toEqual([])
+  }
+  expect([kinds.has('found'), state().couples.ann.doubt]).toEqual([true, undefined])
 })
 
 it('calls the reader back over one that is theirs only where they had flatly denied it', () => {

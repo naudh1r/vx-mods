@@ -8,7 +8,7 @@ import { sampleBy } from './proof'
 import { id } from './mod'
 import { npcCovered } from './pills'
 import { stage } from './stage'
-import { currentPreference, relationships, type Couple, type Effects, type State, type What } from './preferences'
+import { currentPreference, relationships, type Case, type Couple, type Effects, type State, type What } from './preferences'
 
 /**
  * A pregnancy between two characters who are dating, with the reader no part of it. It begins off screen,
@@ -304,6 +304,13 @@ function otherOf(charId: string, her: string, own: Couple): string {
 }
 const fact = (charId: string, her: string, own: Couple) => own.doubt ? `${charId === her ? `${nameOf(her)}, whose boyfriend is ${nameOf(own.with)},` : `${nameOf(charId)}'s girlfriend ${nameOf(her)}`} is pregnant` : charId === her ? `${nameOf(her)} is pregnant by ${otherOf(her, her, own)}` : `${nameOf(charId)} got ${otherOf(charId, her, own)} pregnant`
 
+/** When whoever is called to a hearing read of it, so that nobody has known for longer. */
+function cameOn({ letters }: Case): string {
+  const now = clock()
+  const on = letters.findLast(({ kind }) => kind === 'notice')?.on
+  return !now || on === undefined ? '' : `The letters that say so came ${on === now.date ? 'only this morning' : `on ${longDate(on, now.season)}`}, and nobody knew of a hearing before that.`
+}
+
 /** How things stand between the two and the university. */
 function standing(her: string, own: Couple, season: Season): string {
   const { with: him, what, out, verdict } = own
@@ -314,7 +321,7 @@ function standing(her: string, own: Couple, season: Season): string {
   if (!what) return 'The two have not decided what to do.'
   if (what === 'end') return 'They have decided to end the pregnancy.'
   if (what === 'register') return 'They have registered it with Student Health, as the university requires, and have nothing to fear from the Dean.'
-  return `They have not registered it with Student Health, as the university requires, and mean to keep it from the Dean${out === undefined ? '' : ', but it is all over campus'}.${hearing === undefined ? '' : ` There is a hearing over it on ${longDate(hearing, season)}, ${called ? 'to which the reader is called as well, and which could end in expulsion' : 'and either could be expelled'}.`}`
+  return `They have not registered it with Student Health, as the university requires, and mean to keep it from the Dean${out === undefined ? '' : ', but it is all over campus'}.${hearing === undefined ? '' : ` There is a hearing over it on ${longDate(hearing, season)}, ${called ? 'to which the reader is called as well, and which could end in expulsion' : 'and either could be expelled'}.${called ? ` ${cameOn(called)} The Dean hears ${nameOf(him)} on another day, not at this one.` : ''}`}`
 }
 
 /** What a scene or a text with somebody is told of it: the two themselves, and whoever has reason to speak of them. */

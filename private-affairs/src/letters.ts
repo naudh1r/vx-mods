@@ -83,6 +83,10 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       continue
     }
     const own = carrier === reader
+    // Samples the two gave by themselves do for the Dean's test as well.
+    const given = inDoubt(carrier, state)?.doubt.test
+    const { test } = cases[carrier] ?? {}
+    if (test && test.given === undefined && !test.refused && !test.found && given !== undefined) cases[carrier] = { ...cases[carrier], test: { ...test, given } }
     const old = has(cases, carrier) ? cases[carrier] : undefined
     const along = daysAlong(state, carrier, date)
     // No two hearings share a morning, so nobody answers for another's case.
