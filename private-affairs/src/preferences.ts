@@ -270,10 +270,10 @@ function ending(v: unknown): v is Ending {
 
 /** What one character knows of a pregnancy, and since when. `from` is who said so, `@reader` the reader; without it they saw. */
 export type Knower = { on: number; said: number; from?: string; father?: true; quiet?: true; hurt?: true; seen?: true }
-/** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know. */
-export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true }
+/** Who has heard. `friend` is that she has had her chance to tell the closest, `out` the day everybody seemed to know, `named` that somebody she was dating has made it known that it is the reader's. */
+export type Rumor = { who: Record<string, Knower>; friend?: true; out?: number; aired?: true; over?: true; named?: true }
 /** One letter from the Dean's office and the day it comes; `reader` where the reader is sent one too, `seen` whom they have shown it to. */
-export type Letter = { kind: 'warning' | 'notice' | 'test' | 'result' | 'thanks'; on: number; reader?: true; read?: true; seen?: string[] }
+export type Letter = { kind: 'warning' | 'notice' | 'test' | 'result' | 'thanks' | 'found'; on: number; reader?: true; read?: true; seen?: string[] }
 /**
  * What the office is about over one pregnancy. `late` is that registering by `until` would be past the
  * week for it, `answered` that she has had her say to the first letter alone. A case that is `closed`
@@ -286,7 +286,9 @@ export type Case = { letters: Letter[]; until: number; late?: true; hearing?: nu
  * reader gave theirs, `refused` that they would not or let the time pass, `told` that they have owned up
  * since and `backed` that she had backed the denial. `hearing` is the day of the second hearing.
  */
-export type Test = { on: number; by: number; given?: number; refused?: true; told?: true; backed?: true; hearing?: number }
+export type Test = { on: number; by: number; given?: number; refused?: true; told?: true; backed?: true; hearing?: number
+  /** Another it could have been, that the reader never flatly denied it, that he was only asked for a sample, and what it showed. */
+  other?: string; unsure?: true; asked?: true; found?: 'reader' | 'other' }
 /**
  * How an expulsion over a hearing left things: with whom the reader goes or whom they leave, `apart`
  * being both expelled with the reader having put it on her, who had
@@ -317,20 +319,20 @@ function knower(v: unknown): v is Knower {
 }
 function rumor(v: unknown): v is Rumor {
   if (!v || typeof v !== 'object') return false
-  const { who, friend, out, aired, over } = v as Rumor
-  return !!who && typeof who === 'object' && Object.values(who).every(knower) && optional(out) && [friend, aired, over].every(flag)
+  const { who, friend, out, aired, over, named } = v as Rumor
+  return !!who && typeof who === 'object' && Object.values(who).every(knower) && optional(out) && [friend, aired, over, named].every(flag)
 }
 
 function letter(v: unknown): v is Letter {
   if (!v || typeof v !== 'object') return false
   const { kind, on, reader, read, seen } = v as Letter
-  return ['warning', 'notice', 'test', 'result', 'thanks'].includes(kind) && Number.isSafeInteger(on) && flag(reader) && flag(read)
+  return ['warning', 'notice', 'test', 'result', 'thanks', 'found'].includes(kind) && Number.isSafeInteger(on) && flag(reader) && flag(read)
     && (seen === undefined || (Array.isArray(seen) && seen.every(one => typeof one === 'string')))
 }
 function dnaTest(v: unknown): v is Test {
   if (!v || typeof v !== 'object') return false
-  const { on, by, given, refused, told, backed, hearing } = v as Test
-  return Number.isSafeInteger(on) && Number.isSafeInteger(by) && optional(given) && optional(hearing) && [refused, told, backed].every(flag)
+  const { on, by, given, refused, told, backed, hearing, other, unsure, asked, found } = v as Test
+  return Number.isSafeInteger(on) && Number.isSafeInteger(by) && optional(given) && optional(hearing) && [refused, told, backed, unsure, asked].every(flag) && (other === undefined || typeof other === 'string') && (found === undefined || found === 'reader' || found === 'other')
 }
 function openCase(v: unknown): v is Case {
   if (!v || typeof v !== 'object') return false
@@ -361,17 +363,20 @@ function blames(v: unknown): v is Blames {
  */
 export type Couple = { with: string; on: number; mark: string; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
   verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: typeof coupleNews[number]
-  /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, whether all of campus does and that the Dean has asked for it. */
-  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; all?: true; ordered?: true } }
-const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'ordered', 'mine', 'his'] as const
+  /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, the day he makes it known, whether campus names the reader as well, and that the Dean has dealt with it. */
+  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; loud?: number; named?: true; dean?: true }
+  /** The day he answers for it alone, once the reader is out of it. */
+  trial?: number }
+const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'held', 'mine', 'his', 'cleared'] as const
 function couple(v: unknown): v is Couple {
   if (!v || typeof v !== 'object') return false
-  const { with: him, on, mark, told, say, what, since, out, hearing, verdict, over, news, doubt } = v as Couple
+  const { with: him, on, mark, told, say, what, since, out, hearing, verdict, over, news, doubt, trial } = v as Couple
   return typeof him === 'string' && !!him && Number.isSafeInteger(on) && typeof mark === 'string' && [told, say].every(flag) && [since, out, hearing].every(optional)
     && (what === undefined ? since === undefined : isWhat(what) && since !== undefined) && (verdict === undefined || (hearing !== undefined && ['warned', 'him', 'her', 'both'].includes(verdict)))
     && (over === undefined || (!!over && typeof over === 'object' && ['ended', 'born'].includes(over.how) && Number.isSafeInteger(over.on)))
     && (news === undefined || coupleNews.includes(news))
-    && (doubt === undefined || (!!doubt && typeof doubt === 'object' && [doubt.mine, doubt.agreed, doubt.he, doubt.all, doubt.ordered].every(flag) && optional(doubt.test)))
+    && (doubt === undefined || (!!doubt && typeof doubt === 'object' && [doubt.mine, doubt.agreed, doubt.he, doubt.named, doubt.dean].every(flag) && [doubt.test, doubt.loud].every(optional)))
+    && optional(trial)
 }
 
 export type Near = { mine?: number; his?: number; with?: string }
@@ -472,7 +477,7 @@ export const relationships = saveField<State>(id, {
       confided: entries(data.confided, (v): v is string => typeof v === 'string'),
       heard: entries(data.heard, (v): v is true => v === true),
       rumors: entries(data.rumors, rumor),
-      cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
+      cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.couples, couple), key))),
       couples: entries(data.couples, couple),
       near: entries(data.near, nearOf),
       fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
@@ -531,7 +536,7 @@ export const relationships = saveField<State>(id, {
     checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
     babies: Object.fromEntries(Object.entries(state.babies).map(([key, all]) => [key, all.map(({ open: _open, ...one }) => ({ ...one, on: one.on - back }))])),
     // Theirs goes on through the break, and what comes of it there is done with by the first day.
-    couples: Object.fromEntries(Object.entries(state.couples).filter(([, one]) => !one.over).map(([key, { say: _say, hearing, verdict, ...one }]) => [key, {
+    couples: Object.fromEntries(Object.entries(state.couples).filter(([, one]) => !one.over).map(([key, { say: _say, hearing, trial: _trial, verdict, ...one }]) => [key, {
       ...one, on: one.on - back, ...(one.since === undefined ? {} : { since: one.since - back }), ...(one.out === undefined ? {} : { out: one.out - back }), ...(verdict ? { verdict, hearing: hearing! - back } : {}) }])),
     near: {},
     // The office starts over with the semester, but for whom it has told to leave.

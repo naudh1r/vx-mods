@@ -4,6 +4,7 @@ import { reader, slotOf } from './conception'
 import { doubtLines, heLearns, noteNear, raiseDoubts, resultIn, resultOver, settleFather, settleTest, testsAlone } from './doubt'
 import { cycleAt, cycleLength, indexOf } from './cycle'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
+import { sampleBy } from './proof'
 import { id } from './mod'
 import { npcCovered } from './pills'
 import { stage } from './stage'
@@ -18,6 +19,8 @@ import { currentPreference, relationships, type Couple, type Effects, type State
 const scale = 1.5
 const onPill = 0.05
 const withCondoms = 0.3
+/** How often her closest friend hears from her that it could be the reader's, and it goes round with the rest. */
+const herFriend = 0.35
 /** How long after another has ended nothing begins. */
 const apart = 30
 /** Days to a birth, and days it is talked of once it is over. */
@@ -108,6 +111,30 @@ function settledAlone(her: string, own: Couple, date: number): What {
   return at < 0.4 ? 'hide' : at < 0.75 || date - own.on > 63 ? 'register' : 'end'
 }
 
+/** Word gets out, with the reader named or without. */
+function name(her: string, date: number, both: boolean) {
+  const { out, doubt } = relationships.read().couples[her]
+  put(her, { out: out ?? date, news: both ? 'doubted' : 'out', ...(both && doubt ? { doubt: { ...doubt, named: true } } : {}) })
+  if (both) heLearns(her, date)
+}
+
+/** Whether she tells the Dean that it could be the reader, the sooner the less she thinks of them. */
+function namesReader(her: string, own: Couple, date: number): boolean {
+  const info = characterInfo(her)
+  const feels = info && dispositionOf(affectionFor(info, date, character(her)!))
+  const chance = info?.flags.isLover || feels === 'devoted' || feels === 'trusted' ? 0.25 : feels === 'annoyed' || feels === 'hostile' ? 0.85 : 0.5
+  return roll('names', own, her) < chance
+}
+
+/** One of the two the Dean sends away over a hearing the reader was at, with a few days to pack. */
+export function sentAway(her: string, _him: string, date: number) {
+  const season = clock()?.season ?? 'spring'
+  const last = date + 3
+  const done = leaveCampus(id, her, { how, now, here: { from: date, to: last, room: true, why: `${nameOf(her)} has until ${longDate(last, season)} to pack and leave, goes to no more classes, and lives in her dorm room until then.` } })
+  if (!done.ok) return console.warn('[private-affairs] leaving campus failed:', done.error.message)
+  put(her, { verdict: 'her', hearing: date })
+}
+
 const how = 'was expelled from Venus University after a hearing'
 const now = 'living back home and looking for work'
 /** Has those the Dean has decided against leave, and says who did. */
@@ -135,7 +162,9 @@ function evening(her: string, date: number, season: Season) {
   if (date < found) return
   if (start.doubt) {
     if (testsAlone(start, date)) put(her, { doubt: { ...start.doubt, agreed: true, test: date } })
-    if (resultOver(start, date)) {
+    // Once the Dean has written of it there is nothing left for her to tell.
+    const written = relationships.read().cases[her]?.letters.some(({ kind, on }) => (kind === 'result' || kind === 'found') && on <= date)
+    if (resultIn(start, date) && written || resultOver(start, date)) {
       settleFather(her, date, season, true)
       if (!has(relationships.read().couples, her)) return
     }
@@ -151,20 +180,17 @@ function evening(her: string, date: number, season: Season) {
     return
   }
   const gossip = roll('out', start, her) < 0.8 ? start.since! + span(3, 12, roll('when', start, her)) : start.on + 90
-  if (own().out === undefined && date >= gossip) {
-    const all = !!own().doubt && roll('both', start, her) < 0.25
-    put(her, { out: date, news: all ? 'doubted' : 'out' })
-    if (all) {
-      heLearns(her, date)
-      put(her, { doubt: { ...own().doubt, all: true } })
-    }
+  // Her closest friend may have heard both names from her, and he keeps nothing to himself once he knows.
+  if (own().out === undefined && date >= gossip) name(her, date, !!own().doubt && roll('friend', start, her) < herFriend)
+  if (own().doubt && !own().doubt!.named && date >= (own().doubt!.loud ?? Infinity)) name(her, date, true)
+  if (own().trial !== undefined) {
+    if (date < own().trial!) return
+    const gone = roll('trial', start, her) < 0.5 && roster.includes(start.with) ? expel([start.with]) : []
+    return put(her, { trial: undefined, hearing: date, verdict: gone.length ? 'him' : 'warned', news: gone.length ? 'him' : 'cleared' })
   }
   if (own().what !== 'hide' || own().out === undefined || own().verdict) return
-  // Nobody can be heard over it before the father is known, so the Dean has it registered and asks for the test.
-  if (own().doubt) {
-    if (date >= own().out! + 9) put(her, { what: 'register', doubt: { ...own().doubt, agreed: true, ordered: true }, say: true, news: 'ordered' })
-    return
-  }
+  // With the reader named as well, the office writes to them and hears them.
+  if (own().doubt?.named) return
   if (own().hearing === undefined) {
     const hearing = hearingDay(officeDay(officeDay(date + 2, season) + 7, season) + 3, season)
     if (hearing <= lastDay) put(her, { hearing, ...(start.told ? { say: true as const } : {}) })
@@ -173,6 +199,13 @@ function evening(her: string, date: number, season: Season) {
   const hearing = own().hearing!
   if (date === hearing - 4 && roll('late', start, her) < 0.2) return put(her, { what: 'register', hearing: undefined, news: 'registered', say: undefined })
   if (date < hearing) return
+  // Asked for the father, she may name the reader, which leaves everything open until there is a test.
+  if (own().doubt && namesReader(her, start, date) && hearingDay(officeDay(sampleBy(date, season) + 7, season) + 1, season) <= lastDay) {
+    put(her, { what: 'register', since: date, hearing: undefined, say: undefined, news: 'held', doubt: { ...own().doubt, named: true, agreed: true, dean: true } })
+    const state = relationships.read()
+    relationships.set({ ...state, cases: { ...state.cases, [her]: { until: date, letters: [{ kind: 'test', on: officeDay(date + 1, season), reader: true }], test: { on: date, by: sampleBy(date, season), other: own().with, asked: true } } } })
+    return
+  }
   const at = roll('verdict', start, her)
   const against = at < 0.4 ? [] : at < 0.65 ? [start.with] : at < 0.85 ? [her, start.with] : [her]
   // Whoever has gone already, or answers for the reader's child as well, is not sent away here.
@@ -218,7 +251,8 @@ const headlines: Record<NonNullable<Couple['news']>, (her: string, him: string) 
   both: (her, him) => [`${her} and ${him} had their hearing with the Dean. They were both expelled.`, 'negative'],
   born: (her, him) => [`${her} and ${him} had their baby.`, 'positive'],
   doubted: (her, him) => [`Campus can’t stop talking about ${her}. She’s pregnant, and nobody knows if it’s yours or ${him}’s...`, 'negative'],
-  ordered: her => [`The Dean had ${her}’s pregnancy registered and asked for a DNA test.`, undefined],
+  held: (her, him) => [`${her} and ${him} had their hearing with the Dean. Nothing has been decided yet...`, 'negative'],
+  cleared: (_her, him) => [`${him} had to answer to the Dean. He gets to stay.`, undefined],
   mine: her => [`${her}’s DNA test came back. You’re the father.`, undefined],
   his: (her, him) => [`${her}’s DNA test came back. ${him} is the father.`, undefined]
 }
@@ -272,12 +306,15 @@ const fact = (charId: string, her: string, own: Couple) => own.doubt ? `${charId
 
 /** How things stand between the two and the university. */
 function standing(her: string, own: Couple, season: Season): string {
-  const { with: him, what, out, hearing, verdict } = own
+  const { with: him, what, out, verdict } = own
+  // Where the reader is called in as well, the office goes by its letters.
+  const called = own.doubt?.named ? relationships.read().cases[her] : undefined
+  const hearing = called ? called.letters.some(({ kind, on }) => kind === 'notice' && on <= (clock()?.date ?? 0)) && !called.test ? called.hearing : undefined : own.hearing
   if (verdict) return `At a hearing over it the Dean ${verdict === 'warned' ? 'let both of them stay' : `expelled ${verdict === 'both' ? 'both of them' : `${nameOf(verdict === 'him' ? him : her)}, but not ${nameOf(verdict === 'him' ? her : him)}`}`}.`
   if (!what) return 'The two have not decided what to do.'
   if (what === 'end') return 'They have decided to end the pregnancy.'
   if (what === 'register') return 'They have registered it with Student Health, as the university requires, and have nothing to fear from the Dean.'
-  return `They have not registered it with Student Health, as the university requires, and mean to keep it from the Dean${out === undefined ? '' : ', but it is all over campus'}.${hearing === undefined ? '' : ` There is a hearing over it on ${longDate(hearing, season)}, and either could be expelled.`}`
+  return `They have not registered it with Student Health, as the university requires, and mean to keep it from the Dean${out === undefined ? '' : ', but it is all over campus'}.${hearing === undefined ? '' : ` There is a hearing over it on ${longDate(hearing, season)}, ${called ? 'to which the reader is called as well, and which could end in expulsion' : 'and either could be expelled'}.`}`
 }
 
 /** What a scene or a text with somebody is told of it: the two themselves, and whoever has reason to speak of them. */
@@ -300,7 +337,7 @@ export function coupleLines(npc: Character, date: number, text: string, where: '
   // Anybody else has it from campus, and only while it is news or somebody asks.
   return Object.entries(state.couples).flatMap(([her, own]) => {
     if (own.out === undefined || npc.charId === her || npc.charId === own.with || date - (own.over?.on ?? (own.verdict ? own.hearing : undefined) ?? own.out) > fresh || !new RegExp(`\\b(?:${nameOf(her)}|${nameOf(own.with)})\\b`, 'i').test(text)) return []
-    return [`${name} knows what all of campus does: ${own.doubt?.all ? `${nameOf(her)} is pregnant, and nobody can say whether by ${nameOf(own.with)}, her boyfriend, or by the reader` : `${nameOf(own.with)} got ${nameOf(her)} pregnant`}.${own.verdict ? ` ${standing(her, own, season)}` : ''}`]
+    return [`${name} knows what all of campus does: ${own.doubt?.named ? `${nameOf(her)} is pregnant, and nobody can say whether by ${nameOf(own.with)}, her boyfriend, or by the reader` : `${nameOf(own.with)} got ${nameOf(her)} pregnant`}.${own.verdict ? ` ${standing(her, own, season)}` : ''}`]
   })
 }
 
@@ -382,8 +419,8 @@ export function coupleText(date: number, time: number, canText: (charId: string)
       const he = nameOf(own.with)
       const both = `she is pregnant, and that the father is either the reader or her boyfriend ${he}, as she was with both around then`
       if (resultIn(own, date)) return { charId, about: `telling the reader ${own.told ? '' : `that ${both}, and `}what the DNA test says: ${own.doubt.mine ? `the reader is the father, and not ${he}` : `${he} is the father, and not the reader`}` }
-      if (!own.told) return { charId, about: `telling the reader that ${both}. ${own.doubt.he ? `${he} knows` : `${he} takes it for his`}, and she does not know what to do${own.doubt.ordered ? '. The Dean has had it registered and asks for a DNA test' : ''}` }
-      return { charId, about: `letting the reader know where things stand with the pregnancy. ${own.doubt.ordered ? 'The Dean has heard, has had it registered and asks for a DNA test, which she wants the reader to come to' : standing(her, own, season).slice(0, -1)}` }
+      if (!own.told) return { charId, about: `telling the reader that ${both}. ${own.doubt.he ? `${he} knows` : `${he} takes it for his`}, and she does not know what to do` }
+      return { charId, about: `letting the reader know where things stand with the pregnancy. ${standing(her, own, season).slice(0, -1)}` }
     }
     const news = charId === her ? `she is pregnant and that ${otherOf(her, her, own)} is the father` : `${otherOf(charId, her, own)} is pregnant and that he is the father`
     return { charId, about: own.told ? `letting the reader know where things stand with the pregnancy the reader was told of. ${standing(her, own, season).slice(0, -1)}`
@@ -408,7 +445,10 @@ export function couplePosterNote({ charId, firstName }: Character, date: number)
 }
 
 /** Takes a post of either that gives it away for the news it is. */
-export function couplePosted(charId: string, date: number) {
+export function couplePosted(charId: string, texts: readonly string[], date: number) {
   const at = sharedBy(charId, date)
+  // Hers may name the reader too.
+  const reads = gameFacts().readerName
+  if (at && !at.own.over && at.own.doubt && !at.own.doubt.named && charId === at.her && reads && texts.some(text => new RegExp(`@reader\\b|\\b${reads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text))) return name(at.her, date, true)
   if (at && !at.own.over && at.own.out === undefined) put(at.her, { out: date, news: 'out' })
 }

@@ -439,7 +439,7 @@ No two hearings share a morning. Registering or ending the pregnancy closes the 
 and in the break, and calls no hearing past the last day of classes. A new semester starts over, but for the record.
 
 An NPC gets letters of her own. A few days into the first she may register, or end the pregnancy, by herself; talking to her can settle it
-sooner. The player is written to as well once three people name him as the father and she has told him herself. No letter
+sooner. The player is written to as well once three people name him as the father, whether she has told him herself or not. No letter
 says whose pregnancy it is before a hearing has been held; the ones over a DNA test do. The paper is `src/letter/letter.webp`, by naudh1r.
 
 ## Phase 4C, part 2 · The hearing
@@ -554,10 +554,16 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 **Whose is it?** (`src/doubt.ts`) Where the player and whoever she is dating both had a real chance within one of her cycles, a night on the pill or with a condom not counting unless it took, the father is in doubt.
 
 - The save knows, and nobody else: the pregnancy waits among the couples' with `doubt`, and no scene, text, post or page is told which it is.
-- She tells the player that it could be either. Her boyfriend takes it for his until he learns otherwise, in a chat, in a scene or, one time in four, from all of campus once it is out. He holds it against the player.
+- She tells the player that it could be either. Her boyfriend takes it for his until he learns otherwise, in a chat, in a scene or from campus. He holds it against the player.
+- **Who gets the blame.** Campus takes it for her boyfriend's. The player is named beside him (`doubt.named`) only once somebody lets it out: her closest friend, who has heard both names from her about one time in three and whose word goes round with the rest,
+  her boyfriend two days after he learns of it, or a post of hers that names the player.
 - From week 8 the two can go for a DNA test, once both have agreed to it, on any morning she is free. It costs nothing. The result comes a week later in a text of hers or face to face.
-- Where a hidden one gets out, the Dean has it registered and asks for the test, and nobody is heard over it. Untested by week 35, she has it done on her own, and a semester's end settles whatever is left.
+- **The Dean.** With the player named, the office writes to them as a possible father, whether she ever told them or not, and calls the two in: the hearing of Phase 4C, which `src/named.ts` shows it through `asDean`. Not knowing is an honest answer there. Both agreeing to a test puts it off,
+  with the letter, the three mornings and the week's wait as for any other. A result that clears the player, or bears out what they never flatly denied, comes in a last letter and ends it; one that proves a flat denial wrong calls the second hearing. Her boyfriend then answers for his alone, off screen, and goes one time in two.
+- With only her boyfriend named, the two are heard without the player. Asked for the father, she names the player 25% of the time where she is close to them, 85% where she cannot stand them and else 50%. Nothing is decided then, and the Dean asks the player for a sample by letter. Giving none calls them in.
+- Untested by week 35, she has it done on her own, and a semester's end settles whatever is left.
 - One that is the player's then becomes theirs in every way, with what she has decided. Any other stays with the two. Who dates whom is the game's own to change.
+- Where she has never given her boyfriend a chance of it, she knows that it is the player's and it is theirs from the start. Campus still says it is his. He knows better the day after he hears, and has it all over campus that it is the player's within three.
 
 No model call is added, and one more field is asked for only in a scene or chat alone with one of the two while it is open.
 

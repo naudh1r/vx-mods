@@ -5,6 +5,7 @@ import { hasNews, mayEnd } from './decide'
 import { id } from './mod'
 import { relationships, type Case, type Letter, type State } from './preferences'
 import { calledFor, stepTest, testGist, testParagraphs } from './proof'
+import { asDean, inDoubt, withDecision } from './named'
 import { isOut } from './rumors'
 
 /** What the Dean's office does about a pregnancy campus talks of and nobody has registered. */
@@ -61,9 +62,9 @@ export function mayRegisterLate(carrier: string, date: number, state: State = re
   return !state.cases[carrier]?.closed && !!latest(carrier, date, state) && date <= state.cases[carrier].until
 }
 
-/** Whether campus says who the father is, and she has told the reader herself. */
+/** Whether campus says that the reader is the father, or could be. She may never have told them. */
 function named(carrier: string, state: State): boolean {
-  return has(state.told, carrier) && Object.values(state.rumors[carrier]?.who ?? {}).filter(({ father }) => father).length >= namedBy
+  return !!inDoubt(carrier, state) || !!state.rumors[carrier]?.named || Object.values(state.rumors[carrier]?.who ?? {}).filter(({ father }) => father).length >= namedBy
 }
 
 /** Each evening: a letter for what campus talks of, a second where the first was left, and nothing more once it is settled. */
@@ -71,7 +72,7 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
   if (before.time !== 1) return
   const { date } = before
   const { season } = before.calendar
-  const state = relationships.read()
+  const state = asDean()
   if (!Object.keys(state.cases).length && !Object.keys(state.pregnancies).some(carrier => isOut(carrier, state))) return
   const cases = { ...state.cases }
   const record = { ...state.record }
@@ -87,9 +88,14 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
     // No two hearings share a morning, so nobody answers for another's case.
     const taken = Object.entries(cases).flatMap(([other, one]) => other !== carrier ? calledFor(one) ?? [] : [])
     // The Dean's answer can be read on the day it comes.
-    if (old?.test?.told && old.letters.at(-1)!.on > date) continue
+    if ((old?.test?.told || old?.test?.found) && old.letters.at(-1)!.on > date) continue
+    // What it showed has been told, and nothing more comes of it.
+    if (old?.test?.found) {
+      delete cases[carrier]
+      continue
+    }
     if (old?.test && !old.closed && has(state.pregnancies, carrier)) {
-      cases[carrier] = stepTest(old, date, season, taken)
+      cases[carrier] = stepTest(old, date, season, taken, inDoubt(carrier, state) ? !!inDoubt(carrier, state)!.doubt.mine : true)
       continue
     }
     const registered = has(state.decisions, carrier) && state.decisions[carrier].what === 'register'
@@ -121,13 +127,13 @@ export function settleCases({ before }: Pick<SlotSettled, 'before'>) {
       cases[carrier] = { ...held, hearing, letters: [...held.letters, { kind: 'notice', on, ...to }] }
     }
   }
-  relationships.set({ ...state, cases, record })
+  relationships.set({ ...relationships.read(), cases, record })
   for (const carrier of Object.keys(cases)) answerAlone(carrier, date)
 }
 
 /** What a letter moves her to on her own, once, a few days after it came. */
 function answerAlone(carrier: string, date: number) {
-  const state = relationships.read()
+  const state = asDean()
   const own = state.cases[carrier]
   const npc = carrier === reader ? undefined : character(carrier)
   const info = characterInfo(carrier)
@@ -139,8 +145,8 @@ function answerAlone(carrier: string, date: number) {
   const what = roll < chance ? 'register' : roll > 0.9 && mayEnd(along + 1) ? 'end' : undefined
   const before = has(state.decisions, carrier) ? state.decisions[carrier] : undefined
   const was = before?.known ? before.what : before?.was
-  relationships.set({ ...state, cases: { ...state.cases, [carrier]: { ...own, answered: true } },
-    ...(what && before?.what !== 'end' ? { decisions: { ...state.decisions, [carrier]: { what, along, known: false, ...(was ? { was } : {}) } } } : {}) })
+  const kept = { ...relationships.read(), cases: { ...state.cases, [carrier]: { ...own, answered: true as const } } }
+  relationships.set(what && before?.what !== 'end' ? withDecision(kept, carrier, { what, along, known: false, ...(was ? { was } : {}) }, date) : kept)
 }
 
 /** What the office has written, as somebody who has read it would put it. */
@@ -195,10 +201,11 @@ export const aboutWhom = (carrier: string) => carrier === reader ? 'About you' :
 export function paragraphs(carrier: string, letter: Letter, own: Case, season: Season): string[] {
   if (letter.kind !== 'warning' && letter.kind !== 'notice') return testParagraphs(carrier, letter, own, season)
   const mine = carrier === reader
+  const maybe = !!inDoubt(carrier)
   const until = longDate(own.until, season)
   if (letter.kind === 'warning') {
     return [
-      `This office has learned of a pregnancy that has not been registered with Student Health. ${mine ? 'We have reason to believe it is yours.' : 'You have been named as the father.'}`,
+      `This office has learned of a pregnancy that has not been registered with Student Health. ${mine ? 'We have reason to believe it is yours.' : `You have been named as ${maybe ? 'a possible' : 'the'} father.`}`,
       `The university asks every pregnant student to register by the eighth week. ${own.late ? `We will accept a late registration until ${until}. It will be noted on ${mine ? 'your' : 'her'} record.` : `We ask that this one is registered by ${until}.`}`,
       mine ? 'Student Health can register you in a few minutes. What you tell them there stays with them.'
         : 'The student has been written to as well. The decision is hers to make, but we ask you to talk to her.',
@@ -207,7 +214,7 @@ export function paragraphs(carrier: string, letter: Letter, own: Case, season: S
   }
   return [
     mine ? `We wrote to you about a pregnancy that had not been registered with Student Health. We asked you to register by ${until}. Our records show that you have not.`
-      : 'This office has learned of a pregnancy that has not been registered with Student Health. You have been named as the father. Our records show that the time to register has passed.',
+      : `This office has learned of a pregnancy that has not been registered with Student Health. You have been named as ${maybe ? 'a possible' : 'the'} father. Our records show that the time to register has passed.`,
     `You are required to attend a hearing on ${longDate(own.hearing!, season)} at 10:00 a.m. in my office. You may explain yourself there, and you may bring one person to speak for you.`,
     'If you do not attend, a decision will be made without you. That decision may include expulsion.'
   ]

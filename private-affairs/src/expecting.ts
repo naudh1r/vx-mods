@@ -140,13 +140,16 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
       + decisionLine(npc, at.along, where) + (where === 'group' || relationships.read().decisions[npc.charId]?.what === 'end' ? '' : sexLine(npc.charId))]
   }
   if (where !== 'group' && readyToTell(npc, info, date)) {
-    return [`${fact} Student Health confirmed it. The reader does not know yet, ${unless}. She has made up her mind to tell the reader, and does it once, ${where === 'dm' ? 'in this chat' : 'in this scene'}, in her own way, when there is a moment for it. Never as a goodbye or once the scene is closing: then it waits for another time.${decided(npc.charId)}`]
+    return [`${fact} Student Health confirmed it. ${written(npc.charId) ? 'The reader has a letter from the Dean that names them as the father of her child, though she has not said a word of it yet' : `The reader does not know yet, ${unless}`}. She has made up her mind to tell the reader, and does it once, ${where === 'dm' ? 'in this chat' : 'in this scene'}, in her own way, when there is a moment for it. Never as a goodbye or once the scene is closing: then it waits for another time.${decided(npc.charId)}`]
   }
   if (where === 'group') {
     return [`${name} is pregnant and keeps it to herself. The reader does not know, and ${here ? `${here} knows, but nobody else here` : 'neither does anybody else here'}. If the talk turns to it she deflects, and nothing here shows or hints at it.`]
   }
-  return [`${fact} Student Health confirmed it. The reader does not know, ${unless}. She keeps it to herself. If the reader asks her directly, she admits it, dodges or denies it, whichever fits her.${decided(npc.charId)}`]
+  return [`${fact} Student Health confirmed it. ${written(npc.charId) ? '' : `The reader does not know, ${unless}. `}She keeps it to herself. ${written(npc.charId) ? 'The reader has a letter from the Dean, though, that names them as the father of her child. If they bring it up she cannot deny it, and says in her own way why she never told them.' : 'If the reader asks her directly, she admits it, dodges or denies it, whichever fits her.'}${decided(npc.charId)}`]
 }
+
+/** Whether the reader has read of it in a letter before she said a word. */
+const written = (charId: string) => !!relationships.read().cases[charId]?.letters.some(({ reader, read }) => reader && read)
 
 // Settled alone, it is part of what she has to tell.
 function decided(charId: string): string {

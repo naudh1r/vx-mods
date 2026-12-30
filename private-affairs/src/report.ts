@@ -12,8 +12,12 @@ import { checkUpReport } from './checkups'
 import { sexReport } from './sex'
 import { hearingReport } from './hearing'
 import { id } from './mod'
+import { wronged } from './named'
 import { npcCovered, npcPills, pillsSaid, readerCovered, remaining } from './pills'
 import { relationships } from './preferences'
+
+/** Whose child campus takes it for, where that is not the reader. */
+const blamed = (carrier: string) => { const him = wronged(carrier); return him && !relationships.read().rumors[carrier]?.named ? character(him)?.firstName : undefined }
 
 type Tone = 'gain' | 'loss'
 
@@ -149,7 +153,7 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   }
   if (ledger) for (const carrier of unaired()) {
     lines.push(status(carrier === reader ? 'Conversations stop when you walk past. Everyone seems to know you’re pregnant...'
-      : `People go quiet when ${character(carrier)?.firstName} walks in. Everyone seems to know she’s pregnant...`, 'negative'))
+      : `People go quiet when ${character(carrier)?.firstName} walks in. Everyone seems to know she’s pregnant${blamed(carrier) ? `, and they think it’s ${blamed(carrier)}’s` : ''}...`, 'negative'))
   }
   for (const { text, polarity } of coupleReport(ctx)) lines.push(status(text, polarity))
   if (ledger) for (const charId of relationships.read().closing) {

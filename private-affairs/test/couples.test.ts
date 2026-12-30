@@ -8,6 +8,10 @@ import { READER_SPEAKER } from '@shared/types'
 import { expose, reader } from '../src/conception'
 import { applyCouple, askCouple, coupleLines, couplePosterNote, coupleText, shownOnPage } from '../src/couples'
 import { settleDoubts } from '../src/doubt'
+import { heldOn } from '../src/hearing'
+import { lettersOf, paragraphs } from '../src/letters'
+import { giveSample, sampleDue } from '../src/proof'
+import { stage, type Denial } from '../src/stage'
 import { id } from '../src/mod'
 import { relationships, type Couple } from '../src/preferences'
 import '../src/renderer'
@@ -159,6 +163,17 @@ it('keeps the father in doubt between the reader and another, and lets nothing o
   })
   expect(said[0]).toEqual(said[1])
   expect(said[0][0]).toContain('either the reader or')
+  // Whoever was first is the father, though his is rolled that night and the reader's days later.
+  const first = new Set<string>()
+  for (let run = 0; run < 60; run++) {
+    start(run)
+    relationships.set({ ...state(), couples: { ann: { with: 'bob', on: 46, mark: 'm' } }, near: { ann: { mine: 45 } }, chances: [{ slot: 90, carrier: 'ann', by: reader, percent: 100 }] })
+    slot(48, 1, 'gym')
+    expect(state().pregnancies).toEqual({})
+    const { on, doubt } = state().couples.ann
+    first.add(`${on} ${JSON.stringify(doubt)}`)
+  }
+  expect(first).toEqual(new Set(['45 {"mine":true}', '46 {}']))
   // A last time with him in another cycle leaves nothing in doubt.
   start(0)
   relationships.set({ ...state(), overrides: { ann: 'unprotected', bob: 'unprotected' }, pregnancies: { ann: { since: 45, paused: 0, by: reader, day: 15, mark: 'm' } }, near: { ann: { his: 20, with: 'bob' } } })
@@ -174,4 +189,74 @@ it('makes one that is the reader’s after all theirs in every way, and leaves a
   both(false)
   settleDoubts(102, 'spring')
   expect([state().pregnancies, state().couples.ann.doubt]).toEqual([{}, undefined])
+})
+
+/** Ann's hidden pregnancy, with campus naming the reader beside Bob, brought to the hearing the reader is called to. */
+function called(mine: boolean, denial: Denial[]) {
+  both(mine)
+  relationships.set({ ...state(), couples: { ann: { ...state().couples.ann, what: 'hide', since: 55, out: 56, doubt: { ...state().couples.ann.doubt, named: true } } } })
+  let date = 57
+  for (; date < 95 && !heldOn(date, true).length; date++) {
+    slot(date, 1, 'gym')
+    // She answers no letter by herself.
+    if (state().cases.ann) relationships.set({ ...state(), cases: { ann: { ...state().cases.ann, answered: true } } })
+  }
+  expect([lettersOf(date).map(({ letter }) => letter.kind), state().couples.ann.told]).toEqual([['warning', 'notice'], undefined])
+  stage.set({ item: null, hearing: { carriers: ['ann'], notes: denial.map((one, i) => ({ at: i, mood: 'stern', turn: true, read: true, denial: one, answers: [{ question: 'knew', mark: 'honest' }, { question: 'why', mark: 'honest' }, { question: 'hush', mark: 'honest' }] })) } })
+  slot(date, 0, 'gym')
+  stage.set({ item: null })
+  return date
+}
+/** Gives the sample on the first morning there is for it, and plays on until the Dean has written. */
+function tested(date: number) {
+  slot(date, 1, 'gym')
+  while (sampleDue(++date) === undefined) slot(date, 1, 'gym')
+  giveSample('ann', date)
+  for (const by = date + 12; date < by && !lettersOf(date).some(({ letter }) => letter.kind === 'found' || letter.kind === 'result'); date++) slot(date, 1, 'gym')
+  const { carrier, letter, own } = lettersOf(date).at(-1)!
+  return { date, kind: letter.kind, text: paragraphs(carrier, letter, own, 'spring').join(' ') }
+}
+
+it('hears the reader over a child that may not be theirs, and lets the test clear them', () => {
+  const date = called(false, ['unsure', 'agreed'])
+  expect(state()).toMatchObject({ couples: { ann: { told: true, what: 'register', doubt: { dean: true, agreed: true } } }, cases: { ann: { test: { other: 'bob', unsure: true } } }, pregnancies: {} })
+  const { kind, text, date: on } = tested(date)
+  expect([kind, text.includes('you are not the father')]).toEqual(['found', true])
+  slot(on, 1, 'gym')
+  slot(on + 1, 1, 'gym')
+  slot(on + 2, 1, 'gym')
+  // It is Bob's to answer for from here on, and nothing calls the reader back.
+  expect([state().cases, state().pregnancies, state().couples.ann.doubt, Object.keys(state().couples)]).toEqual([{}, {}, undefined, ['ann']])
+  expect(state().couples.ann.trial ?? state().couples.ann.verdict).toBeDefined()
+})
+
+it('calls the reader back over one that is theirs only where they had flatly denied it', () => {
+  const honest = tested(called(true, ['unsure', 'agreed']))
+  expect([honest.kind, honest.text.includes('you are the father')]).toEqual(['found', true])
+  for (let date = honest.date; date < honest.date + 4; date++) slot(date, 1, 'gym')
+  expect([state().cases, Object.keys(state().pregnancies), state().decisions.ann.what]).toEqual([{}, ['ann'], 'register'])
+  const liar = tested(called(true, ['denied', 'agreed']))
+  expect([liar.kind, state().cases.ann.test!.hearing! > liar.date]).toEqual(['result', true])
+  // Theirs by the time it is held, and still held.
+  for (let date = liar.date; date < state().cases.ann.test!.hearing!; date++) slot(date, 1, 'gym')
+  expect([Object.keys(state().pregnancies), heldOn(state().cases.ann.test!.hearing!, true)]).toEqual([['ann'], ['ann']])
+})
+
+it('leaves the reader out of it until somebody names them', () => {
+  const seen = new Set<string>()
+  for (let run = 0; run < 40; run++) {
+    both(false)
+    relationships.set({ ...state(), couples: { ann: { ...state().couples.ann, mark: `n${run}`, what: 'hide', since: 55, out: 56 } } })
+    for (let date = 57; date < 80; date++) {
+      slot(date, 1, 'gym')
+      const { doubt, verdict } = state().couples.ann
+      if (!state().cases.ann) continue
+      // Only what she told the Dean has him write, and it asks for the test at once.
+      expect([doubt?.named, verdict, state().cases.ann.letters[0].kind]).toEqual([true, undefined, 'test'])
+      seen.add('named')
+      break
+    }
+    if (state().couples.ann?.verdict) seen.add('kept')
+  }
+  expect(seen).toEqual(new Set(['named', 'kept']))
 })

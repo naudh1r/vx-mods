@@ -1,11 +1,11 @@
 import { addMemory, character, characterInfo, charCommitment, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, startStagedScene, type RelaxRow } from '@vx/modkit/renderer'
-import { readerGenderOf } from '@vx/modkit/shared'
+import { readerGenderOf, type Season } from '@vx/modkit/shared'
 import { doctor } from './checkups'
 import { clinic, clinicExam } from './clinic'
 import { reader } from './conception'
 import { cycleLength, indexOf } from './cycle'
 import { expecting } from './expecting'
-import { longDate } from './letters'
+import { hearingDay, lastDay, longDate } from './letters'
 import { id } from './mod'
 import { pace, turnsIn } from './pace'
 import { relationships, type Couple, type State } from './preferences'
@@ -58,13 +58,14 @@ export const resultOver = (own: Couple, date: number): boolean => date >= (resul
 export const testsAlone = (own: Couple, date: number): boolean => own.doubt?.test === undefined && date - own.on >= byHerself
 
 /** The result is known: one of the reader's becomes theirs in every way, any other stays what it is. */
-export function settleFather(her: string, date: number, season: Parameters<typeof formatNumericGameDate>[1], reported = false) {
+export function settleFather(her: string, date: number, season: Season, reported = false) {
   const state = relationships.read()
   const { [her]: own, ...couples } = state.couples
   if (!own?.doubt) return
   const { doubt, ...rest } = own
+  const trial = doubt.dean && !doubt.mine ? hearingDay(date + 3, season) : Infinity
   const known = reported && (!!own.told || own.out !== undefined)
-  if (!doubt.mine) return relationships.set({ ...state, couples: { ...couples, [her]: { ...rest, say: undefined, ...(known ? { news: 'his' as const } : {}) } } })
+  if (!doubt.mine) return relationships.set({ ...state, couples: { ...couples, [her]: { ...rest, say: undefined, ...(trial <= lastDay ? { trial } : {}), ...(known ? { news: 'his' as const } : {}) } } })
   const { [her]: _ended, ...endings } = state.endings
   relationships.set({ ...state, couples, endings, ...(known ? { fathers: [...state.fathers, [her, own.with] as [string, string]] } : {}),
     pregnancies: { ...state.pregnancies, [her]: { since: own.on, paused: 0, by: reader, day: indexOf(own.on, characterInfo(her)?.moodCycleOffset ?? 0), mark: own.mark } },
@@ -75,7 +76,7 @@ export function settleFather(her: string, date: number, season: Parameters<typeo
 }
 
 /** Before a break, over which nobody would hear of it, every one is settled. */
-export function settleDoubts(date: number, season: Parameters<typeof formatNumericGameDate>[1]) {
+export function settleDoubts(date: number, season: Season) {
   for (const her of Object.keys(relationships.read().couples)) settleFather(her, date, season, true)
 }
 
@@ -84,21 +85,24 @@ export function heLearns(her: string, date: number) {
   const state = relationships.read()
   const own = state.couples[her]
   if (!own?.doubt || own.doubt.he) return
-  relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, he: true } } } })
+  relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, he: true, loud: date + 2 } } } })
   addMemory(id, own.with, { date, type: 'hated', desc: `found out that the reader could be the father of the baby his girlfriend ${nameOf(her)} is having` })
 }
 
 /** What everybody in on it knows of the father, as told to one of the two. */
-export function doubtLines(charId: string, her: string, own: Couple, date: number, season: Parameters<typeof longDate>[1]): string {
+export function doubtLines(charId: string, her: string, own: Couple, date: number, season: Season): string {
   const { with: him, doubt, told } = own
   const [she, he] = [nameOf(her), nameOf(him)]
   if (!doubt) return ''
   if (charId === him && !doubt.he) return `${he} has no doubt that it is his.${told ? ` ${she} has told the reader that it may be the reader's instead, which ${he} does not suspect.` : ''}`
   const known = resultIn(own, date) && charId === her
+  // What a letter has told the reader before she did.
+  const written = !!doubt.named && !!relationships.read().cases[her]?.letters.some(({ reader: sent, read }) => sent && read)
   return [
     known ? `The result of the DNA test is in: ${doubt.mine ? `the reader is the father, and not ${he}` : `${he} is the father, and not the reader`}. She has it, and the reader does not yet, unless already told in this very exchange. She tells the reader when there is a moment for it, in her own way.`
       : `The father is either the reader or ${he}, as she was with both around then. Nobody knows which, so nothing decides it or hints at it.`,
     doubt.he ? `${he} knows that it may be the reader's.` : `${he} takes it for his, and ${she} has not told him otherwise.`,
+    ...(told || known || charId === him ? [] : [written ? `She has never told the reader that it may be theirs. The reader has it from a letter of the Dean's, and may well ask her why.` : 'She has not told the reader that it may be theirs.']),
     ...(known ? [] : [doubt.test !== undefined ? `The samples for a DNA test have been taken, and the result is due around ${longDate(resultOn(own)!, season)}.`
       : doubt.agreed ? `They have agreed on a DNA test at Student Health, ${date - own.on < testable ? 'which can be done from week 8 on' : 'on a morning that suits both'}.`
         : 'A DNA test at Student Health can tell from week 8 on. The university pays for it, and it takes both of them agreeing to it.'])
@@ -109,7 +113,7 @@ export function doubtLines(charId: string, her: string, own: Couple, date: numbe
 export function testRow({ date, time }: { date: number; time: number }): RelaxRow[] {
   if (time !== 0) return []
   const due = (on: number) => Object.entries(relationships.read().couples).find(([her, { doubt, told, over, on: since }]) =>
-    doubt?.agreed && told && !over && doubt.test === undefined && on - since >= testable && rosterIds().includes(her) && !charCommitment(her, on, 0) && freeForInvitation(her))?.[0]
+    doubt?.agreed && told && !over && doubt.test === undefined && !relationships.read().cases[her]?.test && on - since >= testable && rosterIds().includes(her) && !charCommitment(her, on, 0) && freeForInvitation(her))?.[0]
   const her = due(date)
   if (her === undefined) return []
   return [{

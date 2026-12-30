@@ -4,6 +4,7 @@ import { daysAlong, reader } from './conception'
 import { mayBeAboutReader, pregnantTopic, readerField } from './decide'
 import { expecting } from './expecting'
 import { id } from './mod'
+import { wronged } from './named'
 import { relationships, type Effects, type How, type Knower, type Rumor, type State } from './preferences'
 
 /**
@@ -97,6 +98,13 @@ export function spreadRumors({ before }: Pick<SlotSettled, 'before'>) {
         who[closest] = { on: date, said: 0, from: carrier, quiet: true, ...(roll('friend-father') < 0.6 ? { father: true } : {}) }
       }
     }
+    // Her boyfriend hears with the rest at the latest, knows that it cannot be his, gets the name out of her and keeps it from nobody.
+    const him = own ? undefined : wronged(carrier, state)
+    if (him && (has(who, him) || rumor.out !== undefined)) {
+      const knows = who[him] ?? { on: date, said: 0 }
+      who[him] = date > knows.on ? { ...knows, father: true } : knows
+      if (date >= knows.on + 3) rumor.named = true
+    }
     // Whoever hears today says nothing before tomorrow.
     for (const [one, knower] of Object.entries(who)) {
       if (knower.on >= date || !roster.includes(one)) continue
@@ -164,7 +172,9 @@ export function heardLines(npc: Character, cast: readonly string[], date: number
     if (!has(state.told, carrier) && !untold) {
       return where !== 'group' && (raised || (fresh && !rumor.over)) ? [`${name} knows something about ${her} that the reader does not. ${name} never says or hints what it is, and at most tells the reader to talk to ${her}.`] : []
     }
-    const father = knower.father ? ' and that the reader is the father' : ', but not who the father is'
+    const him = wronged(carrier, state)
+    const father = him === charId ? `, by somebody else, as the two have never slept together${knower.father ? '. He has got out of her that it is the reader' : ', and does not know by whom'}`
+      : knower.father ? ' and that the reader is the father' : him ? `, and takes it for ${nameOf(him)}'s` : ', but not who the father is'
     const how = knower.from === reader ? 'knows from the reader' : `has heard${knower.from ? ` from ${nameOf(knower.from)}` : ''}`
     if (where === 'group') {
       return raised || cast.includes(carrier) ? [`${name} ${how} that ${her} is pregnant${father}, and says nothing of it in front of anybody who does not know.`] : []

@@ -88,7 +88,7 @@ export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
   void fileOwn(filing, ctx)
   const now = clock()
   // Two others may say what they like of their own, and campus reads it.
-  if (now && !filing.held && lets(textsOf(filing))) couplePosted(filing.charId, now.date)
+  if (now && !filing.held && lets(textsOf(filing))) couplePosted(filing.charId, [filing.post.text], now.date)
 }
 
 /** What an ordinary post of somebody's is told, where they know of something to keep off it. */

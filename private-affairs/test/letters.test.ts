@@ -6,7 +6,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { reader } from '../src/conception'
 import { decisionLine, finish, openTo, readerLines } from '../src/decide'
-import { fileShown, hearingDay, latest, letterBlock, letterId, letterLine, lettersOf, mail, mayRegisterLate, officeDay, openLetter, stands } from '../src/letters'
+import { fileShown, hearingDay, letterBlock, letterId, letterLine, lettersOf, mail, mayRegisterLate, officeDay, openLetter, stands } from '../src/letters'
 import { id } from '../src/mod'
 import { relationships, type State } from '../src/preferences'
 import '../src/renderer'
@@ -101,7 +101,7 @@ it('calls no hearing that would fall after classes end', () => {
   expect(state().cases).toEqual({})
 })
 
-it('writes to the father only once he is named and she has told him, and lets her answer', () => {
+it('writes to the father once he is named, told by her or not, and lets her answer', () => {
   hers(2)
   end(57)
   expect(state().cases.ann.letters[0].reader).toBeUndefined()
@@ -111,8 +111,7 @@ it('writes to the father only once he is named and she has told him, and lets he
   hers(6)
   set({ told: {}, toldAt: {} })
   end(57)
-  expect(latest('ann', 59)).toBeDefined()
-  expect(lettersOf(59)).toEqual([])
+  expect(lettersOf(59).map(({ carrier, letter }) => [carrier, letter.kind])).toEqual([['ann', 'warning']])
   let registered = 0
   for (let i = 0; i < 60; i++) {
     hers(6, `run${i}`)

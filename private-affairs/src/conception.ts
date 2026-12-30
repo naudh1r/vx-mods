@@ -88,6 +88,7 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
   const due = state.chances.filter(c => isDue(c, origin(c, state, season).skipped))
   if (!run || !due.length) return
   const pregnancies = { ...state.pregnancies }
+  const couples = { ...state.couples }
   for (const chance of due) {
     const { carrier, by, percent, cut = 0 } = chance
     const from = origin(chance, state, season)
@@ -95,11 +96,17 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
     const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
     if (roll >= percent * scale * (1 - cut)) continue
     const date = Math.floor(from.slot / 2)
+    // Another's, rolled on the night itself, stands unless the reader had been first.
+    const theirs = Object.hasOwn(couples, carrier) && !couples[carrier].over ? couples[carrier] : undefined
+    if (theirs) {
+      if (date - from.back < theirs.on) couples[carrier] = { with: theirs.with, on: date - from.back, mark: `${from.term}:${from.slot}`, doubt: { mine: true } }
+      continue
+    }
     pregnancies[carrier] = { since: date - from.back, paused: carrier === reader ? from.skipped : 0, by, ...(carrier === reader ? {}
       : { day: indexOf(date, characterInfo(carrier)?.moodCycleOffset ?? 0), mark: `${from.term}:${from.slot}` }) }
   }
   relationships.set({
-    ...state, pregnancies, chances: state.chances.filter(c => !due.includes(c))
+    ...state, pregnancies, couples, chances: state.chances.filter(c => !due.includes(c))
   })
 }
 

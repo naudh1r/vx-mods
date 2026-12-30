@@ -14,8 +14,8 @@ export const hersWays = ['open', 'evasive'] as const
 export type Hers = typeof hersWays[number]
 export const blames = ['self', 'her'] as const
 export type Blame = typeof blames[number]
-/** Where the reader's word that they are not the father stands, with the test the Dean offers for it, and how she took it. */
-export const denials = ['owned', 'denied', 'agreed', 'refused', 'hers'] as const
+/** Where the reader's word that they are not the father, or cannot be sure, stands, with the test the Dean offers for it, and how she took it. */
+export const denials = ['owned', 'unsure', 'denied', 'agreed', 'refused', 'hers'] as const
 export type Denial = typeof denials[number]
 export const sides = ['backs', 'against', 'silent'] as const
 export type Side = typeof sides[number]

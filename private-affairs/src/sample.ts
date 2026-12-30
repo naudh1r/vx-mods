@@ -24,7 +24,10 @@ export function sampleLines(query: string, date: number, time: number): string[]
   const carrier = time === 0 && query === action ? sampleDue(date) : undefined
   if (carrier === undefined) return []
   const her = character(carrier)?.firstName ?? 'the student'
-  return [`The reader told the Dean at a hearing that they are not the father of ${her}'s child, which they know to be a lie, and agreed to a DNA test. This morning ${doctor}, takes their sample in the exam room (background "${clinicExam.name}"), once they have come in and given their name at the front desk: a swab along the inside of the cheek. The result takes about a week and goes to the Dean. She does not know what it will show and does not guess at it, and ${her} is not there. The Dean has no name here, only his title. What she says stands in quotation marks. The scene is over once the sample is taken and the reader has left.`]
+  const { test } = relationships.read().cases[carrier]
+  const why = test?.asked ? `${her} has told the Dean at a hearing that the reader may be the father of her child, and he has asked the reader for a DNA test.`
+    : `The reader told the Dean at a hearing that they ${test?.unsure ? 'cannot be sure whether they are' : 'are not'} the father of ${her}'s child, ${test?.other ? 'which nobody can know yet' : 'which they know to be a lie'}, and agreed to a DNA test.`
+  return [`${why} This morning ${doctor}, takes their sample in the exam room (background "${clinicExam.name}"), once they have come in and given their name at the front desk: a swab along the inside of the cheek. The result takes about a week and goes to the Dean. She does not know what it will show and does not guess at it, and ${her} is not there. The Dean has no name here, only his title. What she says stands in quotation marks. The scene is over once the sample is taken and the reader has left.`]
 }
 
 const opensOnIt = (lines: readonly SceneLine[]) => lines.find(({ speaker }) => speaker === READER_SPEAKER)?.text === action
