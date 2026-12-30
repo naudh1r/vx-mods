@@ -54,7 +54,8 @@ export const condomLabels = {
 }
 
 export type Outcome = {
-  kind: 'vaginal' | 'other' | 'nonpenetrative' | 'unclear'
+  /** `other` is what older saves have for anal and oral alike. */
+  kind: 'vaginal' | 'anal' | 'other' | 'oral' | 'nonpenetrative' | 'unclear'
   condom: keyof typeof condomLabels
   percent: number | null
   /** The scene never mentioned protection, so the reader's own setting decided. */
@@ -65,6 +66,18 @@ export type Outcome = {
   removed?: true
   /** How it ended without one, where the scene says. */
   finish?: 'inside' | 'out'
+}
+
+const elseLabels = { anal: 'Anal only', oral: 'Oral only', nonpenetrative: 'Only touching' }
+/** What somebody's page says of the last time. */
+export function lastTime({ kind, condom, broke, removed, finish, assumed }: Outcome): string {
+  const worn = condom !== 'none' && condom !== 'unclear'
+  return [
+    ...(kind === 'anal' || kind === 'oral' || kind === 'nonpenetrative' ? [elseLabels[kind]] : []),
+    ...(broke ? ['Condom broke'] : removed ? ['Condom taken off'] : worn || (kind !== 'oral' && kind !== 'nonpenetrative') ? [condomLabels[condom]] : []),
+    ...(finish ? [finish === 'out' ? 'Pulled out' : 'Finished inside'] : []),
+    ...(assumed ? ['Your default'] : [])
+  ].join(' · ')
 }
 
 export const habits = {
@@ -81,7 +94,7 @@ function isHabit(value: unknown): value is Habit {
 function outcome(v: unknown): v is Outcome {
   if (!v || typeof v !== 'object') return false
   const { kind, condom, percent, finish } = v as Outcome
-  return ['vaginal', 'other', 'nonpenetrative', 'unclear'].includes(kind)
+  return ['vaginal', 'anal', 'other', 'oral', 'nonpenetrative', 'unclear'].includes(kind)
     && typeof condom === 'string' && Object.hasOwn(condomLabels, condom) && (finish === undefined || finish === 'inside' || finish === 'out')
     && (percent === null || (Number.isInteger(percent) && percent >= 0 && percent <= 100))
 }

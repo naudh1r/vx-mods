@@ -93,11 +93,23 @@ it('believes a break unless the scene says the condom held', () => {
 it('takes a scene with nothing but that at its word when the model names no act', () => {
   const none = (...log: string[]) => play([], { state: without, log })
   for (const log of ['She takes you in her mouth until you finish.', 'You go down on her until she shakes.', 'It is a slow blowjob, and you finish.']) {
-    expect(none(log)).toMatchObject({ outcomes: { ann: { kind: 'other', percent: 0 } }, chances: 0 })
+    expect(none(log)).toMatchObject({ outcomes: { ann: { kind: 'oral', percent: 0 } }, chances: 0 })
   }
+  // Nor does holding each other, though the game took it for more.
+  expect(none('She curls up against you under the blanket.', 'You hold her until you both fall asleep.')).toMatchObject({ outcomes: { ann: { kind: 'nonpenetrative', percent: 0 } }, chances: 0 })
   // One that says nothing, or more than that, is still left to the setting.
-  for (const log of [['You sleep together.'], ['She takes you in her mouth.', 'Then you push inside her.'], ['She takes you in her mouth.', 'Then she climbs on top and sinks down.'],
+  for (const log of [['You sleep together.'], ['Later she curls up against you, and you hold her.'], ['She takes you in her mouth.', 'Then you push inside her.'], ['She takes you in her mouth.', 'Then she climbs on top and sinks down.'],
     ['You go down on her until she shakes.', 'You enter her slowly, and finish deep.']]) expect(none(...log).outcomes.ann.percent).toBe(30)
+})
+
+it('goes by the most of what a night had in it, and spends nothing the scene does not show on oral', () => {
+  const [oral, anal, sex] = ['She takes you in her mouth.', 'You ease into her ass.', 'You sink inside her, no condom.']
+  const row = { oral: { kind: 'oral', act: oral }, anal: { kind: 'anal', act: anal }, sex: { kind: 'vaginal', condom: 'none', act: sex, line: sex } }
+  const kind = (...rows: Row[]) => play(rows).outcomes.ann
+  expect([kind(row.oral), kind(row.oral, row.anal), kind(row.anal, row.oral)].map(one => [one.kind, one.percent])).toEqual([['oral', 0], ['anal', 0], ['anal', 0]])
+  expect(kind(row.anal, row.sex, row.oral)).toMatchObject({ kind: 'vaginal', percent: 30 })
+  const left = (one: Row) => play([one], { state: { habit: 'condoms' } }).left.classic
+  expect([left(row.oral), left(row.anal)]).toEqual([3, 2])
 })
 
 it('spends one condom for one, however many rows and lines speak of it', () => {

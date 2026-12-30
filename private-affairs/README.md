@@ -134,7 +134,7 @@ default for this playthrough, kept across semesters. It is locked during a scene
 
 Where the scene shows him finishing inside her, it counts as unprotected in place of unconfirmed, whatever the
 partner prefers. A condom offered through Items leaves it unconfirmed. A scene that shows only oral or anal sex carries no
-risk, whatever the setting.
+risk, whatever the setting, and neither does one where two only hold each other. Oral takes no condom the scene does not show.
 
 Any line naming protection, the player's own included, rules the setting out for
 that scene, and so does evidence the scene disputes. Pulling out rules out only Always
@@ -248,7 +248,8 @@ A disputed label counts as unconfirmed and spends nothing. A bottle can be used 
 of the milestone. Replays and created scenes do not spend inventory.
 
 Only one result per partner is retained: the riskiest encounter of the latest
-scene, so a later protected one cannot hide it. The contact tab shows condom
+scene, so a later protected one cannot hide it. Without vaginal sex it is the most there was: anal, then oral, then
+touching, which the contact tab names. The tab shows condom
 use separately from preferences. The mod stores a fictional cycle-based
 exposure estimate privately for explicit vaginal intercourse without a condom
 between male and female characters. Pills that protect or confirmed condom use
