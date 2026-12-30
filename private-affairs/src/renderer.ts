@@ -40,7 +40,7 @@ import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPro
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { askBills } from './bills'
-import { fileFeedPost } from './feed'
+import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
@@ -190,7 +190,7 @@ registerHooks(id, {
     },
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
-    'slot-poster': { lines: ({ character, date }) => awayNote(character, date) },
+    'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date)] },
     dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,

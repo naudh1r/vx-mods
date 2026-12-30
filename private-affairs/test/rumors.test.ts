@@ -257,6 +257,8 @@ it('keeps a hidden pregnancy off the feed, and takes an announcement for the new
   hers()
   scene('You talk about the baby on the tram.')
   expect(await post('What a trip.')).toBe(true)
+  // An ordinary one goes by its words.
+  expect([await post('Still hearing that little heartbeat on the ultrasound.', { photoScenePost: false }), await post('Thorns again.', { photoScenePost: false })]).toEqual([true, false])
   // Nothing is lost of an evening about something else.
   scene('You share a pizza.')
   expect(await post('What a trip.')).toBe(false)
