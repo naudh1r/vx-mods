@@ -58,7 +58,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
       <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Last time together</h4>
         <strong>{last ? writtenOut(last, now) : 'Date unknown'}</strong>
-        {last && state.outcomes[charId] && <span>{state.outcomes[charId].broke ? 'Condom broke' : state.outcomes[charId].removed ? 'Condom taken off' : condomLabels[state.outcomes[charId].condom]}{state.outcomes[charId].assumed ? ' · Your default' : ''}</span>}
+        {last && state.outcomes[charId] && <span>{state.outcomes[charId].broke ? 'Condom broke' : state.outcomes[charId].removed ? 'Condom taken off' : condomLabels[state.outcomes[charId].condom]}{state.outcomes[charId].finish ? state.outcomes[charId].finish === 'out' ? ' · Pulled out' : ' · Finished inside' : ''}{state.outcomes[charId].assumed ? ' · Your default' : ''}</span>}
       </div>
       {npc && genderOf(npc) === "female" && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Birth control pills</h4>

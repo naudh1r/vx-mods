@@ -14,7 +14,7 @@ const topic = /\b(?:kiss\w*|sex|intercourse|fuck\w*|naked|cock|dick|pussy|orgasm
 type Answer = 'yes' | 'no' | 'unclear'
 type WithReader = { who: string; kissed: Answer; sex: Answer; line: string }
 /** One man and one woman of the cast who slept with each other, by charKey. */
-export type Others = { man: string; woman: string; condom: 'none' | 'worn' | 'unclear'; inside: boolean; line: string }
+export type Others = { man: string; woman: string; condom: 'none' | 'worn' | 'unclear'; finish: 'inside' | 'outside' | 'unclear'; line: string }
 
 const plain = (text: string) => text.trim().replaceAll('’', "'")
 const keyOf = ({ firstName, lastName }: Character) => charKeyOf(firstName, lastName)
@@ -40,11 +40,11 @@ export function askPartners(request: StructuredRequest, cast: readonly Character
   const rows = (fields: Record<string, object>) => ({ type: 'array', items: { type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false } })
   const asks = {
     ...(peers.length ? { [withField]: rows({ who: { type: 'string', enum: peers }, kissed: answer, sex: answer, line: text }) } : {}),
-    [othersField]: rows({ man: { type: 'string', enum: men }, woman: { type: 'string', enum: women }, condom: { type: 'string', enum: ['none', 'worn', 'unclear'] }, inside: { type: 'boolean' }, line: text })
+    [othersField]: rows({ man: { type: 'string', enum: men }, woman: { type: 'string', enum: women }, condom: { type: 'string', enum: ['none', 'worn', 'unclear'] }, finish: { type: 'string', enum: ['inside', 'outside', 'unclear'] }, line: text })
   }
   const rules = [
     ...(peers.length ? [`For ${withField}, give one row for each of ${peers.join(', ')}, whatever acts lists: whether they and the reader kissed each other, and whether they had sex with each other. Kissing or sleeping with the same partner, even at the same moment, is not doing it with each other. Answer "unclear" only where SCENE SO FAR leaves it open. For a "yes", line is the narration or character line that shows it, copied word for word without its speaker; otherwise it is empty.`] : []),
-    `For ${othersField}, give one row for every man and woman who had vaginal sex with each other in SCENE SO FAR, never one for the reader, and [] where there were none. line is the narration or character line that shows it best, copied the same way. inside is true only if he, and not the reader, finishes inside her vagina, and line is then the one in which he does. condom is what he wears for it.`
+    `For ${othersField}, give one row for every man and woman who had vaginal sex with each other in SCENE SO FAR, never one for the reader, and [] where there were none. line is the narration or character line that shows it best, copied the same way. finish is where he, and not the reader, finishes: "inside" her vagina, or "outside" where he pulls out first; line is then the one in which he does. condom is what he wears for it.`
   ]
   return { ...request, user: [request.user, ...rules].join('\n'),
     schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, ...asks }, required: [...required, ...Object.keys(asks)] } } }

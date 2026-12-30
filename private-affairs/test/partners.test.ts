@@ -48,7 +48,7 @@ const act = { kind: 'sex', inPublic: false, chars: ['bob_ray', 'lina_moss'] }
 function night({ his = true, own = true, sex = 'no' as string, quote = '' } = {}) {
   playing.lines = [line, mine]
   const ledger = { acts: [act], privateAffairsWithReader: [{ who: 'bob_ray', kissed: 'no', sex, line: quote }],
-    privateAffairsOthers: his ? [{ man: 'bob_ray', woman: 'lina_moss', condom: 'none', inside: true, line }] : [],
+    privateAffairsOthers: his ? [{ man: 'bob_ray', woman: 'lina_moss', condom: 'none', finish: 'inside', line }] : [],
     privateAffairsEncounters: own ? [{ partner: 'lina_moss', kind: 'vaginal', condom: 'none', broke: false, actLine: mine, condomLine: mine, bareLine: mine }] : [{ partner: 'lina_moss', kind: 'vaginal', condom: 'none', broke: false, actLine: line, condomLine: '', bareLine: line }] } as never
   slotSettled({ before: { ...game(), cast: ['bob', 'lina'], sceneLog: playing.lines.map(text => ({ speaker: '', text })), pendingLines: [], npcOverlay: null }, ledger, closingCast: [bob, lina] }, spendPackage)
   return ledger

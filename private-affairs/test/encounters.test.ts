@@ -23,7 +23,7 @@ vi.mock('@vx/modkit/renderer', async () => {
     rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
 })
 const game = useGameStore.getState
-type Row = { who?: string; kind?: string; condom?: string; broke?: boolean; act: string; line?: string; bare?: string }
+type Row = { who?: string; kind?: string; condom?: string; broke?: boolean; act: string; line?: string; bare?: string; out?: string }
 
 function play(rows: Row[], o: { cast?: string[]; male?: boolean; player?: 'he' | 'she'; state?: Partial<State>; packs?: Record<string, number>
   lines?: string[]; log?: string[]; pref?: 'pills' | 'flexible'; mods?: object; settle?: boolean } = {}) {
@@ -38,9 +38,9 @@ function play(rows: Row[], o: { cast?: string[]; male?: boolean; player?: 'he' |
   for (const c of cast) changePreference(c.charId, o.pref ?? 'flexible')
   relationships.set({ ...relationships.read(), offset: 12, pills: Object.fromEntries(cast.map(c => [c.charId, false])), ...o.state })
   const key = (n: string) => { const c = cast.find(c => c.firstName === n)!; return charKeyOf(c.firstName, c.lastName) }
-  const log = o.log ?? [...new Set([...(o.lines ?? []), ...rows.flatMap(r => [r.line, r.act, r.bare])])].filter((t): t is string => !!t)
+  const log = o.log ?? [...new Set([...(o.lines ?? []), ...rows.flatMap(r => [r.line, r.act, r.bare, r.out])])].filter((t): t is string => !!t)
   const ledger = { memories: [], acts: [{ kind: 'sex' as const, chars: cast.map(c => key(c.firstName)), inPublic: false }],
-    [field]: rows.map(r => ({ partner: key(r.who ?? 'Ann'), kind: r.kind ?? 'vaginal', condom: r.condom ?? 'unclear', broke: r.broke ?? false, actLine: r.act, condomLine: r.line ?? '', bareLine: r.bare ?? '' })) } as never
+    [field]: rows.map(r => ({ partner: key(r.who ?? 'Ann'), kind: r.kind ?? 'vaginal', condom: r.condom ?? 'unclear', broke: r.broke ?? false, actLine: r.act, condomLine: r.line ?? '', bareLine: r.bare ?? '', outLine: r.out ?? '' })) } as never
   const ctx = { before: { ...game(), sceneLog: log.map(text => ({ speaker: '', text })), pendingLines: [] }, ledger, closingCast: cast }
   const seen = foresee(ctx)
   const report = slotStatusLines({ nextSlot: 6, ...ctx }).map(l => l.text)
@@ -155,13 +155,28 @@ it('foresees the brands settling spends, whatever is open or sealed', () => {
   }
 })
 
+it('tells pulling out from finishing inside, where the scene shows it for every round', () => {
+  const [act, out, fin] = ['She pulls you inside her, no condom.', 'You pull out just in time and finish across her stomach.', 'You finish deep inside her.']
+  const how = (rows: Row[], log?: string[]) => { const { outcomes, report } = play(rows, log ? { log } : {}); return [outcomes.ann.condom, outcomes.ann.finish, outcomes.ann.percent, /pulled out/.test(report[0] ?? '')] }
+  const row = { condom: 'none', act, line: act }
+  expect(how([{ ...row, out }])).toEqual(['none', 'out', 30, true])
+  expect(relationships.read().chances).toMatchObject([{ out: true }])
+  expect(how([{ ...row, bare: fin }])).toEqual(['none', 'inside', 30, false])
+  expect(how([{ ...row, out }, { condom: 'none', act: 'Later she climbs on top of you again, no condom.', line: 'Later she climbs on top of you again, no condom.' }])).toEqual(['none', undefined, 30, false])
+  expect(how([{ ...row, out }, { condom: 'none', act: fin, line: act, bare: fin }])).toEqual(['none', 'inside', 30, false])
+  // Not in the scene, or no such thing.
+  expect(how([{ ...row, out }], [act])).toEqual(['none', undefined, 30, false])
+  expect(how([{ ...row, out: fin }], [act, fin])).toEqual(['none', undefined, 30, false])
+  expect(how([{ act: 'She pulls you inside her.', out }])).toEqual(['none', 'out', 30, true])
+})
+
 it('counts a finish with no condom on, however the model rows it', () => {
   const [on, act, off, fin] = ['You roll on one of your classic condoms.', 'You sink inside her.', 'You pull the condom off and push back inside her.', 'You finish inside her.']
   const log = [on, act, off, fin]
   const worn = { condom: 'classic', act, line: on }
   for (const rows of [[{ ...worn, bare: fin }], [{ condom: 'none', act: fin, line: off, bare: fin }], [worn, { condom: 'none', act: fin, bare: fin }]]) {
     const { outcomes, left, report, seen } = play(rows, { log })
-    expect(outcomes.ann).toEqual({ kind: 'vaginal', condom: 'none', percent: 30, removed: true })
+    expect(outcomes.ann).toEqual({ kind: 'vaginal', condom: 'none', percent: 30, removed: true, finish: 'inside' })
     expect(seen[0].outcome).toEqual(outcomes.ann)
     expect(left.classic).toBe(2)
     expect(report[0]).toContain('came off')

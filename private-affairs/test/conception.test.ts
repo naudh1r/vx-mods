@@ -50,8 +50,8 @@ beforeEach(() => {
 })
 
 /** How many of 4000 separate encounters took, each on its own person so none blocks another. */
-function taken(percent: number, cut?: number) {
-  relationships.set({ ...relationships.read(), pregnancies: {}, chances: Array.from({ length: 4000 }, (_, i) => ({ slot: 10, carrier: `n${i}`, by: reader, percent, cut })) })
+function taken(percent: number, cut?: number, out?: true) {
+  relationships.set({ ...relationships.read(), pregnancies: {}, chances: Array.from({ length: 4000 }, (_, i) => ({ slot: 10, carrier: `n${i}`, by: reader, percent, cut, ...(out ? { out } : {}) })) })
   settle(16)
   return Object.keys(relationships.read().pregnancies).length / 40
 }
@@ -61,6 +61,8 @@ it('takes at half the band but for the likeliest days, and at what a dose leaves
   expect(taken(30)).toBeGreaterThan(27)
   expect(taken(30)).toBeLessThan(33)
   expect(taken(30, 0.95)).toBeLessThan(3)
+  expect(taken(30, undefined, true)).toBeGreaterThan(6)
+  expect(taken(30, undefined, true)).toBeLessThan(9)
   expect(taken(15)).toBeGreaterThan(6)
   expect(taken(15)).toBeLessThan(9)
   expect(taken(2)).toBeLessThan(2)

@@ -63,6 +63,8 @@ export type Outcome = {
   broke?: true
   /** One was worn and came off before the end. */
   removed?: true
+  /** How it ended without one, where the scene says. */
+  finish?: 'inside' | 'out'
 }
 
 export const habits = {
@@ -78,23 +80,23 @@ function isHabit(value: unknown): value is Habit {
 
 function outcome(v: unknown): v is Outcome {
   if (!v || typeof v !== 'object') return false
-  const { kind, condom, percent } = v as Outcome
+  const { kind, condom, percent, finish } = v as Outcome
   return ['vaginal', 'other', 'nonpenetrative', 'unclear'].includes(kind)
-    && typeof condom === 'string' && Object.hasOwn(condomLabels, condom)
+    && typeof condom === 'string' && Object.hasOwn(condomLabels, condom) && (finish === undefined || finish === 'inside' || finish === 'out')
     && (percent === null || (Number.isInteger(percent) && percent >= 0 && percent <= 100))
 }
 
-/** An encounter still waiting for its one roll. `slot` counts half-days; `cut` is what a dose took off. */
-export type Chance = { slot: number; carrier: string; by: string; percent: number; cut?: number }
+/** An encounter still waiting for its one roll. `slot` counts half-days; `cut` is what a dose took off, `out` that he pulled out. */
+export type Chance = { slot: number; carrier: string; by: string; percent: number; cut?: number; out?: true }
 /** `day` is the cycle day it began on and `mark` what its rolls are drawn from; both outlast a new semester. `seen` is who has learned whether it is a boy or a girl: she alone, or the reader too. */
 export type Pregnancy = { since: number; paused: number; by: string; day?: number; mark?: string; seen?: 'hers' | 'both' }
 export type Notice = 'positive' | 'negative' | 'dose'
 
 function chance(v: unknown): v is Chance {
   if (!v || typeof v !== 'object') return false
-  const { slot, carrier, by, percent, cut } = v as Chance
+  const { slot, carrier, by, percent, cut, out } = v as Chance
   return Number.isSafeInteger(slot) && typeof carrier === 'string' && !!carrier && typeof by === 'string'
-    && Number.isInteger(percent) && percent > 0 && percent <= 100 && (cut === undefined || (cut >= 0 && cut <= 1))
+    && Number.isInteger(percent) && percent > 0 && percent <= 100 && flag(out) && (cut === undefined || (cut >= 0 && cut <= 1))
 }
 
 function pregnancy(v: unknown): v is Pregnancy {

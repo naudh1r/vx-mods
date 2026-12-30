@@ -1,6 +1,6 @@
 import { character, characterInfo, clock, gameFacts, leaveCampus, npcRelationships, rosterIds, scene, type SceneView, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, genderOf, npcPairOf, PRONOUNS, seededRand, type Character, type Season, type StructuredRequest } from '@vx/modkit/shared'
-import { reader, scale as oneNight, slotOf } from './conception'
+import { pulledOut, reader, scale as oneNight, slotOf } from './conception'
 import { doubtLines, heLearns, noteNear, raiseDoubts, resultIn, resultOver, settleFather, settleTest, testsAlone } from './doubt'
 import { cycleAt, cycleLength, indexOf } from './cycle'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
@@ -122,12 +122,12 @@ function maybe(her: string, him: string, date: number, time: number, percent: nu
 function sceneNights({ before: { date, time }, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>) {
   if (!ledger || !gameFacts().playthroughId) return
   const by = (key: string) => closingCast.find(npc => charKeyOf(npc.firstName, npc.lastName) === key)
-  for (const { man, woman, condom, inside } of othersIn(ledger)) {
+  for (const { man, woman, condom, finish } of othersIn(ledger)) {
     const [him, her] = [by(man), by(woman)]
-    if (!him || !her || !inside || condom === 'worn' || npcCovered(her, date)) continue
+    if (!him || !her || (condom === 'unclear' && finish === 'unclear') || condom === 'worn' || npcCovered(her, date)) continue
     if (condom === 'unclear' && [him, her].some(one => currentPreference(one) === 'condoms')) continue
     const { percent } = cycleAt(date, characterInfo(her.charId)?.moodCycleOffset ?? 0)
-    maybe(her.charId, him.charId, date, time, percent * oneNight(percent), true)
+    maybe(her.charId, him.charId, date, time, percent * oneNight(percent) * (finish === 'outside' ? pulledOut : 1), true)
   }
 }
 

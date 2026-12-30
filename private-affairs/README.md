@@ -269,7 +269,8 @@ From this folder run the kit's `bin/vxmod.mjs pack` with Node, then use
 
 An encounter recorded with a risk above zero waits three days, then rolls once
 at half its cycle band, or at all of it on days 13–15. One chance waits per partner and half-day. The roll belongs
-to the encounter, so loading a save does not change it. A period that comes
+to the encounter, so loading a save does not change it. Pulling out leaves a quarter of it, where the scene shows it for
+every round without a condom; her tab and the closing report say so. A period that comes
 within the wait, one that was already due, or a pregnancy already begun, ends the chance. Encounters from
 before this version never roll, and neither does an unconfirmed one. Only
 encounters between the player and an NPC count, for whichever of them is female.
@@ -577,7 +578,7 @@ of the player's own gender kissed or slept with the player themselves, and which
 - **Partner in crime.** Somebody of the player's gender who slept with the same partner in one scene. The report says so once, `editMilestones` puts it on the character's milestones panel, where it can be ticked and
   taken off by hand, and a scene or chat with them is told in one line. It stands beside *Slept together before*.
 - **The panel.** Whoever is not attracted to the player's gender by their own profile shows no romance there, but for what is already ticked. Whether New Game has everybody attracted to the player makes no difference.
-- **Whose child.** A line about her and another man is never the player's. He counts where he finishes inside her without a condom, at the player's odds, dating or not. Of two on one night either may be first. One nobody was dating (`fling`)
+- **Whose child.** A line about her and another man is never the player's. He counts at the player's odds, dating or not: without a condom, in full or at a quarter where he pulls out. Of two on one night either may be first. One nobody was dating (`fling`)
   is kept among the couples: campus names nobody, or takes her boyfriend for the father, until the player is told, a hearing says so or the player is named. He was there, so he knows from the start that it may be the player's, and holds nothing against them.
 - A pregnancy keeps two names at most, the player and the first other man of that cycle. The player's own, for a female player, stays as it was.
 

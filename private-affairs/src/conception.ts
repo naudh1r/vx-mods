@@ -10,20 +10,22 @@ export const reader = '@reader'
 
 // Fictional game balance: the bands in cycle.ts, at half strength below her likeliest days, rolled once three days have passed.
 export const scale = (percent: number) => percent >= 25 ? 1 : 0.5
+/** What pulling out leaves of a chance. */
+export const pulledOut = 0.25
 const waitSlots = 6
 const doses = [[2, 0.95], [4, 0.85], [waitSlots, 0.6]] as const
 
 export const slotOf = (date: number, time: number) => date * 2 + time
 
 /** One waiting chance per partner and half-day. Nobody already pregnant takes another. */
-export function expose(slot: number, carrier: string, by: string, percent: number) {
+export function expose(slot: number, carrier: string, by: string, percent: number, out = false) {
   if (percent > 0 && by === reader) relationships.set(noteNear(relationships.read(), carrier, Math.floor(slot / 2)))
   const state = relationships.read()
   if (percent <= 0 || Object.hasOwn(state.pregnancies, carrier) || (Object.hasOwn(state.couples, carrier) && !state.couples[carrier].over)) return
   // Not for six weeks after a baby.
   if (Object.hasOwn(state.babies, carrier) && Math.floor(slot / 2) - state.babies[carrier].at(-1)!.on < 42) return
   if (state.chances.some(c => c.slot === slot && c.carrier === carrier && c.by === by)) return
-  relationships.set({ ...state, chances: [...state.chances, { slot, carrier, by, percent }],
+  relationships.set({ ...state, chances: [...state.chances, { slot, carrier, by, percent, ...(out ? { out: true as const } : {}) }],
     ...(carrier === reader ? { risk: Math.floor(slot / 2) } : {}) })
 }
 
@@ -90,11 +92,11 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
   const pregnancies = { ...state.pregnancies }
   const couples = { ...state.couples }
   for (const chance of due) {
-    const { carrier, by, percent, cut = 0 } = chance
+    const { carrier, by, percent, cut = 0, out } = chance
     const from = origin(chance, state, season)
     if (Object.hasOwn(pregnancies, carrier) || bledSince(chance, from, run)) continue
     const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
-    if (roll >= percent * scale(percent) * (1 - cut)) continue
+    if (roll >= percent * scale(percent) * (out ? pulledOut : 1) * (1 - cut)) continue
     const date = Math.floor(from.slot / 2)
     // Another's, rolled on the night itself, stands unless the reader was first.
     // Of two on one night, either.

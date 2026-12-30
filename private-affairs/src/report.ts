@@ -60,6 +60,13 @@ const pools = {
       'No condom with {name}, but you’re on the pill. Nothing to worry about.'
     ]
   },
+  out: {
+    off: ['You pulled out in time, but {name} isn’t on the pill. She could still get pregnant...'],
+    unknown: ['You pulled out in time, but you don’t know if {name} is on the pill...'],
+    on: ['You pulled out, and {name} is on the pill. You should be fine.'],
+    yoursOff: ['{name} pulled out in time, but you’re not on the pill. You could still get pregnant...'],
+    yoursOn: ['{name} pulled out, and you’re on the pill. You should be fine.']
+  },
   removed: {
     off: ['The condom came off before the end, and {name} isn’t on the pill. She could get pregnant...'],
     unknown: ['The condom came off before the end, and you don’t know if {name} is on the pill...'],
@@ -79,8 +86,8 @@ const pools = {
 /** Only what the reader knows: pills she has not mentioned stay unmentioned. */
 function wording({ npc, outcome }: Reported, { before, ledger, closingCast }: SlotReport): readonly [readonly string[], Tone] | undefined {
   const state = relationships.read()
-  const { condom, broke, removed, kind, assumed } = outcome
-  const mishap = broke ? pools.broke : removed ? pools.removed : undefined
+  const { condom, broke, removed, kind, assumed, finish } = outcome
+  const mishap = broke ? pools.broke : finish === 'out' ? pools.out : removed ? pools.removed : undefined
   const player = readerGenderOf(before.playerPronouns)
   const partner = genderOf(npc)
   if (kind !== 'vaginal' && !(assumed && kind === 'unclear')) return undefined
