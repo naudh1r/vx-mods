@@ -42,6 +42,7 @@ import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotP
 import { askCouple, coupleLines, couplePosterNote, tellCouple, theirSpeaker } from './couples'
 import { testLines, testRow } from './doubt'
 import { askBills } from './bills'
+import { actWithReader, editMilestones, partnerLines } from './partners'
 import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
 import { velvet } from './velvet'
@@ -146,6 +147,8 @@ registerHooks(id, {
   noPeriod,
   slotStatusLines: ctx => statusLines!(withCast(ctx)),
   slotSettled,
+  actWithReader,
+  editMilestones,
   prompts: {
     scene: {
       lines: ({ cast, state, query }) => {
@@ -185,6 +188,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
+        if (!state.createdScene) lines.push(...cast.flatMap(partnerLines))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
         if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
@@ -195,7 +199,7 @@ registerHooks(id, {
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
     'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date), ...couplePosterNote(character, date)] },
-    dm: { lines: ({ character, info, state }) => [...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
+    dm: { lines: ({ character, info, state }) => [...partnerLines(character), ...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

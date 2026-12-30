@@ -9,7 +9,7 @@ import { foundOut, relationships, semesterDays, type Chance, type State } from '
 export const reader = '@reader'
 
 // Fictional game balance: the bands in cycle.ts, at half strength below her likeliest days, rolled once three days have passed.
-const scale = (percent: number) => percent >= 25 ? 1 : 0.5
+export const scale = (percent: number) => percent >= 25 ? 1 : 0.5
 const waitSlots = 6
 const doses = [[2, 0.95], [4, 0.85], [waitSlots, 0.6]] as const
 
@@ -96,10 +96,14 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
     const roll = seededRand(`${id}:conceive:v1:${run}:${from.term}:${from.slot}:${carrier}:${by}`)() * 100
     if (roll >= percent * scale(percent) * (1 - cut)) continue
     const date = Math.floor(from.slot / 2)
-    // Another's, rolled on the night itself, stands unless the reader had been first.
+    // Another's, rolled on the night itself, stands unless the reader was first.
+    // Of two on one night, either.
     const theirs = Object.hasOwn(couples, carrier) && !couples[carrier].over ? couples[carrier] : undefined
     if (theirs) {
-      if (date - from.back < theirs.on) couples[carrier] = { with: theirs.with, on: date - from.back, mark: `${from.term}:${from.slot}`, doubt: { mine: true } }
+      const day = date - from.back
+      if (day < theirs.on || (day === theirs.on && seededRand(`${id}:couple:first:v1:${run}:${from.term}:${from.slot}:${carrier}`)() < 0.5)) {
+        couples[carrier] = { with: theirs.with, on: day, mark: `${from.term}:${from.slot}`, ...(theirs.fling ? { fling: true } : {}), doubt: { mine: true, ...(theirs.fling ? { he: true } : {}) } }
+      }
       continue
     }
     pregnancies[carrier] = { since: date - from.back, paused: carrier === reader ? from.skipped : 0, by, ...(carrier === reader ? {}

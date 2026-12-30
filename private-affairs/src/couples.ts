@@ -1,18 +1,19 @@
 import { character, characterInfo, clock, gameFacts, leaveCampus, npcRelationships, rosterIds, scene, type SceneView, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { affectionFor, dispositionOf, genderOf, npcPairOf, PRONOUNS, seededRand, type Character, type Season, type StructuredRequest } from '@vx/modkit/shared'
-import { reader, slotOf } from './conception'
+import { affectionFor, charKeyOf, dispositionOf, genderOf, npcPairOf, PRONOUNS, seededRand, type Character, type Season, type StructuredRequest } from '@vx/modkit/shared'
+import { reader, scale as oneNight, slotOf } from './conception'
 import { doubtLines, heLearns, noteNear, raiseDoubts, resultIn, resultOver, settleFather, settleTest, testsAlone } from './doubt'
 import { cycleAt, cycleLength, indexOf } from './cycle'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
 import { sampleBy } from './proof'
 import { id } from './mod'
+import { othersIn } from './partners'
 import { npcCovered } from './pills'
 import { stage } from './stage'
 import { currentPreference, relationships, type Case, type Couple, type Effects, type State, type What } from './preferences'
 
 /**
- * A pregnancy between two characters who are dating, with the reader no part of it. It begins off screen,
- * the two settle it among themselves, and the reader is told, hears of it on campus or reads it on the feed.
+ * A pregnancy between two characters, with the reader no part of it. It begins off screen between two who are
+ * dating, or in a scene between any two; the two settle it among themselves, and the reader is told, hears of it on campus or reads it on the feed.
  */
 
 // Fictional game balance: what a night in is worth beside the bands in cycle.ts, and what is left of it.
@@ -57,10 +58,18 @@ const sharedBy = (charId: string, date: number, state?: State): Shared | undefin
 
 export const knowsOfTheirs = (charId: string, date: number): boolean => { const at = sharedBy(charId, date); return !!at && !at.own.over }
 
+/** Whether the two have never been a couple. */
+const apartNow = (her: string, own: Couple) => !!own.fling && npcPairOf(npcRelationships(), her, own.with)?.dating === undefined
+/** Whether campus has nobody but her to talk of: nobody has said whose it is, and he is not who anybody would think of. */
+const unsaid = (own: Couple) => !!own.fling && !own.told && !own.verdict && !own.doubt?.named
+
+/** Whoever she is dating instead, whom campus takes for the father while nobody says otherwise. */
+const boyfriend = (her: string, own: Couple) => unsaid(own) ? rosterIds().find(one => one !== own.with && genderOf(character(one)!) === 'male' && npcPairOf(npcRelationships(), her, one)?.dating !== undefined) : undefined
+
 /** What her page shows of it once the reader knows. */
 export function shownOnPage(charId: string, date: number, state: State): { him?: string; week: number; result?: number } | undefined {
   const at = sharedBy(charId, date, state)
-  return at && at.her === charId && !at.own.over && (at.own.told || at.own.out !== undefined) ? { ...(at.own.doubt ? at.own.doubt.test === undefined ? {} : { result: at.own.doubt.test + 7 } : { him: nameOf(at.own.with) }), week: Math.floor((date - at.own.on) / 7) + 1 } : undefined
+  return at && at.her === charId && !at.own.over && (at.own.told || at.own.out !== undefined) ? { ...(at.own.doubt ? at.own.doubt.test === undefined ? {} : { result: at.own.doubt.test + 7 } : unsaid(at.own) ? {} : { him: nameOf(at.own.with) }), week: Math.floor((date - at.own.on) / 7) + 1 } : undefined
 }
 
 /** Two who sit in the waiting room on a morning the reader comes in for something else. */
@@ -89,17 +98,36 @@ function nightIn({ before }: Pick<SlotSettled, 'before'>) {
     const her = members.find(one => genderOf(character(one)!) === 'female')
     const him = members.find(one => genderOf(character(one)!) === 'male')
     if (!her || !him || npcPairOf(pairs, her, him)?.dating === undefined) continue
-    const state = relationships.read()
     const npc = character(her)!
     const covered = npcCovered(npc, date)
     const careful = [npc, character(him)!].some(one => currentPreference(one) === 'condoms')
     const percent = cycleAt(date, characterInfo(her)?.moodCycleOffset ?? 0).percent * scale * (covered ? onPill : 1) * (careful ? withCondoms : 1)
-    const mark = `${state.term}:${slotOf(date, time)}`
-    const took = roll('conceive', { mark }, her) * 100 < percent
-    if (took || (!covered && !careful)) relationships.set(noteNear(state, her, date, him))
-    if (!took || has(state.couples, her) || has(state.pregnancies, her) || has(state.babies, her) || has(state.away, her) || has(state.away, him)
-      || state.pregnancies[reader]?.by === him || date - (state.endings[her]?.on ?? -apart) < apart) continue
-    relationships.set({ ...relationships.read(), couples: { ...state.couples, [her]: { with: him, on: date, mark } } })
+    maybe(her, him, date, time, percent, !covered && !careful)
+  }
+}
+
+/** One roll for two who slept with each other. `near` is that he could be the father, whatever comes of it. */
+function maybe(her: string, him: string, date: number, time: number, percent: number, near: boolean) {
+  const state = relationships.read()
+  const fling = npcPairOf(npcRelationships(), her, him)?.dating === undefined
+  const mark = `${state.term}:${slotOf(date, time)}`
+  const took = roll('conceive', { mark }, her) * 100 < percent
+  if (took || near) relationships.set(noteNear(state, her, date, him, fling))
+  if (!took || has(state.couples, her) || has(state.pregnancies, her) || has(state.babies, her) || has(state.away, her) || has(state.away, him)
+    || state.pregnancies[reader]?.by === him || date - (state.endings[her]?.on ?? -apart) < apart) return
+  relationships.set({ ...relationships.read(), couples: { ...state.couples, [her]: { with: him, on: date, mark, ...(fling ? { fling: true } : {}) } } })
+}
+
+/** What two of the cast did in a scene, at the odds the reader has. */
+function sceneNights({ before: { date, time }, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>) {
+  if (!ledger || !gameFacts().playthroughId) return
+  const by = (key: string) => closingCast.find(npc => charKeyOf(npc.firstName, npc.lastName) === key)
+  for (const { man, woman, condom, inside } of othersIn(ledger)) {
+    const [him, her] = [by(man), by(woman)]
+    if (!him || !her || !inside || condom === 'worn' || npcCovered(her, date)) continue
+    if (condom === 'unclear' && [him, her].some(one => currentPreference(one) === 'condoms')) continue
+    const { percent } = cycleAt(date, characterInfo(her.charId)?.moodCycleOffset ?? 0)
+    maybe(her.charId, him.charId, date, time, percent * oneNight(percent), true)
   }
 }
 
@@ -245,6 +273,7 @@ export function settleCouples({ before, ledger, closingCast }: Pick<SlotSettled,
       relationships.set({ ...state, couples })
     } else evening(her, before.date, before.calendar.season)
   }
+  sceneNights({ before, ledger, closingCast })
   nightIn({ before })
   raiseDoubts(before.date, foundOn)
 }
@@ -273,7 +302,7 @@ export function coupleReport({ before, ledger, closingCast }: Pick<SlotReport, '
     if (!own.news || (!characterInfo(her)?.nameKnown && !characterInfo(own.with)?.nameKnown)) return []
     const [all, polarity] = headlines[own.news](shown(her), shown(own.with))
     // He may have gone over another before this one was heard.
-    const text = own.news === 'warned' && !rosterIds().includes(own.with) ? `${shown(her)} had her hearing with the Dean. She gets to stay.` : all
+    const text = own.news === 'out' && own.fling ? boyfriend(her, own) ? headlines.out(shown(her), shown(boyfriend(her, own)!))[0] : `Campus can’t stop talking about ${shown(her)}. She’s pregnant, and nobody knows who the father is...` : own.news === 'warned' && !rosterIds().includes(own.with) ? `${shown(her)} had her hearing with the Dean. She gets to stay.` : own.news === 'registered' && unsaid(own) ? `${shown(her)} registered the pregnancy just in time. There won’t be a hearing.` : all
     return [{ text, ...(polarity ? { polarity } : {}) }]
   })
   for (const [her, him] of relationships.read().fathers) lines.push({ text: headlines.mine(shown(her), shown(him))[0] })
@@ -287,6 +316,7 @@ export function coupleReport({ before, ledger, closingCast }: Pick<SlotReport, '
   if (own.doubt && resultIn(own, before.date)) return [...lines, { text: headlines[own.doubt.mine ? 'mine' : 'his'](nameOf(her), nameOf(own.with))[0] }]
   if (own.doubt && !own.told && npc.charId === her) lines.push({ text: `${nameOf(her)} told you she’s pregnant, and that it’s yours or ${nameOf(own.with)}’s.`, polarity: 'negative' })
   else if (!own.told && own.out === undefined) lines.push({ text: her === npc.charId ? `${nameOf(her)} told you she’s pregnant, and that ${nameOf(own.with)} is the father.` : `${nameOf(own.with)} told you that ${nameOf(her)} is pregnant with his baby.` })
+  else if (unsaid(own)) lines.push({ text: her === npc.charId ? `${nameOf(her)} told you that ${nameOf(own.with)} is the father.` : `${nameOf(own.with)} told you that ${nameOf(her)}’s baby is his.` })
   if (said !== 'told') lines.push({ text: `${nameOf(her)} and ${nameOf(own.with)} decided to ${said === 'register' ? 'register the pregnancy with Student Health' : said === 'hide' ? 'keep the pregnancy hidden' : 'end the pregnancy'}.` })
   return lines
 }
@@ -309,9 +339,11 @@ function otherOf(charId: string, her: string, own: Couple): string {
   const p = PRONOUNS[genderOf(character(charId)!)]
   const other = charId === her ? own.with : her
   const still = npcPairOf(npcRelationships(), her, own.with)?.dating !== undefined
+  if (apartNow(her, own)) return nameOf(other)
   return `${p.their} ${still ? '' : 'ex-'}${charId === her ? 'boyfriend' : 'girlfriend'} ${nameOf(other)}`
 }
-const fact = (charId: string, her: string, own: Couple) => own.doubt ? `${charId === her ? `${nameOf(her)}, whose boyfriend is ${nameOf(own.with)},` : `${nameOf(charId)}'s girlfriend ${nameOf(her)}`} is pregnant` : charId === her ? `${nameOf(her)} is pregnant by ${otherOf(her, her, own)}` : `${nameOf(charId)} got ${otherOf(charId, her, own)} pregnant`
+const fact = (charId: string, her: string, own: Couple) => apartNow(her, own) ? charId === her ? `${nameOf(her)} is pregnant${own.doubt ? '' : ` by ${nameOf(own.with)}, whom she slept with and is not dating`}`
+  : `${nameOf(her)}, whom ${nameOf(charId)} slept with and is not dating, is pregnant${own.doubt ? '' : ' with his baby'}` : own.doubt ? `${charId === her ? `${nameOf(her)}, whose boyfriend is ${nameOf(own.with)},` : `${nameOf(charId)}'s girlfriend ${nameOf(her)}`} is pregnant` : charId === her ? `${nameOf(her)} is pregnant by ${otherOf(her, her, own)}` : `${nameOf(charId)} got ${otherOf(charId, her, own)} pregnant`
 
 /** When whoever is called to a hearing read of it, so that nobody has known for longer. */
 function cameOn({ letters }: Case): string {
@@ -344,14 +376,16 @@ export function coupleLines(npc: Character, date: number, text: string, where: '
     const known = !!own.told || own.out !== undefined
     if (where === 'group' && !known) return []
     if (own.over) return !known ? [] : [own.over.how === 'born' ? `${nameOf(her)} has had her baby, and ${nameOf(own.with)} is the father.` : `${nameOf(her)} was pregnant${own.doubt && npc.charId === her ? `, by the reader or by ${nameOf(own.with)},` : ` by ${nameOf(own.with)}`} and ended it a few days ago.${own.out === undefined ? ` Besides the two, only the reader knows${where === 'group' ? `, and ${name} does not mention it here` : ''}.` : ''}`]
-    return [`${fact(npc.charId, her, own)}, in week ${Math.floor((date - own.on) / 7) + 1}. ${own.doubt ? doubtLines(npc.charId, her, own, date, season) : 'The reader has nothing to do with it.'} ${standing(her, own, season)} ${known
-      ? `The reader knows${own.out === undefined && where === 'group' ? `, but nobody else here does, and ${name} does not mention it` : ''}.`
+    return [`${fact(npc.charId, her, own)}, in week ${Math.floor((date - own.on) / 7) + 1}. ${own.doubt ? doubtLines(npc.charId, her, own, date, season) : 'The reader has nothing to do with it.'} ${standing(her, own, season)} ${known && unsaid(own) && !own.over && where !== 'group' ? `The reader has heard on campus that ${nameOf(her)} is pregnant, but not by whom, unless ${where === 'dm' ? 'RECENT MESSAGES already show' : 'SCENE SO FAR already shows'} otherwise. Whether ${name} says so is up to ${name}.`
+      : known ? unsaid(own) ? `The reader and everybody else here know that ${nameOf(her)} is pregnant, but not by whom, and ${name} does not say it in front of them.` : `The reader knows${own.out === undefined && where === 'group' ? `, but nobody else here does, and ${name} does not mention it` : ''}.`
       : `The reader does not know, unless ${where === 'dm' ? 'RECENT MESSAGES already show' : 'SCENE SO FAR already shows'} otherwise. Whether ${name} says so is up to ${name}.`}${!own.what && where !== 'group' ? ` What the reader has to say about it may sway ${name}.` : ''}`]
   })
   // Anybody else has it from campus, and only while it is news or somebody asks.
   return [...theirs, ...Object.entries(state.couples).flatMap(([her, own]) => {
+    const him = boyfriend(her, own)
+    if (him === npc.charId && own.out !== undefined && !own.over) return [`${name} has heard that ${PRONOUNS[genderOf(npc)].their} girlfriend ${nameOf(her)} is pregnant, and campus takes ${name} for the father.${state.near[her]?.with === him ? '' : ` ${name} knows that it cannot be so.`}`]
     if (own.out === undefined || npc.charId === her || npc.charId === own.with || date - (own.over?.on ?? (own.verdict ? own.hearing : undefined) ?? own.out) > fresh || !new RegExp(`\\b(?:${nameOf(her)}|${nameOf(own.with)})\\b`, 'i').test(text)) return []
-    return [`${name} knows what all of campus does: ${own.doubt?.named ? `${nameOf(her)} is pregnant, and nobody can say whether by ${nameOf(own.with)}, her boyfriend, or by the reader` : `${nameOf(own.with)} got ${nameOf(her)} pregnant`}.${own.verdict ? ` ${standing(her, own, season)}` : ''}`]
+    return [`${name} knows what all of campus does: ${own.doubt?.named ? `${nameOf(her)} is pregnant, and nobody can say whether by ${nameOf(own.with)}${own.fling ? '' : ', her boyfriend,'} or by the reader` : unsaid(own) ? `${nameOf(her)} is pregnant, and has not said by whom${him ? `, so campus takes her boyfriend ${nameOf(him)} for the father` : ''}` : `${nameOf(own.with)} got ${nameOf(her)} pregnant`}.${own.verdict ? ` ${standing(her, own, season)}` : ''}`]
   })]
 }
 
@@ -379,7 +413,7 @@ export function askCouple(request: StructuredRequest, npc: Character | undefined
   const due = !!own.doubt && resultIn(own, date) && npc.charId === her
   // Where he is only one of several, nothing but what he learned is asked.
   const alone = dm || !scene()?.cast || scene()!.cast!.length < 2 || npc.charId === her
-  if (alone && (due || !own.what || (!own.told && (own.out === undefined || (own.doubt && npc.charId === her))))) {
+  if (alone && (due || !own.what || (!own.told && (own.out === undefined || own.fling || (own.doubt && npc.charId === her))))) {
     const what = due ? 'the result of the DNA test' : `${several ? `${nameOf(her)}'s` : 'the'} pregnancy${own.doubt && npc.charId === her ? ', and that the reader may be the father' : ''}`
     asks[field] = { type: 'string', enum: ['none', 'told', ...(own.what || due ? [] : ['register', 'hide', 'end'])] }
     rules.push(`For ${field}, go by ${where}: ${own.what || due ? '' : `"register", "hide" or "end" where ${name} says in plain words that this is what they will do about ${several ? `${nameOf(her)}'s` : 'the'} pregnancy, a maybe not counting, `}"told" where ${name} has ${own.what || due ? '' : 'only '}let the reader know of ${what}, and otherwise "none".`)
@@ -436,12 +470,12 @@ export function coupleText(date: number, time: number, canText: (charId: string)
     if (own.over) return { charId, about: charId === her ? `letting the reader know that the pregnancy is over: she and ${nameOf(own.with)} have ended it` : `letting the reader know that the pregnancy is over: he and ${nameOf(her)} have ended it` }
     if (own.doubt) {
       const he = nameOf(own.with)
-      const both = `she is pregnant, and that the father is either the reader or her boyfriend ${he}, as she was with both around then`
+      const both = `she is pregnant, and that the father is either the reader or ${own.fling ? he : `her boyfriend ${he}`}, as she was with both around then`
       if (resultIn(own, date)) return { charId, about: `telling the reader ${own.told ? '' : `that ${both}, and `}what the DNA test says: ${own.doubt.mine ? `the reader is the father, and not ${he}` : `${he} is the father, and not the reader`}` }
       if (!own.told) return { charId, about: `telling the reader that ${both}. ${own.doubt.he ? `${he} knows` : `${he} takes it for his`}, and she does not know what to do` }
       return { charId, about: `letting the reader know where things stand with the pregnancy. ${standing(her, own, season).slice(0, -1)}` }
     }
-    const news = charId === her ? `she is pregnant and that ${otherOf(her, her, own)} is the father` : `${otherOf(charId, her, own)} is pregnant and that he is the father`
+    const news = charId === her ? `she is pregnant and that ${otherOf(her, her, own)} is the father${own.fling ? ', though the two are no couple' : ''}` : `${otherOf(charId, her, own)} is pregnant and that he is the father${own.fling ? ', though the two are no couple' : ''}`
     return { charId, about: own.told ? `letting the reader know where things stand with the pregnancy the reader was told of. ${standing(her, own, season).slice(0, -1)}`
       : `telling the reader, as a friend, that ${news}. The reader has nothing to do with it. ${own.what ? standing(her, own, season).slice(0, -1) : 'The two do not know what to do, and the reader is asked what they think'}` }
   }

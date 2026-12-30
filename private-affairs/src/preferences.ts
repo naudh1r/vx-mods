@@ -128,8 +128,10 @@ export type State = {
   cases: Record<string, Case>
   /** Pregnancies between two others, by whoever carries. */
   couples: Record<string, Couple>
-  /** The last day somebody had a real chance of a child by the reader, and by whoever she is dating. */
+  /** The last day somebody had a real chance of a child by the reader, and by another. */
   near: Record<string, Near>
+  /** Who has shared a partner with the reader on a night the two of them had together. */
+  partners: Record<string, true>
   /** Whose child a test has found to be the reader's after all, and who else it could have been, until a report says so. */
   fathers: [string, string][]
   /** The babies the reader has, by their mother, the latest last. */
@@ -359,9 +361,9 @@ function blames(v: unknown): v is Blames {
 /**
  * A pregnancy the reader has no part in, by whoever carries it. `on` is the day it began and `mark` what its
  * rolls are drawn from. `told` is that one of the two has let the reader know, `say` that they have more to
- * tell, `out` the day campus learned of it and `news` what the next report has to say.
+ * tell, `fling` that the two were not dating, `out` the day campus learned of it and `news` what the next report has to say.
  */
-export type Couple = { with: string; on: number; mark: string; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
+export type Couple = { with: string; on: number; mark: string; fling?: true; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
   verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: typeof coupleNews[number]
   /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, the day he makes it known, whether campus names the reader as well, and that the Dean has dealt with it. */
   doubt?: { mine?: true; agreed?: true; test?: number; he?: true; loud?: number; named?: true; dean?: true }
@@ -370,8 +372,8 @@ export type Couple = { with: string; on: number; mark: string; told?: true; say?
 const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'held', 'mine', 'his', 'cleared'] as const
 function couple(v: unknown): v is Couple {
   if (!v || typeof v !== 'object') return false
-  const { with: him, on, mark, told, say, what, since, out, hearing, verdict, over, news, doubt, trial } = v as Couple
-  return typeof him === 'string' && !!him && Number.isSafeInteger(on) && typeof mark === 'string' && [told, say].every(flag) && [since, out, hearing].every(optional)
+  const { with: him, on, mark, fling, told, say, what, since, out, hearing, verdict, over, news, doubt, trial } = v as Couple
+  return typeof him === 'string' && !!him && Number.isSafeInteger(on) && typeof mark === 'string' && [fling, told, say].every(flag) && [since, out, hearing].every(optional)
     && (what === undefined ? since === undefined : isWhat(what) && since !== undefined) && (verdict === undefined || (hearing !== undefined && ['warned', 'him', 'her', 'both'].includes(verdict)))
     && (over === undefined || (!!over && typeof over === 'object' && ['ended', 'born'].includes(over.how) && Number.isSafeInteger(over.on)))
     && (news === undefined || coupleNews.includes(news))
@@ -379,8 +381,8 @@ function couple(v: unknown): v is Couple {
     && optional(trial)
 }
 
-export type Near = { mine?: number; his?: number; with?: string }
-const nearOf = (v: unknown): v is Near => !!v && typeof v === 'object' && [(v as Near).mine, (v as Near).his].every(optional) && ((v as Near).with === undefined || typeof (v as Near).with === 'string')
+export type Near = { mine?: number; his?: number; with?: string; fling?: true }
+const nearOf = (v: unknown): v is Near => !!v && typeof v === 'object' && [(v as Near).mine, (v as Near).his].every(optional) && flag((v as Near).fling) && ((v as Near).with === undefined || typeof (v as Near).with === 'string')
 
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
@@ -452,7 +454,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -480,6 +482,7 @@ export const relationships = saveField<State>(id, {
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.couples, couple), key))),
       couples: entries(data.couples, couple),
       near: entries(data.near, nearOf),
+      partners: entries(data.partners, (v): v is true => v === true),
       fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
       babies: entries(data.babies, babiesOf),
       record: entries(data.record, (v): v is true => v === true),

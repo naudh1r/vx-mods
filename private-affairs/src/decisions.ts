@@ -16,7 +16,8 @@ import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors
 import { settleShown } from './Items'
 import { settleCases } from './letters'
 import { introduce } from './StudentHealth'
-import { classify, partnersIn, sceneLines, settle } from './encounters'
+import { classify, sceneLines, settle } from './encounters'
+import { askPartners, partnersIn, settlePartners } from './partners'
 import { advancePills, initializePills, npcPills, pillField, pillsSaid, pillTopic, turned } from './pills'
 import { noteScene } from './feed'
 import { fits, reasonKeys, whyLine, whyRule, whySaid } from './pillReasons'
@@ -144,7 +145,7 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
   if (!transcript) return request
   const cast = view.cast.flatMap(charId => character(charId) ?? [])
-  if (charKeys.length > 1) return askRumors(askGroup(request, cast, transcript), cast, transcript)
+  if (charKeys.length > 1) return askPartners(askRumors(askGroup(request, cast, transcript), cast, transcript), cast, transcript)
   if (charKeys.length !== 1 || view.cast.length !== 1) return request
   const npc = character(view.cast[0])
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
@@ -321,6 +322,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   spreadRumors(ctx)
   settleCases(ctx)
   settleCheckUps(ctx)
+  settlePartners(ctx)
   settleCouples(ctx)
 }
 

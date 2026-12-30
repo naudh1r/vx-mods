@@ -7,6 +7,7 @@ import { relationships, type Outcome } from './preferences'
 import { npcCovered, readerCovered } from './pills'
 import { cycleAt, npcCycle } from './cycle'
 import { id } from './mod'
+import { othersIn, partnersIn } from './partners'
 
 export const field = 'privateAffairsEncounters'
 const accessoryField = 'privateAffairsItems'
@@ -283,6 +284,11 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
   const plain = (text: string) => text.trim().replaceAll('’', "'")
   const keys = new Set(closingCast.map(npc => charKeyOf(npc.firstName, npc.lastName)))
   const scene = lines.filter(l => l.speaker === '' || keys.has(l.speaker)).map(l => plain(l.text))
+  // A line on what she did with somebody else in the room is not the reader's.
+  const others = othersIn(ledger)
+  const rivals = closingCast.filter(npc => genderOf(npc) === readerGenderOf(before.playerPronouns))
+  const readers = (line: string, partner: string) => !others.some(one => (one.man === partner || one.woman === partner) && line.includes(plain(one.line)))
+    && (/\b(?:you|your|yours|yourself)\b/i.test(line) || !rivals.some(({ firstName, lastName }) => charKeyOf(firstName, lastName) !== partner && line.includes(firstName)))
   const claims = (Array.isArray(rows) ? rows : []).flatMap(row => {
     // Narration or the partner's own words. The reader's lines prove nothing. A quote may be part
     // of a line, and the whole line is what gets checked.
@@ -294,7 +300,7 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
     }
     const bare = find(row?.bareLine)
     const act = find(row?.actLine) || bare
-    if (!act) return []
+    if (!act || !readers(act, row.partner) || (bare && !readers(bare, row.partner))) return []
     return [{ partner: row.partner, kind: row.kind, source: row.condom, broke: row.broke === true, act, line: find(row.condomLine), bare, id: plain(row.actLine) || bare }]
   })
   // Pulling out is no word on condoms, though it makes a worn one unlikely.
@@ -383,16 +389,11 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
     if (result.kind === 'unclear' && !kinds.length && onlyElsewhere(scene)) result = { ...result, kind: 'other', percent: 0 }
     // A setting that puts a condom on comes first, and one offered may have been worn.
     const outcome = bareInSilence ? byHabit(ctx, npc, { kind: 'vaginal', condom: 'unclear', percent: null })
-      : silent && !disputed ? byHabit(ctx, npc, result) : result
+      : silent && !disputed && !others.some(one => one.man === key || one.woman === key) ? byHabit(ctx, npc, result) : result
     outcomes[npc.charId] = bareInSilence && !offeredCondom() && (outcome.condom === 'unclear' || outcome.condom === 'none')
       ? { kind: 'vaginal', condom: 'none', percent: exposure(ctx, npc, 'vaginal', 'none') } : outcome
   }
   return outcomes
-}
-
-/** Who the ledger has the reader sleeping with, by charKey. */
-export function partnersIn(ledger: SlotSettled['ledger']): Set<string> {
-  return new Set((ledger?.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars))
 }
 
 export type Reported = { npc: Character; outcome: Outcome; left?: number }

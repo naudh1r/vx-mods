@@ -551,7 +551,7 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 - **Left out.** No check-ups, bills or birth scene. The report says when the baby has come.
 - **In the waiting room.** Two in five mornings the player sees the doctor for something of their own, one couple who are expecting sit there together in place of whoever else is unwell.
 
-**Whose is it?** (`src/doubt.ts`) Where the player and whoever she is dating both had a real chance within one of her cycles, a night on the pill or with a condom not counting unless it took, the father is in doubt.
+**Whose is it?** (`src/doubt.ts`) Where the player and another man, her boyfriend or one from a shared night, both had a real chance within one of her cycles, a night on the pill or with a condom not counting unless it took, the father is in doubt.
 
 - The save knows, and nobody else: the pregnancy waits among the couples' with `doubt`, and no scene, text, post or page is told which it is.
 - She tells the player that it could be either. Her boyfriend takes it for his until he learns otherwise, in a chat, in a scene or from campus. He holds it against the player.
@@ -566,6 +566,20 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 - Where she has never given her boyfriend a chance of it, she knows that it is the player's and it is theirs from the start. Campus still says it is his. He knows better the day after he hears, and has it all over campus that it is the player's within three.
 
 No model call is added, and one more field is asked for only in a scene or chat alone with one of the two while it is open.
+
+## Part 3C · Nights with more than two
+
+Where a man and a woman of the cast are both there and the scene kisses or more, the ledger call is asked two things besides (`src/partners.ts`): whether each character
+of the player's own gender kissed or slept with the player themselves, and which man slept with which woman. Every yes and every pair comes with a line of the scene.
+
+- **Milestones.** The game gives everybody in an act the player's milestones. `actWithReader` leaves out whoever only shared a partner. Left unclear, whoever could have been there for the
+  other gender was, by their own profile; anybody else was there for the player.
+- **Partner in crime.** Somebody of the player's gender who slept with the same partner in one scene. The report says so once, `editMilestones` puts it on the character's milestones panel, where it can be ticked and
+  taken off by hand, and a scene or chat with them is told in one line. It stands beside *Slept together before*.
+- **The panel.** Whoever is not attracted to the player's gender by their own profile shows no romance there, but for what is already ticked. Whether New Game has everybody attracted to the player makes no difference.
+- **Whose child.** A line about her and another man is never the player's. He counts where he finishes inside her without a condom, at the player's odds, dating or not. Of two on one night either may be first. One nobody was dating (`fling`)
+  is kept among the couples: campus names nobody, or takes her boyfriend for the father, until the player is told, a hearing says so or the player is named. He was there, so he knows from the start that it may be the player's, and holds nothing against them.
+- A pregnancy keeps two names at most, the player and the first other man of that cycle. The player's own, for a female player, stays as it was.
 
 ## Part 2B · Saturdays, and what leaving her costs
 

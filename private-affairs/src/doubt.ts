@@ -13,7 +13,8 @@ import { relationships, type Couple, type State } from './preferences'
 import { stage } from './stage'
 
 /**
- * A pregnancy whose father could be the reader or whoever she is dating. The save knows which from the
+ * A pregnancy whose father could be the reader or somebody else: whoever she is dating, or a man who shared a
+ * night with the two of them and knows as much as the reader does. The save knows which from the
  * start, and nobody else until a DNA test says so. Until then it is kept with those of other couples;
  * one that turns out to be the reader's then goes on as any other of theirs.
  */
@@ -42,12 +43,12 @@ export function raiseDoubts(date: number, foundOn: (her: string, own: Couple) =>
     const own = state.pregnancies[her]
     if (has(state.couples, her)) {
       const theirs = state.couples[her]
-      if (!theirs.doubt && !theirs.over && date < foundOn(her, theirs) && sameCycle(her, theirs.on, near.mine)) relationships.set({ ...state, couples: { ...state.couples, [her]: { ...theirs, doubt: {} } } })
+      if (!theirs.doubt && !theirs.over && date < foundOn(her, theirs) && sameCycle(her, theirs.on, near.mine)) relationships.set({ ...state, couples: { ...state.couples, [her]: { ...theirs, doubt: theirs.fling ? { he: true } : {} } } })
     } else if (own?.by === reader && near.with && !has(state.told, her) && !has(state.decisions, her) && !has(state.away, her)
       && expecting(her, date, state)?.stage === 'unaware' && sameCycle(her, own.since, near.his)) {
       const { [her]: _own, ...pregnancies } = state.pregnancies
       const { [her]: _asked, ...checkups } = state.checkups
-      relationships.set({ ...state, pregnancies, checkups, couples: { ...state.couples, [her]: { with: near.with, on: own.since, mark: own.mark ?? String(own.since), doubt: { mine: true } } } })
+      relationships.set({ ...state, pregnancies, checkups, couples: { ...state.couples, [her]: { with: near.with, on: own.since, mark: own.mark ?? String(own.since), ...(near.fling ? { fling: true } : {}), doubt: { mine: true, ...(near.fling ? { he: true } : {}) } } } })
     }
   }
 }
@@ -81,7 +82,7 @@ export function settleFather(her: string, date: number, season: Season, reported
     ...(own.told ? { told: { ...state.told, [her]: formatNumericGameDate(date, season) }, toldAt: { ...state.toldAt, [her]: date - own.on } } : {}),
     ...(own.what ? { decisions: { ...state.decisions, [her]: { what: own.what, along: own.since! - own.on, known: !!own.told } } } : {}),
     ...(own.out === undefined ? {} : { rumors: { ...state.rumors, [her]: { who: {}, out: own.out, aired: true as const } } }) })
-  if (doubt.he) addMemory(id, own.with, { date, type: 'hated', desc: `the baby his girlfriend ${nameOf(her)} is having turned out to be the reader's` })
+  if (doubt.he && !own.fling) addMemory(id, own.with, { date, type: 'hated', desc: `the baby his girlfriend ${nameOf(her)} is having turned out to be the reader's` })
 }
 
 /** Before a break, over which nobody would hear of it, every one is settled. */
@@ -160,7 +161,9 @@ export function settleTest(date: number): void {
   if (her !== undefined && own?.doubt && own.doubt.test === undefined) relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, test: date } } } })
 }
 
-/** Remembers that somebody and the reader, or whoever she is dating, had a real chance of a child. */
-export function noteNear(state: State, her: string, date: number, him?: string): State {
-  return { ...state, near: { ...state.near, [her]: { ...state.near[her], ...(him ? { his: date, with: him } : { mine: date }) } } }
+/** Remembers that somebody and the reader, or another man, had a real chance of a child. The first other man of a cycle is the one in doubt. */
+export function noteNear(state: State, her: string, date: number, him?: string, fling = false): State {
+  const { fling: was, ...near } = state.near[her] ?? {}
+  const kept = him && near.with !== undefined && near.with !== him && sameCycle(her, date, near.his)
+  return { ...state, near: { ...state.near, [her]: { ...near, ...(him && !kept ? { his: date, with: him, ...(fling ? { fling: true } : {}) } : { ...(him ? {} : { mine: date }), ...(was ? { fling: true } : {}) }) } } }
 }
