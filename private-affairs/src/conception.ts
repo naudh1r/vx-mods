@@ -1,6 +1,7 @@
 import { characterInfo, clock, gameFacts, type InventoryAction, type SlotSettled } from '@vx/modkit/renderer'
 import { readerGenderOf, seededRand } from '@vx/modkit/shared'
 import { delayOf, indexOf, npcDelayOf, playerOffset } from './cycle'
+import { noteNear } from './doubt'
 import { id } from './mod'
 import { foundOut, relationships, semesterDays, type Chance, type State } from './preferences'
 
@@ -16,6 +17,7 @@ export const slotOf = (date: number, time: number) => date * 2 + time
 
 /** One waiting chance per partner and half-day. Nobody already pregnant takes another. */
 export function expose(slot: number, carrier: string, by: string, percent: number) {
+  if (percent > 0 && by === reader) relationships.set(noteNear(relationships.read(), carrier, Math.floor(slot / 2)))
   const state = relationships.read()
   if (percent <= 0 || Object.hasOwn(state.pregnancies, carrier) || (Object.hasOwn(state.couples, carrier) && !state.couples[carrier].over)) return
   // Not for six weeks after a baby.

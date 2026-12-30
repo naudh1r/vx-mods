@@ -1,6 +1,7 @@
 import { character, characterInfo, clock, freeForInvitation, gameFacts, readerCommitment, rosterIds, scene, startStagedScene, treatReaderCold, type RelaxRow } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { doctor, nextCheckUp } from './checkups'
+import { waitingCouple } from './couples'
 import { clinic, clinicExam, reasons } from './clinic'
 import { daysAlong, reader, slotOf } from './conception'
 import { id } from './mod'
@@ -44,6 +45,8 @@ export function alsoWaiting(date: number, state: State = relationships.read()): 
   const away = clock()?.season === 'spring' && date >= springBreak[0] && date <= springBreak[1]
   const free = rosterIds().filter(charId => characterInfo(charId) && !(busy?.kind === 'plan' && busy.with.includes(charId))
     && nextCheckUp(charId, date, state) !== date && state.cases[charId]?.hearing !== date && state.decisions[charId]?.what !== 'end' && (!away || freeForInvitation(charId)))
+  const pair = waitingCouple(date, state)
+  if (pair?.every(charId => free.includes(charId))) return pair
   const roll = new Map(free.map(charId => [charId, seededRand(`${id}:waiting:v1:${playthroughId}:${state.term}:${date}:${charId}`)()]))
   const ill = (charId: string) => feelsIll(characterInfo(charId)?.cold, slotOf(date, 0))
   const drawn = free.sort((a, b) => roll.get(a)! - roll.get(b)!)
@@ -95,7 +98,8 @@ export function sickLines(cast: readonly string[], date: number): string[] {
   const known = cast.filter(charId => characterInfo(charId)?.nameKnown)
   const met = listed([...known.map(nameOf), ...(known.length < cast.length ? ['someone they don\'t know'] : [])])
   const keys = (what: 'hide' | 'show') => cast.map(charId => { const npc = character(charId)!; return `"${what}:${charKeyOf(npc.firstName, npc.lastName)}"` }).join(' and ')
-  const company = cast.map(charId => {
+  const pair = waitingCouple(date, state)?.every(charId => cast.includes(charId))
+  const company = pair ? [`${listed(cast.map(nameOf))} are there together, for a check-up of hers.`] : cast.map(charId => {
     const name = nameOf(charId)
     if (feelsIll(characterInfo(charId)?.cold, slotOf(date, 0))) return `${name} is there with a cold of her own.`
     return Object.hasOwn(state.told, charId) && Object.hasOwn(state.pregnancies, charId)

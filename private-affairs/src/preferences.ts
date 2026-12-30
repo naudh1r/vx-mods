@@ -128,6 +128,10 @@ export type State = {
   cases: Record<string, Case>
   /** Pregnancies between two others, by whoever carries. */
   couples: Record<string, Couple>
+  /** The last day somebody had a real chance of a child by the reader, and by whoever she is dating. */
+  near: Record<string, Near>
+  /** Whose child a test has found to be the reader's after all, and who else it could have been, until a report says so. */
+  fathers: [string, string][]
   /** The babies the reader has, by their mother, the latest last. */
   babies: Record<string, Baby[]>
   /** Who has registered only after a letter, for good. */
@@ -356,19 +360,26 @@ function blames(v: unknown): v is Blames {
  * tell, `out` the day campus learned of it and `news` what the next report has to say.
  */
 export type Couple = { with: string; on: number; mark: string; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
-  verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: 'out' | 'registered' | 'warned' | 'him' | 'her' | 'both' | 'born' }
+  verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: typeof coupleNews[number]
+  /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, whether all of campus does and that the Dean has asked for it. */
+  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; all?: true; ordered?: true } }
+const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'ordered', 'mine', 'his'] as const
 function couple(v: unknown): v is Couple {
   if (!v || typeof v !== 'object') return false
-  const { with: him, on, mark, told, say, what, since, out, hearing, verdict, over, news } = v as Couple
+  const { with: him, on, mark, told, say, what, since, out, hearing, verdict, over, news, doubt } = v as Couple
   return typeof him === 'string' && !!him && Number.isSafeInteger(on) && typeof mark === 'string' && [told, say].every(flag) && [since, out, hearing].every(optional)
     && (what === undefined ? since === undefined : isWhat(what) && since !== undefined) && (verdict === undefined || (hearing !== undefined && ['warned', 'him', 'her', 'both'].includes(verdict)))
     && (over === undefined || (!!over && typeof over === 'object' && ['ended', 'born'].includes(over.how) && Number.isSafeInteger(over.on)))
-    && (news === undefined || ['out', 'registered', 'warned', 'him', 'her', 'both', 'born'].includes(news))
+    && (news === undefined || coupleNews.includes(news))
+    && (doubt === undefined || (!!doubt && typeof doubt === 'object' && [doubt.mine, doubt.agreed, doubt.he, doubt.all, doubt.ordered].every(flag) && optional(doubt.test)))
 }
+
+export type Near = { mine?: number; his?: number; with?: string }
+const nearOf = (v: unknown): v is Near => !!v && typeof v === 'object' && [(v as Near).mine, (v as Near).his].every(optional) && ((v as Near).with === undefined || typeof (v as Near).with === 'string')
 
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
-  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What }
+  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -377,13 +388,13 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs } = effects
+  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs, dna, he } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean') && (pillsWhy === undefined || typeof pillsWhy === 'string')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision)) && optional(goes)
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
     && (readerOver === undefined || readerOver === true)
-    && flag(talked) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
+    && [talked, dna, he].every(flag) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
 }
 
 /** Saves from before every effect waited kept only that she told him. */
@@ -436,7 +447,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -463,6 +474,8 @@ export const relationships = saveField<State>(id, {
       rumors: entries(data.rumors, rumor),
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key))),
       couples: entries(data.couples, couple),
+      near: entries(data.near, nearOf),
+      fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
       babies: entries(data.babies, babiesOf),
       record: entries(data.record, (v): v is true => v === true),
       away: Object.fromEntries(Object.entries(entries(data.away, awayFrom)).map(([key, one]) => [key, sinceSaturdays(one)])),
@@ -520,6 +533,7 @@ export const relationships = saveField<State>(id, {
     // Theirs goes on through the break, and what comes of it there is done with by the first day.
     couples: Object.fromEntries(Object.entries(state.couples).filter(([, one]) => !one.over).map(([key, { say: _say, hearing, verdict, ...one }]) => [key, {
       ...one, on: one.on - back, ...(one.since === undefined ? {} : { since: one.since - back }), ...(one.out === undefined ? {} : { out: one.out - back }), ...(verdict ? { verdict, hearing: hearing! - back } : {}) }])),
+    near: {},
     // The office starts over with the semester, but for whom it has told to leave.
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>
       [key, { ...one, until: one.until - back, hearing: one.hearing! - back, letters: one.letters.map(l => ({ ...l, on: l.on - back })) }])),

@@ -6,6 +6,8 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { READER_SPEAKER } from '@shared/types'
 import { expose, reader } from '../src/conception'
+import { applyCouple, askCouple, coupleLines, couplePosterNote, coupleText, shownOnPage } from '../src/couples'
+import { settleDoubts } from '../src/doubt'
 import { id } from '../src/mod'
 import { relationships, type Couple } from '../src/preferences'
 import '../src/renderer'
@@ -128,4 +130,48 @@ it('goes on through the break, with the days counted from the new semester', () 
   game().reset()
   game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), ex } as never, record, {})
   expect(state().couples).toEqual({ ann: { with: 'bob', on: -95, mark: 'm', what: 'hide', since: -65, out: -55, told: true } })
+})
+
+/** Ann was with the reader on day 45 and with Bob the evening after, and one of the two has a child coming. */
+function both(mine: boolean) {
+  start(0)
+  relationships.set({ ...state(), overrides: { ann: 'unprotected', bob: 'unprotected' } })
+  if (mine) relationships.set({ ...state(), pregnancies: { ann: { since: 45, paused: 0, by: reader, day: 15, mark: 'm' } } })
+  else relationships.set({ ...state(), couples: { ann: { with: 'bob', on: 45, mark: 'm' } }, near: { ann: { mine: 45 } } })
+  slot(46, 1)
+}
+/** Everything a model or the reader could read the father off. */
+const told = (date: number) => JSON.stringify([...cast.flatMap(npc => (['scene', 'dm', 'group'] as const).map(where => coupleLines(npc, date, '', where))),
+  cast.map(npc => couplePosterNote(npc, date)), coupleText(date, 0, () => true), shownOnPage('ann', date, state()),
+  cast.map(npc => askCouple({ user: 'dna', system: '', schema: { name: 'x', schema: { properties: {}, required: [] } } }, npc, date, true))])
+
+it('keeps the father in doubt between the reader and another, and lets nothing on before the test', () => {
+  const said = [true, false].map(mine => {
+    both(mine)
+    expect([state().pregnancies, state().couples.ann.doubt]).toEqual([{}, mine ? { mine: true } : {}])
+    const open = [told(75)]
+    applyCouple('ann', { couple: 'told', dna: true }, 75)
+    open.push(told(76))
+    relationships.set({ ...state(), couples: { ann: { ...state().couples.ann, doubt: { ...state().couples.ann.doubt, test: 95 } } } })
+    open.push(told(101))
+    expect(told(102)).toContain(mine ? 'the reader is the father' : 'Bob is the father')
+    return open
+  })
+  expect(said[0]).toEqual(said[1])
+  expect(said[0][0]).toContain('either the reader or')
+  // A last time with him in another cycle leaves nothing in doubt.
+  start(0)
+  relationships.set({ ...state(), overrides: { ann: 'unprotected', bob: 'unprotected' }, pregnancies: { ann: { since: 45, paused: 0, by: reader, day: 15, mark: 'm' } }, near: { ann: { his: 20, with: 'bob' } } })
+  slot(46, 1, 'gym')
+  expect(Object.keys(state().pregnancies)).toEqual(['ann'])
+})
+
+it('makes one that is the reader’s after all theirs in every way, and leaves any other with the two', () => {
+  both(true)
+  applyCouple('ann', { couple: 'register' }, 75)
+  settleDoubts(102, 'spring')
+  expect(state()).toMatchObject({ couples: {}, pregnancies: { ann: { since: 45, by: reader, mark: 'm' } }, told: { ann: expect.any(String) }, toldAt: { ann: 57 }, decisions: { ann: { what: 'register', along: 30, known: true } }, fathers: [['ann', 'bob']] })
+  both(false)
+  settleDoubts(102, 'spring')
+  expect([state().pregnancies, state().couples.ann.doubt]).toEqual([{}, undefined])
 })

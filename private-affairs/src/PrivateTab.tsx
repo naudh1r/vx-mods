@@ -77,8 +77,8 @@ function PrivatePanel({ charId }: ContactTabProps) {
       </div>}
       {theirs && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
-        <strong>{theirs.him} is the father</strong>
-        <span>Week {theirs.week}</span>
+        <strong>{theirs.him ? `${theirs.him} is the father` : 'Father not known yet'}</strong>
+        <span>{[`Week ${theirs.week}`, theirs.result !== undefined && `DNA result around ${longDate(theirs.result, now!.season)}`].filter(Boolean).join(' · ')}</span>
       </div>}
       {!pregnant && !before && !theirs && cycle && (state.sharedCycles[charId] === true
         ? <CycleTracker cycle={cycle} />

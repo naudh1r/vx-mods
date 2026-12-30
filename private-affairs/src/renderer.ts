@@ -39,7 +39,8 @@ import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
-import { askCouple, coupleLines, couplePosterNote, tellCouple } from './couples'
+import { askCouple, coupleLines, couplePosterNote, tellCouple, theirSpeaker } from './couples'
+import { testLines, testRow } from './doubt'
 import { askBills } from './bills'
 import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
@@ -127,7 +128,7 @@ registerHooks(id, {
   profileTab: playerTab,
   botContact: studentHealth,
   readerBooked: ({ date, time }) => hearingBooked(date, time) ?? checkUpBooked(date, time) ?? false,
-  relaxRows: ctx => [...birthRow(ctx), ...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...relaxRows!(ctx)],
+  relaxRows: ctx => [...birthRow(ctx), ...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...testRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
@@ -137,7 +138,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askCouple(tellCouple(askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.newMessage), ctx.character, ctx.state.date, true),
-    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), aloneWith(), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
+    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   textWhileBusy,
@@ -182,6 +183,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene')))
+        if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))

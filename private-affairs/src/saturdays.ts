@@ -173,7 +173,7 @@ export const isTrip = (cast: readonly string[], date: number): boolean => waitin
 export function goesOn<T extends StructuredRequest>(request: T, cast: readonly string[], date: number): T {
   const { properties, required } = request.schema.schema as { properties?: Record<string, unknown>; required?: string[] }
   const checks = checkedUp(cast, date).length
-  const under = checks > 1 ? turnsIn() < 2 * checks + (clock()?.time === 1 ? 1 : 0) : (checks === 1 || !!stage.read().checkup) && early()
+  const under = checks > 1 ? turnsIn() < 2 * checks + (clock()?.time === 1 ? 1 : 0) : (checks === 1 || !!stage.read().checkup || !!stage.read().dna) && early()
   if (!under || !properties || !('end_scene' in properties)) return request
   const { end_scene: _end, ...rest } = properties
   return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }

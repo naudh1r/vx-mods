@@ -1,0 +1,145 @@
+import { addMemory, character, characterInfo, charCommitment, clock, formatNumericGameDate, freeForInvitation, gameFacts, rosterIds, startStagedScene, type RelaxRow } from '@vx/modkit/renderer'
+import { readerGenderOf } from '@vx/modkit/shared'
+import { doctor } from './checkups'
+import { clinic, clinicExam } from './clinic'
+import { reader } from './conception'
+import { cycleLength, indexOf } from './cycle'
+import { expecting } from './expecting'
+import { longDate } from './letters'
+import { id } from './mod'
+import { pace, turnsIn } from './pace'
+import { relationships, type Couple, type State } from './preferences'
+import { stage } from './stage'
+
+/**
+ * A pregnancy whose father could be the reader or whoever she is dating. The save knows which from the
+ * start, and nobody else until a DNA test says so. Until then it is kept with those of other couples;
+ * one that turns out to be the reader's then goes on as any other of theirs.
+ */
+
+/** Days along from which a test can tell, those the result takes, and when she has it done by herself. */
+const testable = 49
+const wait = 7
+const byHerself = 245
+
+const has = (record: object, key: string) => Object.hasOwn(record, key)
+const nameOf = (charId: string) => character(charId)?.firstName ?? 'somebody'
+
+/** Whether `day` falls in the cycle a pregnancy that began `on` did. */
+function sameCycle(her: string, on: number, day: number | undefined): boolean {
+  const start = on - indexOf(on, characterInfo(her)?.moodCycleOffset ?? 0)
+  return day !== undefined && day >= start && day < start + cycleLength
+}
+
+/** After a slot: where both could be the father, and she has yet to find out that she is pregnant at all. */
+export function raiseDoubts(date: number, foundOn: (her: string, own: Couple) => number) {
+  if (readerGenderOf(gameFacts().readerPronouns) === 'female') return
+  for (const [her, near] of Object.entries(relationships.read().near)) {
+    const state = relationships.read()
+    const own = state.pregnancies[her]
+    if (has(state.couples, her)) {
+      const theirs = state.couples[her]
+      if (!theirs.doubt && !theirs.over && date < foundOn(her, theirs) && sameCycle(her, theirs.on, near.mine)) relationships.set({ ...state, couples: { ...state.couples, [her]: { ...theirs, doubt: {} } } })
+    } else if (own?.by === reader && near.with && !has(state.told, her) && !has(state.decisions, her) && !has(state.away, her)
+      && expecting(her, date, state)?.stage === 'unaware' && sameCycle(her, own.since, near.his)) {
+      const { [her]: _own, ...pregnancies } = state.pregnancies
+      const { [her]: _asked, ...checkups } = state.checkups
+      relationships.set({ ...state, pregnancies, checkups, couples: { ...state.couples, [her]: { with: near.with, on: own.since, mark: own.mark ?? String(own.since), doubt: { mine: true } } } })
+    }
+  }
+}
+
+/** The day the result of a test is in. */
+const resultOn = ({ doubt }: Couple) => doubt?.test === undefined ? undefined : doubt.test + wait
+export const resultIn = (own: Couple, date: number): boolean => date >= (resultOn(own) ?? Infinity)
+/** Whether she has kept it from the reader for so long that it comes out anyway. */
+export const resultOver = (own: Couple, date: number): boolean => date >= (resultOn(own) ?? Infinity) + 2
+/** Whether it is late enough that she goes for a test on her own. */
+export const testsAlone = (own: Couple, date: number): boolean => own.doubt?.test === undefined && date - own.on >= byHerself
+
+/** The result is known: one of the reader's becomes theirs in every way, any other stays what it is. */
+export function settleFather(her: string, date: number, season: Parameters<typeof formatNumericGameDate>[1], reported = false) {
+  const state = relationships.read()
+  const { [her]: own, ...couples } = state.couples
+  if (!own?.doubt) return
+  const { doubt, ...rest } = own
+  const known = reported && (!!own.told || own.out !== undefined)
+  if (!doubt.mine) return relationships.set({ ...state, couples: { ...couples, [her]: { ...rest, say: undefined, ...(known ? { news: 'his' as const } : {}) } } })
+  const { [her]: _ended, ...endings } = state.endings
+  relationships.set({ ...state, couples, endings, ...(known ? { fathers: [...state.fathers, [her, own.with] as [string, string]] } : {}),
+    pregnancies: { ...state.pregnancies, [her]: { since: own.on, paused: 0, by: reader, day: indexOf(own.on, characterInfo(her)?.moodCycleOffset ?? 0), mark: own.mark } },
+    ...(own.told ? { told: { ...state.told, [her]: formatNumericGameDate(date, season) }, toldAt: { ...state.toldAt, [her]: date - own.on } } : {}),
+    ...(own.what ? { decisions: { ...state.decisions, [her]: { what: own.what, along: own.since! - own.on, known: !!own.told } } } : {}),
+    ...(own.out === undefined ? {} : { rumors: { ...state.rumors, [her]: { who: {}, out: own.out, aired: true as const } } }) })
+  if (doubt.he) addMemory(id, own.with, { date, type: 'hated', desc: `the baby his girlfriend ${nameOf(her)} is having turned out to be the reader's` })
+}
+
+/** Before a break, over which nobody would hear of it, every one is settled. */
+export function settleDoubts(date: number, season: Parameters<typeof formatNumericGameDate>[1]) {
+  for (const her of Object.keys(relationships.read().couples)) settleFather(her, date, season, true)
+}
+
+/** Files that he has learned of it. */
+export function heLearns(her: string, date: number) {
+  const state = relationships.read()
+  const own = state.couples[her]
+  if (!own?.doubt || own.doubt.he) return
+  relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, he: true } } } })
+  addMemory(id, own.with, { date, type: 'hated', desc: `found out that the reader could be the father of the baby his girlfriend ${nameOf(her)} is having` })
+}
+
+/** What everybody in on it knows of the father, as told to one of the two. */
+export function doubtLines(charId: string, her: string, own: Couple, date: number, season: Parameters<typeof longDate>[1]): string {
+  const { with: him, doubt, told } = own
+  const [she, he] = [nameOf(her), nameOf(him)]
+  if (!doubt) return ''
+  if (charId === him && !doubt.he) return `${he} has no doubt that it is his.${told ? ` ${she} has told the reader that it may be the reader's instead, which ${he} does not suspect.` : ''}`
+  const known = resultIn(own, date) && charId === her
+  return [
+    known ? `The result of the DNA test is in: ${doubt.mine ? `the reader is the father, and not ${he}` : `${he} is the father, and not the reader`}. She has it, and the reader does not yet, unless already told in this very exchange. She tells the reader when there is a moment for it, in her own way.`
+      : `The father is either the reader or ${he}, as she was with both around then. Nobody knows which, so nothing decides it or hints at it.`,
+    doubt.he ? `${he} knows that it may be the reader's.` : `${he} takes it for his, and ${she} has not told him otherwise.`,
+    ...(known ? [] : [doubt.test !== undefined ? `The samples for a DNA test have been taken, and the result is due around ${longDate(resultOn(own)!, season)}.`
+      : doubt.agreed ? `They have agreed on a DNA test at Student Health, ${date - own.on < testable ? 'which can be done from week 8 on' : 'on a morning that suits both'}.`
+        : 'A DNA test at Student Health can tell from week 8 on. The university pays for it, and it takes both of them agreeing to it.'])
+  ].join(' ')
+}
+
+/** The way to the test, on a morning she is free. */
+export function testRow({ date, time }: { date: number; time: number }): RelaxRow[] {
+  if (time !== 0) return []
+  const due = (on: number) => Object.entries(relationships.read().couples).find(([her, { doubt, told, over, on: since }]) =>
+    doubt?.agreed && told && !over && doubt.test === undefined && on - since >= testable && rosterIds().includes(her) && !charCommitment(her, on, 0) && freeForInvitation(her))?.[0]
+  const her = due(date)
+  if (her === undefined) return []
+  return [{
+    label: `Go for the DNA test with ${nameOf(her)}`, due: 'DNA TEST', opens: true,
+    onPick: () => {
+      startStagedScene(id, [her], `I go to Student Health with ${nameOf(her)} for the DNA test.`, () => { stage.set({ item: null, dna: her }) },
+        () => { const now = clock(); return now?.time === 0 && due(now.date) === her })
+        .catch(error => console.warn('[private-affairs] going to the DNA test failed:', error))
+    }
+  }]
+}
+
+/** What the scene of that morning is told. */
+export function testLines(cast: readonly string[]): string[] {
+  const her = stage.read().dna
+  if (!her || !cast.includes(her)) return []
+  const name = nameOf(her)
+  return [`This scene is at Student Health this morning, where the reader and ${name} give their samples for the DNA test. ${pace(`the reader and ${name} meet on the way or at the door and go in together`)} The waiting room is on the ${clinic.name} background.${turnsIn()
+    ? ` The samples are taken in the exam room, on ${clinicExam.name}, by ${doctor}: some blood from ${name}'s arm, and a swab along the inside of the reader's cheek. The doctor has no character key, so narration tells what she does and quotes what she says. It costs them nothing. The result takes about a week and goes to ${name}. Nobody can say or guess today what it will be.` : ''}`]
+}
+
+/** Files the samples once that scene is over. */
+export function settleTest(date: number): void {
+  const her = stage.read().dna
+  const state = relationships.read()
+  const own = her === undefined ? undefined : state.couples[her]
+  if (her !== undefined && own?.doubt && own.doubt.test === undefined) relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, test: date } } } })
+}
+
+/** Remembers that somebody and the reader, or whoever she is dating, had a real chance of a child. */
+export function noteNear(state: State, her: string, date: number, him?: string): State {
+  return { ...state, near: { ...state.near, [her]: { ...state.near[her], ...(him ? { his: date, with: him } : { mine: date }) } } }
+}

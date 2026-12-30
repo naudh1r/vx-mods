@@ -10,7 +10,7 @@ import { settleVisit } from './clinic'
 import { settleHonest } from './proof'
 import { settleSample } from './sample'
 import { settleChances, slotOf } from './conception'
-import { applyCouple, coupleSaid, settleCouples } from './couples'
+import { applyCouple, coupleSaid, doubtSaid, settleCouples } from './couples'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
 import { settleShown } from './Items'
@@ -167,8 +167,8 @@ function choiceSaid(npc: Character, response: object, lines: readonly string[]):
 }
 
 /** What the reader told of their own, which anybody may hear. */
-const own = ({ readerTold, readerOver, others, how, fathers, talked, couple }: Effects): Effects =>
-  ({ ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
+const own = ({ readerTold, readerOver, others, how, fathers, talked, couple, dna, he }: Effects): Effects =>
+  ({ ...(dna ? { dna } : {}), ...(he ? { he } : {}), ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
 
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
@@ -178,7 +178,7 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const { told, check } = expectingSaid(npc, response, date)
   const theirs = coupleSaid(npc, response, date)
   const talked = talkedOut(response) ? { talked: true as const } : {}
-  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}) }
+  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...doubtSaid(npc, response, date) }
   // Anybody may be told of the reader's own pregnancy.
   if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
   return {
@@ -204,7 +204,7 @@ function apply(npc: Character, effects: Effects, date: string, today: number) {
   }
   if (choice) disclose(npc, choice)
   if (effects.talked) settleTalk(charId)
-  applyCouple(charId, effects.couple, today)
+  applyCouple(charId, effects, today)
   applyExpecting(charId, effects, date, today)
   applyDecisions(charId, effects, date, today)
   applyRumors(charId, effects, today)

@@ -1,6 +1,7 @@
 import { character, characterInfo, clock, leaveCampus, type ModHooks } from '@vx/modkit/renderer'
 import { reader, rollLeft } from './conception'
 import { finish } from './decide'
+import { settleDoubts } from './doubt'
 import { id } from './mod'
 import { relationships, type Away, type State } from './preferences'
 
@@ -25,6 +26,7 @@ export const moveOut: NonNullable<ModHooks['semesterEnds']> = ({ graduating }) =
   if (!today) return
   // A night still waiting for its roll would otherwise come to light on somebody who is back.
   rollLeft(today.season)
+  settleDoubts(today.date, today.season)
   for (const charId of Object.keys(relationships.read().pregnancies)) {
     const state = relationships.read()
     if (charId === reader || has(state.away, charId) || !character(charId)) continue
