@@ -17,6 +17,7 @@ import { settleCases } from './letters'
 import { introduce } from './StudentHealth'
 import { classify, partnersIn, sceneLines, settle } from './encounters'
 import { advancePills, initializePills, npcPills, pillField, pillsSaid, pillTopic, turned } from './pills'
+import { noteScene } from './feed'
 import { fits, reasonKeys, whyLine, whyRule, whySaid } from './pillReasons'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid, forgetTexting, shownCycle, stillSaid } from './expecting'
@@ -303,6 +304,7 @@ export function withCast<T extends Pick<SlotSettled, 'before' | 'closingCast'>>(
 export const slotSettled: ModHooks['slotSettled'] = settling => {
   const ctx = settling.lateNight ? settling : withCast(settling)
   const { before, lateNight } = ctx
+  if (!lateNight && !before.replaying && !before.createdScene) noteScene(ctx)
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
   settleHearings(ctx)

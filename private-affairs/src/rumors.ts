@@ -17,7 +17,7 @@ export const howField = 'privateAffairsHowTold'
 // "Baby" by itself is what lovers call each other.
 const childTopic = /\b(?:(?:my|our|your|her|his|their|the|\w+['’]?s) (?:baby|child|kid|bump)|bab(?:y|ies) (?:is|are|was) (?:mine|yours|his|ours)|gender reveal|baby shower|ultrasound|check-?ups?|(?:the|its|baby(?:['’]s)?) (?:father|dad))\b/i
 /** Whether a pregnancy may have come up, in however few words. */
-const mayTell = (text: string) => mayBeAboutReader(text) || childTopic.test(text)
+export const mayTell = (text: string) => mayBeAboutReader(text) || childTopic.test(text)
 
 type Mood = 'trusted' | 'friend' | 'angry'
 /** The daily chance somebody tells a friend, and how many they tell at most. */

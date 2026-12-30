@@ -1,0 +1,69 @@
+import { character, characterInfo, clock, gameFacts, rosterIds, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
+import { charKeyOf, seededRand } from '@vx/modkit/shared'
+import { checkedUp } from './saturdays'
+import { reader } from './conception'
+import { fileFeedPost as heldOverHearing } from './hearing'
+import { sceneLines } from './encounters'
+import { id } from './mod'
+import { relationships, type State } from './preferences'
+import { mayTell } from './rumors'
+import { stage } from './stage'
+
+/** What a post made of the scene just played may let out of a pregnancy, and what campus makes of one that does. */
+
+const has = (record: object, key: string) => Object.hasOwn(record, key)
+/** Of the reader's lovers who say nothing under it, how many have read it. */
+const reads = 1 / 3
+
+/** Whose pregnancy or baby the last scene was about. The posts made of it follow within the next half-day. */
+let about: readonly string[] = []
+
+/** Notes that as the scene settles, before anything in it is filed as over. */
+export function noteScene({ before, closingCast }: Pick<SlotSettled, 'before' | 'closingCast'>) {
+  const state = relationships.read()
+  const cast = closingCast.map(npc => npc.charId)
+  const visit = [stage.read().checkup, stage.read().birth, ...checkedUp(cast, before.date)]
+  const text = sceneLines(before).map(line => line.text).join('\n')
+  const raised = mayTell(text)
+  const all = new Set([...Object.keys(state.pregnancies), ...Object.keys(state.babies), ...Object.keys(state.endings)])
+  about = [...all].filter(who => visit.includes(who) || (raised && (who === reader ? !!state.known || has(state.endings, reader)
+    : cast.includes(who) || (character(who) && text.includes(character(who)!.firstName)))))
+}
+
+/** Whether she may speak of it in public: registered, still going on and no baby yet. */
+const open = (who: string, state: State) => has(state.pregnancies, who) && state.decisions[who]?.what === 'register'
+
+const plain = /\b(?:pregnan\w*|ultrasound|sonogram|gender reveal|baby shower|due date|baby (?:boy|girl|bump)|it['’]?s a (?:boy|girl)|(?:having|expecting) (?:a|our|your|my) (?:baby|child|boy|girl|son|daughter)|(?:going to|gonna) be (?:a )?(?:mom|mum|mother|dad|father|parents?)|parents?[- ]to[- ]be)\b/i
+const cheers = /\bcongrat\w*/i
+const news = /\b(?:bab(?:y|ies)|boy|girl|son|daughter|parents?|mom|mum|dad|little one|family)\b/i
+const lets = (texts: readonly string[]) => texts.some(text => plain.test(text) || (cheers.test(text) && news.test(text)))
+
+/** Files that a pregnancy has been announced: campus knows, and so do whoever has answered and some of the reader's lovers. */
+function announce(carrier: string, answered: readonly string[], date: number) {
+  const state = relationships.read()
+  const rumor = has(state.rumors, carrier) && !state.rumors[carrier].over ? state.rumors[carrier] : undefined
+  const who = { ...rumor?.who }
+  for (const one of rosterIds()) {
+    if (one === carrier) continue
+    if (answered.includes(one)) who[one] = { ...(who[one] ?? { on: date, said: 0, from: carrier }), father: true, seen: true }
+    else if (!has(who, one) && characterInfo(one)?.flags.isLover && seededRand(`${id}:feed:v1:${gameFacts().playthroughId}:${date}:${carrier}:${one}`)() < reads) who[one] = { on: date, said: 0, from: carrier, father: true }
+  }
+  relationships.set({ ...state, rumors: { ...state.rumors, [carrier]: { ...rumor, who, out: rumor?.out ?? date, aired: true } } })
+}
+
+/** Keeps a post made of the last scene off the feed where it could let out what nobody may know, and takes one that may for the news it is. */
+export const fileFeedPost: ModHooks['fileFeedPost'] = (filing, ctx) => {
+  void heldOverHearing!(filing, ctx)
+  const { reply } = filing
+  const now = clock()
+  if (filing.held || !now || !about.length || !(reply.photoScenePost || reply.aboutReader || reply.standaloneRequest)) return
+  const state = relationships.read()
+  if (about.some(who => !open(who, state))) {
+    filing.held = true
+    return
+  }
+  const written = Array.isArray(reply.comments) ? reply.comments as { from?: unknown; text?: unknown }[] : []
+  if (!lets([filing.post.text, ...written.map(one => String(one?.text ?? ''))])) return
+  const answered = rosterIds().filter(charId => { const npc = character(charId); return !!npc && written.some(one => one?.from === charId || one?.from === charKeyOf(npc.firstName, npc.lastName)) })
+  for (const carrier of about.includes(filing.charId) ? [filing.charId] : about) announce(carrier, answered, now.date)
+}

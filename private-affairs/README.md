@@ -527,6 +527,8 @@ No model call is added. It needs the game's `leaveCampus`.
 - **Photos.** With Photo Feature on, a mother can send one of the baby when the talk comes to it, with her in it or of the baby alone. It is always an everyday one, drawn again or not, and the baby looks the same in each.
   The first comes by itself: at the landing right after the birth for a player who was there, with the news for one who missed it, and with her first text back after a break.
   Nothing with the baby goes on the feed, and a day at the hospital leaves no photo behind.
+- **After-scene posts** (`src/feed.ts`). One made of a scene a pregnancy or a baby came up in stays off the feed, unless the pregnancy is registered and still going on. There, a post
+  whose words or replies give it away is an announcement: word is out on campus, whoever answered knows, and one in three of the player's other lovers has read it.
 
 No model call is added. The player's own pregnancy is left as it was.
 

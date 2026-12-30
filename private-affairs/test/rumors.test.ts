@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { afterDmReply, afterReachOut, modReachOut, promptRequired, setHookRules, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
+import { afterDmReply, afterReachOut, modReachOut, promptRequired, fileFeedPost, setHookRules, slotSettled, slotStatusLines } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
@@ -21,7 +21,7 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const game = () => useGameStore.getState()
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
-  return { scene: () => null, registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
+  return { scene: () => null, readerCommitment: () => null, readerSick: () => false, registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
     clock: () => ({ date: game().date, time: game().time, season: 'spring' }),
     addMemory: (_: string, who: string, { type, desc }: { type: string; desc: string }) => { filed.push({ who, type, desc }) },
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
@@ -242,4 +242,27 @@ it('takes the reader telling somebody who had already heard as told', () => {
   expect(end(30, ledger, [cat])).toContain('You told Cat that Ann is pregnant.')
   expect(state().rumors.ann.who.cat.seen).toBe(true)
   expect(filed).toEqual([])
+})
+
+it('keeps a hidden pregnancy off the feed, and takes an announcement for the news it is', async () => {
+  const post = async (text: string, reply: object = {}) => {
+    const filing = { charId: 'ann', post: { id: 'p', text, date: 31, time: 0, likes: 0 }, reply: { char: 'ann', text, photoScenePost: true, ...reply }, held: false, featured: false }
+    await fileFeedPost(filing as never, { nudge: () => {} })
+    return filing.held
+  }
+  const scene = (text: string) => {
+    useGameStore.setState({ date: 30, time: 1 })
+    slotSettled({ before: { ...game(), cast: ['ann'], sceneLog: [{ speaker: '', text }], pendingLines: [] }, ledger: { acts: [] } as never, closingCast: [ann] }, spendPackage)
+  }
+  hers()
+  scene('You talk about the baby on the tram.')
+  expect(await post('What a trip.')).toBe(true)
+  // Nothing is lost of an evening about something else.
+  scene('You share a pizza.')
+  expect(await post('What a trip.')).toBe(false)
+  set({ decisions: { ann: { what: 'register', along: 25, known: true } } })
+  scene('You talk about the baby on the tram.')
+  expect([await post('What a trip.'), state().rumors.ann?.aired]).toEqual([false, undefined])
+  expect(await post('One more cabin boy aboard.', { comments: [{ from: charKeyOf(bea.firstName, bea.lastName), text: 'A boy! Congratulations!' }] })).toBe(false)
+  expect(state().rumors.ann).toMatchObject({ out: 30, aired: true, who: { bea: { father: true, seen: true } } })
 })
