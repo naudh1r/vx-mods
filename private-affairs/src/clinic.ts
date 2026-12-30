@@ -29,14 +29,14 @@ export function clinicLines(query: string, bg: string | null): string[] {
 // A blood test, so it finds one days before a home test is sure to.
 const findable = 10
 
-/** What brings the reader in this morning: a queasy one this week, a late period or a cold. Being seen settles what came before it, and a late period for a week. */
+/** What brings the reader in this morning: a queasy one, a late period or a cold. A queasy morning may mean more for her, so it counts for a week. Being seen settles what came before it, and a late period for a week. */
 export function reasons(date: number, state: State) {
   const { playthroughId, readerPronouns } = gameFacts()
   const own = readerGenderOf(readerPronouns) === 'female'
   const now = slotOf(date, 0)
   return {
     own,
-    queasy: Array.from({ length: 7 }, (_, i) => date - i).some(one => one >= 0 && one > (state.seenOn ?? -1) && queasy(reader, one, state)),
+    queasy: Array.from({ length: own ? 7 : 1 }, (_, i) => date - i).some(one => one >= 0 && one > (state.seenOn ?? -1) && queasy(reader, one, state)),
     late: own && (state.seenOn === undefined || date - state.seenOn >= 7) && !state.known && !!playthroughId && !!ownCycle(date, playthroughId, state).late,
     cold: !!state.cold && now >= state.cold[0] && now <= state.cold[1]
   }
