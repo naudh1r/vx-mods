@@ -67,9 +67,9 @@ function planned(charId: string, date: number, ledger?: object | null): boolean 
 /** Whether a slot comes before the Friday evening on which the next Saturday is asked for. */
 const tooSoon = (charId: string, date: number, time: number): boolean => nextFor(charId, date) * 2 - 1 > date * 2 + time
 
-/** Who texts on a Friday evening to ask for the day after it. */
+/** Who texts on a Friday evening to ask for the day after it. Somebody waiting for an answer on whether to go on at all does not. */
 export function asksOut(date: number, time: number, ledger?: object | null): string[] {
-  return date % 7 === 4 && time === 1 ? waiting(date + 1).filter(charId => !planned(charId, date + 1, ledger)) : []
+  return date % 7 === 4 && time === 1 ? waiting(date + 1).filter(charId => !planned(charId, date + 1, ledger) && !relationships.read().partings[charId]) : []
 }
 
 /** What she asks, as it reads after her name. */
