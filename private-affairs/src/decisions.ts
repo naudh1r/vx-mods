@@ -15,7 +15,7 @@ import { settleChances, slotOf } from './conception'
 import { applyFamily, askFamily, familyLines, familySaid, settleFamily } from './family'
 import { applyVow, askVow, settleKin, vowLines, vowSaid } from './kin'
 import { waiting } from './saturdays'
-import { applyCouple, coupleOf, coupleSaid, doubtSaid, settleCouples } from './couples'
+import { applyCouple, carriesAnothers, coupleOf, coupleSaid, doubtSaid, settleCouples } from './couples'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
 import { settleShown } from './Items'
@@ -41,6 +41,21 @@ export function involved(info?: CharInfo): boolean {
 const topic = /\b(?:condoms?|birth[ -]?control|pills?|contracepti(?:on|ves?)|protection|unprotected|safe[r]? sex|raw|rubbers?|iud)\b/i
 // The scene builder supplies the action, summary and recent dialogue before milestones settle.
 export const intimate = /\b(?:condoms?|birth[ -]?control|contracepti(?:on|ves?)|sex|intercourse|fuck(?:s|ing)? (?:her|him|me)|cum(?:s|ming)?(?! laude)|creampie|bareback|make love|making love|sleep together|hook(?:ing)? up|undress(?:ing)?|unprotected|use protection|what about protection)\b/i
+
+const periodCue = /\b(?:periods?|menstrua\w*|time of the month|cramps?|cramping|tampons?|sanitary pads?|stay(?:ing)? (?:over|the night)|sleep(?:ing)? over|spend(?:ing)? the night|overnight together|sleepover|intimacy|intimate|have protection)\b/i
+
+/** Only private context for the current reply. No disclosure or product use is inferred. */
+export function periodLine(npc: Character, info: CharInfo | undefined, date: number, text: string, group = false, physical = false): string {
+  if (!physical && !intimate.test(text) && !periodCue.test(text)) return ''
+  const state = relationships.read()
+  if (Object.hasOwn(state.pregnancies, npc.charId) || carriesAnothers(npc.charId, state)) return ''
+  const cycle = shownCycle(npc, info, date, state)
+  if (!cycle || cycle.late !== undefined || cycle.phase !== 'Menstruation') return ''
+  return `Private to ${npc.firstName}: she's on her period today. ${group
+    ? 'Keep it private in company. Others cannot tell.'
+    : 'Let her decide whether to mention it or adjust plans. Assume no particular product.'}`
+}
+
 const temporary = /\b(?:just (?:for )?(?:tonight|today|this time|this once)|(?:tonight|today|this time) only|one[- ]time|for now|maybe|not sure)\b/i
 const field = 'privateAffairsPreferenceChange'
 
@@ -134,9 +149,15 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   request = askFamily(request, character, state.date, lately, true)
   const vow = [...vowLines(character, state.date, lately), ...familyLines(character, state.date, lately)]
   if (vow.length) request = { ...request, user: [request.user, ...vow].join('\n') }
+  const discussingCycle = cycleTopic.test(lately)
+  // An eligible cycle question already supplies the full context below.
+  if (!discussingCycle || !info?.flags.hadSex) {
+    const period = periodLine(character, info, state.date, recent + '\n' + newMessage)
+    if (period) request = { ...request, user: request.user + '\n' + period }
+  }
   if (!involved(info)) return request
   // Further back than the rest, as one reply can run to several bubbles.
-  if (cycleTopic.test(newMessage) || cycleTopic.test(texts.slice(-12).join('\n'))) {
+  if (discussingCycle) {
     request = askCycle(request, character, info, state.date, true)
   }
   // Regeneration builds the request before rolling back the previous decision.

@@ -39,7 +39,7 @@ import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
-import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, slotSettled, withCast } from './decisions'
+import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, periodLine, slotSettled, withCast } from './decisions'
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
@@ -184,6 +184,12 @@ registerHooks(id, {
         const lines = cast.length === 1
           ? protectionLines(cast[0], state.charInfo[cast[0].charId], query, state.date, state.readerPronouns)
           : []
+        if (!state.createdScene) for (const npc of cast) {
+          const info = state.charInfo[npc.charId]
+          if (cast.length === 1 && info?.flags.hadSex && cycleTopic.test(query)) continue
+          const period = periodLine(npc, info, state.date, query, cast.length > 1, physical.test(query))
+          if (period) lines.push(period)
+        }
         if (cast.length === 1 && !state.createdScene && involved(state.charInfo[cast[0].charId])) lines.push(...turnLine(cast[0], state.charInfo[cast[0].charId], state.date))
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
