@@ -1,3 +1,4 @@
+import { seededRand } from '@vx/modkit/shared'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { actWithReader, editMilestones, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
@@ -91,7 +92,7 @@ it('has either of two men be the father, and leaves it open only where both coul
   for (let run = 0; run < 150; run++) {
     start(run)
     night()
-    expect(state().outcomes).toMatchObject({ lina: { condom: 'none', percent: 30 } })
+    expect(state().outcomes).toMatchObject({ lina: { condom: 'none', percent: 60 } })
     later(4)
     const { couples, pregnancies } = state()
     expect(pregnancies).toEqual({})
@@ -105,17 +106,16 @@ it('has either of two men be the father, and leaves it open only where both coul
   start(1)
   slotSettled({ before: { ...game(), cast: ['bob', 'lina'], sceneLog: [], pendingLines: [], npcOverlay: null }, ledger: { acts: [act], privateAffairsOthers: [{ man: 'bob_ray', woman: 'lina_moss', line }, { man: 'lina_moss', woman: 'bob_ray', condom: 'none', finish: 'inside', line }] } as never, closingCast: [bob, lina] }, spendPackage)
   expect(state().near).toEqual({})
-  let his = 0
   for (let run = 0; run < 150; run++) {
     start(run)
     // What Bob did, told as the reader's.
     night({ own: false })
     expect([state().chances, state().outcomes.lina?.percent ?? null]).toEqual([[], null])
     later(4)
-    if (state().couples.lina) { his++; expect(state().couples.lina.doubt).toBeUndefined() }
+    const roll = seededRand(`${id}:couple:conceive:v1:p${run}:lina:0:89:bob`)()
+    expect(!!state().couples.lina).toBe(roll < 0.6)
+    expect(state().couples.lina?.doubt).toBeUndefined()
   }
-  expect(his).toBeGreaterThan(25)
-  expect(his).toBeLessThan(65)
 })
 
 it('charges the named supplier for a confirmed NPC pair only once and ignores offers', () => {
@@ -150,6 +150,6 @@ it('keeps both chances on a shared line only when the reader also participated',
     const before = { ...game(), cast: ['bob', 'lina'], sceneLog: [{ speaker: '', text: quote }], pendingLines: [], npcOverlay: null }
     slotSettled({ before, ledger, closingCast: [bob, lina] }, spendPackage)
     expect(state().near.lina.with).toBe('bob')
-    expect(state().chances.map(c => [c.carrier, c.by, c.percent])).toEqual(shared ? [['lina', '@reader', 30]] : [])
+    expect(state().chances.map(c => [c.carrier, c.by, c.percent])).toEqual(shared ? [['lina', '@reader', 60]] : [])
   }
 })

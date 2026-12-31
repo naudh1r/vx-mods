@@ -1,3 +1,4 @@
+import { seededRand } from '@vx/modkit/shared'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { afterDmReply, fileFeedPost, modRequest, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
@@ -69,6 +70,18 @@ function share(setUp: () => void = () => {}, dating = true, location = 'room') {
 }
 
 beforeEach(() => { setHookRules({ isOn: name => name === id, order: () => 0 }) })
+
+it('keeps the original peak odds and multiplier for off-screen nights', () => {
+  for (const [date, base] of [[42, 25], [43, 25], [44, 30]]) {
+    for (let run = 0; run < 40; run++) {
+      start(run)
+      relationships.set({ ...state(), overrides: { ann: 'unprotected', bob: 'unprotected' } })
+      slot(date, 1)
+      const roll = seededRand(`${id}:couple:conceive:v1:c${run}:ann:0:${date * 2 + 1}`)()
+      expect(!!state().couples.ann).toBe(roll * 100 < base * 1.5)
+    }
+  }
+})
 
 it('takes a night in of two who are dating, and never leaves the father in doubt', () => {
   expect(share()).toBeGreaterThan(5)

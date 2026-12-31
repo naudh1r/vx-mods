@@ -374,7 +374,7 @@ it('matches every native mood index over two cycles and all game balance bands',
   }
   const days = Array.from({ length: 30 }, (_, date) => cycleAt(date, 0))
   expect(days.map(day => day.percent)).toEqual([
-    2,2,2,2,5,5,5,5,5,15,15,15,25,25,30,10,2,2,2,2,2,2,2,1,1,1,1,1,1,1
+    2,2,2,2,5,5,5,5,5,15,15,15,40,40,60,10,2,2,2,2,2,2,2,1,1,1,1,1,1,1
   ])
   expect(days[12]).toMatchObject({ day: 13, phase: 'Follicular', likelihood: 'High', ovulation: 2, period: 18 })
   expect(days[14]).toMatchObject({ phase: 'Ovulation', ovulation: 0, likelihood: 'Very high' })
@@ -657,8 +657,8 @@ it.each([
   ['classic', 'You roll on one of your classic condoms.', 0],
   ['classic', 'Without a word you put on one of your classic condoms.', 0],
   ['partner', 'You use the condom she brought.', 0],
-  ['none', 'You leave the condom in the drawer.', 30],
-  ['none', 'You did not even put one on.', 30],
+  ['none', 'You leave the condom in the drawer.', 60],
+  ['none', 'You did not even put one on.', 60],
   ['classic', 'You tear the classic wrapper and roll the latex down.', 0],
   ['none', 'You roll on one of your classic condoms.', null],
   ['none', 'Next time, no condom.', null],
@@ -672,7 +672,7 @@ it.each([
 it('keeps the riskiest encounter of a scene and distrusts a label the scene contradicts', () => {
   const bareRow: [string, string, string] = ['none', bare, bare]
   const safeRow: [string, string, string] = ['classic', 'Later you put on one of your classic condoms.', 'She pulls you inside her again.']
-  expect(settleRows([bareRow, safeRow])).toMatchObject({ condom: 'none', percent: 30 })
+  expect(settleRows([bareRow, safeRow])).toMatchObject({ condom: 'none', percent: 60 })
   expect(relationships.read().classic).toBe(2)
   expect(settleRows([['none', 'You drop the condom.', 'She pulls you inside her.']], ['You roll on a condom.']).percent).toBeNull()
 })
@@ -807,9 +807,9 @@ it('lets the reader’s default decide only a scene that never mentions protecti
 })
 
 it.each([
-  ['flexible', {}, 30], ['unprotected', {}, 30], ['condoms', {}, null],
+  ['flexible', {}, 60], ['unprotected', {}, 60], ['condoms', {}, null],
   ['pills', {}, null], ['pills', { onPills: true }, null],
-  ['flexible', { player: 'she', male: true }, 30], ['flexible', { player: 'she', male: true, onPills: true }, 0],
+  ['flexible', { player: 'she', male: true }, 60], ['flexible', { player: 'she', male: true, onPills: true }, 0],
   ['pills', { player: 'she', male: true, onPills: true }, 0], ['pills', { player: 'she', male: true }, null],
   ['flexible', { player: 'she' }, 0], ['flexible', { player: 'they' }, null]
 ] as const)('goes without only where a partner preferring %s would, given %o', (preference, options, percent) => {

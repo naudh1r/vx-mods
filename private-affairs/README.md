@@ -300,7 +300,9 @@ From this folder run the kit's `bin/vxmod.mjs pack` with Node, then use
 ## Phase 4A · Pregnancy
 
 An encounter recorded with a risk above zero waits three days, then rolls once
-at half its cycle band, or at all of it on days 13–15. One chance waits per partner and half-day. The roll belongs
+at half its cycle band, except on days 13, 14 and 15, which use 40%, 40% and 60%
+respectively. These fictional odds apply to either player role and to NPC partners
+in a scene with the player. Pending rolls keep their saved percentages. One chance waits per partner and half-day. The roll belongs
 to the encounter, so loading a save does not change it. Pulling out leaves a quarter of it, where the scene shows it for
 every round without a condom; her tab and the closing report say so. A period that comes
 within the wait, one that was already due, or a pregnancy already begun, ends the chance. Encounters from
@@ -572,7 +574,8 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 `couples`, apart from the player's `pregnancies`. Each couple's is its own, however many are under way, and a man who dates several women may have one with each.
 
 - **How it begins.** On a half-day the game has the two keep to one of their rooms, rolled there and then from her cycle, her pills and
-  whether either insists on condoms. About one couple in three that lasts a month has one. Nobody who carries the player's child can conceive this way, and nobody already
+  whether either insists on condoms. Off-screen nights retain the original day 13–15
+  bands of 25%, 25% and 30% before the existing 1.5× multiplier. About one couple in three that lasts a month has one. Nobody who carries the player's child can conceive this way, and nobody already
   pregnant by another can by the player.
 - **What comes of it.** She finds out four to nine days after a missed period and tells him. The two decide a few days later, later still where one of them is close to the player:
   hidden 40%, registered 35%, ended 25%. One of them saying so to the player, alone in a scene or a chat, settles it instead.

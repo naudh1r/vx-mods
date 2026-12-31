@@ -106,7 +106,10 @@ function nightIn({ before }: Pick<SlotSettled, 'before'>, inventory: ReturnType<
     const careful = pair.some(one => currentPreference(one) === 'condoms')
     if (careful && !pair.sort((a, b) => Number(currentPreference(b) === 'condoms') - Number(currentPreference(a) === 'condoms'))
       .some(one => inventory.take(one.charId, one.charId === host))) continue
-    const percent = cycleAt(date, characterInfo(her)?.moodCycleOffset ?? 0).percent * scale * (covered ? onPill : 1) * (careful ? withCondoms : 1)
+    // Off-screen nights keep their original peak bands before the campus multiplier.
+    const cycle = cycleAt(date, characterInfo(her)?.moodCycleOffset ?? 0)
+    const base = cycle.day === 15 ? 30 : cycle.day === 13 || cycle.day === 14 ? 25 : cycle.percent
+    const percent = base * scale * (covered ? onPill : 1) * (careful ? withCondoms : 1)
     maybe(her, him, date, time, percent, !covered && !careful)
   }
 }

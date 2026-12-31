@@ -58,6 +58,10 @@ function taken(percent: number, cut?: number, out?: true) {
 
 it('takes at half the band but for the likeliest days, and at what a dose leaves of it', () => {
   // The NPC cycle offset is 0 here, so the wait holds no period for them, however late the last one ran.
+  expect(taken(40)).toBeCloseTo(40, -1)
+  expect(taken(60)).toBeCloseTo(60, -1)
+  expect(taken(60, undefined, true)).toBeCloseTo(15, -1)
+  // Pending encounters retain the percent recorded by older builds.
   expect(taken(30)).toBeGreaterThan(27)
   expect(taken(30)).toBeLessThan(33)
   expect(taken(30, 0.95)).toBeLessThan(3)
@@ -77,6 +81,7 @@ it('waits three days, rolls once and answers the same after a reload', () => {
     settle(8)
     expect(relationships.read().chances).toHaveLength(1)
     reload()
+    expect(relationships.read().chances[0].percent).toBe(30)
     settle(9)
     expect(relationships.read().chances).toEqual([])
     const first = relationships.read().pregnancies
