@@ -1,3 +1,4 @@
+import { turnOf } from '../src/pillReasons'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord, restoreApi, stubApi } from '@game/test/fixtures'
 import { afterDmReply, afterReachOut, modReachOut, promptLines, promptRequired, registerHooks, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
@@ -191,4 +192,22 @@ it('marks only the girl who was asked to tell him', () => {
   expect(relationships.read()).toMatchObject({ told: {}, texted: {} })
   afterReachOut({ charId: 'ann', character: ann, reply: { [own]: true } })
   expect(Object.keys(relationships.read().told)).toEqual(['ann'])
+})
+
+it('records a pill decision she raises in a reply to an unrelated message', async () => {
+  relationships.set({ ...relationships.read(), pills: { ann: false } })
+  useModsStore.setState({ switches: { on: { 'text-regeneration': true }, options: {} } } as never)
+  const info = game().charInfo.ann
+  const day = firstDay(date => !!turnOf(ann, { ...info, datingSince: date }, date))
+  expect(day).toBeDefined()
+  at(day, 0)
+  useGameStore.setState({ charInfo: { ...game().charInfo, ann: { ...info, datingSince: day } } })
+  const line = 'I started the pill today.'
+  await text('How was class?', { messages: [line], privateAffairsPills: { action: 'start', quote: line } })
+  expect(requests.at(-1).schema.schema.required).toContain('privateAffairsPills')
+  expect(relationships.read().pills.ann).toBe(true)
+  reply = { summary: 'x', blocked: false, messages: ['Fine.'], privateAffairsPills: { action: 'none', quote: '' } }
+  await regenerateTextReply('ann', persistRegeneratedConversation)
+  expect(requests.at(-1).schema.schema.required).toContain('privateAffairsPills')
+  expect(relationships.read().pills.ann).toBe(false)
 })

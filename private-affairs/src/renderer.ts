@@ -191,7 +191,7 @@ registerHooks(id, {
         if (!state.createdScene && !open) lines.push(...cast.flatMap(npc => heardLines(npc, cast.map(one => one.charId), state.date, query, cast.length > 1 ? 'group' : 'scene')))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => readerLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', mine)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => awayLines(npc, state.date, cast.length > 1)))
-        if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene')))
+        if (!state.createdScene) lines.push(...cast.flatMap(npc => babyLines(npc, state.date, state.time, cast.length > 1 ? 'group' : 'scene', query)))
         if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(partnerLines))

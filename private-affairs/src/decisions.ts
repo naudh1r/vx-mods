@@ -23,7 +23,7 @@ import { classify, sceneLines, settle } from './encounters'
 import { askPartners, partnersIn, settlePartners } from './partners'
 import { advancePills, initializePills, npcPills, pillField, pillsSaid, pillTopic, turned } from './pills'
 import { noteScene } from './feed'
-import { fits, reasonKeys, whyLine, whyRule, whySaid } from './pillReasons'
+import { fits, reasonKeys, turnOf, whyLine, whyRule, whySaid } from './pillReasons'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid, forgetTexting, shownCycle, stillSaid } from './expecting'
 import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
@@ -135,7 +135,11 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   if (cycleTopic.test(newMessage) || cycleTopic.test(texts.slice(-12).join('\n'))) {
     request = askCycle(request, character, info, state.date, true)
   }
-  if (pillTopic.test(newMessage) || pillTopic.test(recent)) request = askPills({ ...request, user: [request.user, ...whyLine(character)].join('\n') }, character, 'the new reply')
+  // Regeneration builds the request before rolling back the previous decision.
+  const saved = relationships.read()
+  const undo = saved.rewrites[character.charId]
+  const changedPills = undo && undo.pills !== saved.pills[character.charId]
+  if (pillTopic.test(newMessage) || pillTopic.test(recent) || changedPills || turnOf(character, info, state.date)) request = askPills({ ...request, user: [request.user, ...whyLine(character)].join('\n') }, character, 'the new reply')
   const lines = expectingLines(character, info, state.date, lately, 'dm')
   if (lines.length) request = { ...request, user: [request.user, ...lines].join('\n') }
   request = askExpecting(request, character, info, state.date, lately, slot)

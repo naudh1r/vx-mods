@@ -149,7 +149,7 @@ export function vowLines({ charId, firstName: name }: Character, date: number, t
   const parting = state.partings[charId]
   if (parting?.done || parting && parting.until === undefined) return [`The reader and ${name} have settled between them that the reader is no part of this, and there are no hard feelings.${parting.how === 'adoption' ? ` The child ${kidOf(charId, state) ? 'goes' : has(state.pregnancies, charId) ? 'will go' : 'has gone'} to a family who longed for one, which ${name} decided herself and stands by.` : ''}`]
   if (!open(charId, state)) return []
-  const back = `It is not done yet. Only the reader plainly promising to be there from now on, and ${name} believing it, changes her mind.`
+  const back = `She can still change her mind if she believes the reader's promise to be there${taken(charId, state) ? '' : ' or the reader visits on Saturday'}.`
   if (taken(charId, state)) return [`${name}'s family have taken her home over the baby and keep her there. They will not hear of the reader, so nobody can visit her, but she still has her phone. ${back} She would then walk out on them for good, and find a small place of her own up the tram line.`]
   if (parting?.why === 'family') return [`${name}'s family want her home with them, and ${parting.said ? 'she has told the reader that ' : ''}she is thinking of going. ${back}`]
   if (parting) return [`${name} has told the reader that she cannot go on waiting for them, and that she means to be ${parting.now} before long. ${back}`]

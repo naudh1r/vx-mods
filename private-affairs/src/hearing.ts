@@ -1,3 +1,4 @@
+import { keepSceneOpen } from './prompt'
 import { addMemory, character, characterInfo, clock, formatNumericGameDate, freeForInvitation, gameFacts, openPanel, rosterIds, type ReaderAppointment, scene, startStagedScene, type ModBackground, type ModHooks, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
@@ -362,11 +363,12 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
   const at = request.user.lastIndexOf('YOUR TURN')
   const added = Object.keys(fields)
   // He cannot let them go before he has decided.
+  const user = at >= 0 ? request.user.slice(0, at) + block + '\n' + request.user.slice(at) : `${request.user}\n\n${block}`
   const { end_scene: _end, ...open } = others
   const rest = opening || (!closing && !decide) ? open : others
   return {
     ...request,
-    user: at >= 0 ? request.user.slice(0, at) + block + '\n' + request.user.slice(at) : `${request.user}\n\n${block}`,
+    user: !closing && !decide ? keepSceneOpen(user) : user,
     schema: { ...request.schema, schema: {
       ...request.schema.schema,
       required: [...(schema.required ?? []).filter(key => key in rest || key === 'lines'), ...added],

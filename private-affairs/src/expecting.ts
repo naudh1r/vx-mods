@@ -118,7 +118,10 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   const over = !at || at.stage === 'unaware' ? endingLine(npc, date, text, where) : undefined
   if (over) return [over]
   // Nobody in a group is told what she keeps to herself, unless somebody brings it up.
-  if (where === 'group' && at?.stage !== 'told' && !topic.test(text)) return []
+  if (where === 'group' && at?.stage !== 'told') {
+    if (!topic.test(text)) return []
+    if (at) return [`${name} keeps this private and deflects without confirming or denying anything.`]
+  }
   if (!at || at.stage === 'unaware') {
     const late = shownCycle(npc, info, date)?.late ?? 0
     if (!topic.test(text) && !(late > 0 && cycleTopic.test(text))) return []
@@ -142,9 +145,6 @@ export function expectingLines(npc: Character, info: CharInfo | undefined, date:
   }
   if (where !== 'group' && readyToTell(npc, info, date)) {
     return [`${fact} Student Health confirmed it. ${written(npc.charId) ? 'The reader has a letter from the Dean that names them as the father of her child, though she has not said a word of it yet' : `The reader does not know yet, ${unless}`}. She has made up her mind to tell the reader, and does it once, ${where === 'dm' ? 'in this chat' : 'in this scene'}, in her own way, when there is a moment for it. Never as a goodbye or once the scene is closing: then it waits for another time.${decided(npc.charId)}`]
-  }
-  if (where === 'group') {
-    return [`${name} is pregnant and keeps it to herself. The reader does not know, and ${here ? `${here} knows, but nobody else here` : 'neither does anybody else here'}. If the talk turns to it she deflects, and nothing here shows or hints at it.`]
   }
   return [`${fact} Student Health confirmed it. ${written(npc.charId) ? '' : `The reader does not know, ${unless}. `}She keeps it to herself. ${written(npc.charId) ? 'The reader has a letter from the Dean, though, that names them as the father of her child. If they bring it up she cannot deny it, and says in her own way why she never told them.' : 'If the reader asks her directly, she admits it, dodges or denies it, whichever fits her.'}${decided(npc.charId)}`]
 }
@@ -429,6 +429,7 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage
     if (stage === 'knows') return [`  ${npc.firstName} has something private on her mind that she is not ready to put in a text. If the reader asked about it, she says they should talk later.`]
+    if (!stage && hasNews(npc.charId)) return [`  ${npc.firstName} has private news for the reader. She saves it for another conversation.`]
     if (stage === 'told' || hasNews(npc.charId)) return [`  The reader knows ${npc.firstName} is pregnant. These texts settle nothing about it: if it comes up, she says they should talk later.`]
     const low = quietLine(npc, date)
     return stage && !(low && stage === 'unaware') ? expectingLines(npc, info, date, '', 'dm').map(line => `  ${line}`) : low ? [`  ${low}`] : []

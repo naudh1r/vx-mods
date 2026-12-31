@@ -386,7 +386,7 @@ const stood: Record<Baby['came'], string> = {
   missed: 'The reader was not there when it was born.', never: 'The reader never came to the hospital, and she has not forgotten it.', away: 'The reader was not there when it was born, and she had not asked them to be.'
 }
 /** What a scene or a text with her is told of the baby she has, or is having. */
-export function babyLines(npc: Character, date: number, time: number, where: 'scene' | 'group' | 'dm'): string[] {
+export function babyLines(npc: Character, date: number, time: number, where: 'scene' | 'group' | 'dm', text = ''): string[] {
   const state = relationships.read()
   const name = npc.firstName
   if (where === 'dm' && inLabor(slotOf(date, time), state).includes(npc.charId)) {
@@ -394,6 +394,8 @@ export function babyLines(npc: Character, date: number, time: number, where: 'sc
   }
   const baby = babyOf(npc.charId, state)
   if (!baby) return []
+  if (!baby.knows && where === 'group') return babyWords.test(text) || childWords.test(text)
+    ? [`${name} keeps this private and deflects without confirming or denying anything.`] : []
   if (baby.adopted) return baby.knows ? [`${name} had a baby with the reader, which has grown up with another family since soon after its birth. The two both know it. She does not bring it up, and does not regret it.`] : []
   if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
   return [`${name} has ${asBaby(baby, date - baby.on)} with the reader, born ${old(date - baby.on)} and ${inWard(baby, date) ? `with her in the maternity ward of ${hospital}, where the two stay another night at most` : 'living with her'}. It has ${small(baby, date) ? looks(lookOf(npc.charId, state)) : (({ hair, eyes }) => `${hair} hair and ${eyes} eyes`)(lookOf(npc.charId, state))}.${baby.name || baby.came === 'away' ? '' : ` It has no name yet: that is the reader's to give, and ${name} never makes one up or says it has one, unless the reader has just named it.`} ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}${growth(npc.charId, baby, date)}${bond(baby, date)} It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,

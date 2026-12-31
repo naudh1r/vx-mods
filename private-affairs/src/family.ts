@@ -1,3 +1,4 @@
+import { keepSceneOpen } from './prompt'
 import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, readerCommitment, readerSick, startStagedScene, type ModHooks, type ReaderAppointment, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, babyOf } from './birth'
@@ -291,9 +292,10 @@ export function dinnerRequest(request: StructuredRequest, date: number): Structu
   }
   const at = request.user.lastIndexOf('YOUR TURN')
   const block = `${turn.join('\n')}\n\n`
+  const user = at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}`
   const { end_scene: _end, ...on } = others
   const rest = opening || (!closing && !decide) ? on : others
-  return { ...request, user: at >= 0 ? request.user.slice(0, at) + block + request.user.slice(at) : `${request.user}\n\n${block}`,
+  return { ...request, user: !closing && !decide ? keepSceneOpen(user) : user,
     schema: { ...request.schema, schema: { ...request.schema.schema, required: [...(schema.required ?? []).filter(key => key in rest || key === 'lines'), ...Object.keys(fields)],
       properties: { lines: { ...lines, items: { ...lines.items, properties: { ...lines.items.properties, speaker: { ...lines.items.properties.speaker, enum: [...lines.items.properties.speaker.enum, ...names] } } } }, ...rest, ...fields } } } }
 }

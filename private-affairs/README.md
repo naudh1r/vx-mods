@@ -215,7 +215,10 @@ news or a check-up to ask about, and nothing changes before that text has landed
 One time in six something that has just happened has a girl think of it instead: a pregnancy of the reader's she has heard of, which has a
 devoted girl wish it were hers, a condom that broke, a period three days late or more, getting together or breaking up. For two weeks
 scenes alone with her and DMs carry one line about it, and what she does is the model's. Speaking of her pills either way leaves her
-alone with them for two weeks.
+alone with them for two weeks. A DM can record her decision even if she first brings it up in that reply.
+
+In group scenes an undisclosed pregnancy or baby stays out of the shared context. If asked, she deflects.
+A family dinner reserves Saturday evening. She offers no other time for that visit.
 
 ## Phase 3B · Scene items
 

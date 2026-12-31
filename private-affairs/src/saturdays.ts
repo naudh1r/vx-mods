@@ -1,3 +1,4 @@
+import { keepSceneOpen } from './prompt'
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, hospitalStay } from './birth'
@@ -182,7 +183,7 @@ export function goesOn<T extends StructuredRequest>(request: T, cast: readonly s
   const under = checks > 1 ? turnsIn() < 2 * checks + (clock()?.time === 1 ? 1 : 0) : (checks === 1 || !!stage.read().checkup || !!stage.read().dna) && early()
   if (!under || !properties || !('end_scene' in properties)) return request
   const { end_scene: _end, ...rest } = properties
-  return { ...request, schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
+  return { ...request, user: keepSceneOpen(request.user), schema: { ...request.schema, schema: { ...request.schema.schema, properties: rest, required: required?.filter(key => key !== 'end_scene') } } }
 }
 
 /** What a scene of a Saturday out is told. */
@@ -275,6 +276,7 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
   const state = relationships.read()
   if (!Object.hasOwn(state.away, charId)) return []
   const { check, last, stand, misses = 0 } = state.away[charId]
+  if (dinnerOn(saturdayFrom(date), 1, state) === charId) return [`The dinner with ${name}'s family is fixed for Saturday evening. She offers no other time.`]
   if (!waiting(next).includes(charId)) {
     // Still packing, or at the hospital, where the way to her is its own.
     if (date <= last || hospitalStay(charId, date * 2 + time, state)) return []
