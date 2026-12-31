@@ -337,6 +337,8 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   if (!lateNight && !before.replaying && !before.createdScene) noteScene(ctx)
   settleSlot(ctx)
   if (lateNight || before.replaying || before.createdScene) return
+  // The reader's own graduation is the end of the eighth semester.
+  if (before.semesterIndex === 7 && !relationships.read().finals) relationships.set({ ...relationships.read(), finals: true })
   settleHearings(ctx)
   settleSexes(ctx)
   settleBirths(ctx)

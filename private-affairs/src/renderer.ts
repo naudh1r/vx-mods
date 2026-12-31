@@ -25,6 +25,7 @@ import { ProofOpener, ProofPanel } from './ProofPanel'
 import { letterHeart, proofPanel } from './proof'
 import { GoodbyeOpener, GoodbyePanel, GoodbyeTool } from './GoodbyePanel'
 import { sampleBlock, sampleLines, sampleRow, sampleStats } from './sample'
+import { HomeOpener, HomePanel, homePanel, HomeTool } from './HomePanel'
 import { atHearing } from './stage'
 import { heardLines } from './rumors'
 import { statusLines } from './report'
@@ -96,7 +97,7 @@ const introRequest: NonNullable<NonNullable<ModHooks['requests']>['slot-intro']>
 }
 
 function StageLayer(props: ScreenSlotProps['stageLayer']) {
-  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props), createElement(NameOpener, props))
+  return createElement(Fragment, null, createElement(DeanAtDesk, props), createElement(LetterOpener, props), createElement(ProofOpener, props), createElement(GoodbyeOpener, props), createElement(NameOpener, props), createElement(HomeOpener, props))
 }
 
 registerHooks(id, {
@@ -139,9 +140,9 @@ registerHooks(id, {
   settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
   stageLayer: StageLayer,
-  landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(MailTool, props)),
+  landingTool: props => createElement(Fragment, null, createElement(GoodbyeTool, props), createElement(HomeTool, props), createElement(MailTool, props)),
   hangoutCheck,
-  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
+  gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel, [homePanel]: HomePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askCouple(tellCouple(askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.newMessage), ctx.character, ctx.state.date, true),
     ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(dinnerRequest(sceneRequest(request, ctx), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },

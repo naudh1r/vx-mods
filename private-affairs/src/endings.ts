@@ -1,11 +1,12 @@
 import { character, scene, type ModHooks } from '@vx/modkit/renderer'
 import { genderOf, PRONOUNS, READER_SPEAKER, type StructuredRequest } from '@vx/modkit/shared'
 import { fateOf, heldOn } from './hearing'
+import { homeWords } from './home'
 import { relationships, type Fate } from './preferences'
 import { sexOf } from './sex'
 import { atGoodbye, atHearing } from './stage'
 
-/** The words a playthrough ends on once the Dean has expelled the reader. */
+/** The words a playthrough ends on, once the Dean has expelled the reader or they go home to a family of their own. */
 
 const farewellField = 'privateAffairsFarewell'
 /** What follows the goodbye of a reader who leaves with her: the two of them with the baby, some months on. */
@@ -196,6 +197,7 @@ function written(opening: Readonly<Record<string, unknown>> | null, field: strin
 }
 
 export const gameOverWords: ModHooks['gameOverWords'] = ({ reason, opening }) => {
+  if (reason === 'gameComplete') return homeWords()
   const { fate } = relationships.read()
   if (reason !== 'expulsion' || !fate) return undefined
   const { title, over, lines } = scenes[fate.kind]

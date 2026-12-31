@@ -610,6 +610,14 @@ of the player's own gender kissed or slept with the player themselves, and which
 - **A furious family** never meets the player. She texts that they come for her on a Saturday, at least three days off. That evening she turns them away if the player has promised to be there or the two are close, and they cut her off for good. Otherwise they take her home: her place on campus is gone and nobody can visit, but she can be texted. A promise within ten days has her walk out on them and live up the tram line, as whoever has moved out does; after that the two have gone separate ways.
 - **What comes of it.** Won over, they are on the side of the two. Otherwise they want her home: somebody close to the player stays, and anybody else begins to think they are right, with ten days for the player to promise to be there, as in Part 4. Her family is never among the ways to part for somebody whose family is broken or has cut her off.
 
+## Part 4C · Going home
+
+`src/home.ts` and `src/HomePanel.tsx`. On the evening of the goodbyes that ends any semester, a player with a family of their own is asked where home is, in a window that comes up by itself once and stays behind a button among the landing's tools.
+
+- **Who counts:** whoever has the player's child, or is having it and has told them, where the player has promised to be there, nothing is ending between them, and the two are a couple or she likes them at least well enough to be friendly. Two or more only where each of them has agreed to an open relationship.
+- **The ending** is written then, by the one model call the mod makes itself: tonight's tram up the line, and one ordinary day three years on. It is kept on the save (`home`), so picking the same again costs nothing; another pick is another call. A call that fails leaves everything as it was and can be tried again.
+- **"Go home"** on the game's own menu then plays it in place of the flight home. The picture, the last window and Continue are the game's, and a semester continued into knows nothing of it.
+
 ## Part 2B · Saturdays, and what leaving her costs
 
 - **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at

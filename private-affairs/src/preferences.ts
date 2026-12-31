@@ -165,6 +165,10 @@ export type State = {
   blamed: Record<string, Blames>
   /** How the playthrough ends once this slot is over, never on a save that goes on. */
   fate?: Fate
+  /** Whom the reader goes home to as this semester ends and how that is told, `off` where they fly home after all. */
+  home?: { who: string[]; lines: string[]; off?: true }
+  /** This is the semester the reader graduates in. */
+  finals?: true
   /** The reader has been at a hearing before, and the day of it while its semester lasts. */
   sat?: { on?: number }
   /** That the reader has owned up to the Dean by letter, until the slot has paid the Heart for it. */
@@ -576,6 +580,8 @@ export const relationships = saveField<State>(id, {
       visit: Number.isSafeInteger(data.visit) ? data.visit : undefined,
       seenOn: Number.isSafeInteger(data.seenOn) ? data.seenOn : undefined,
       cold: Array.isArray(data.cold) && data.cold.length === 2 && data.cold.every(Number.isSafeInteger) ? data.cold : undefined,
+      home: data.home && typeof data.home === 'object' && [data.home.who, data.home.lines].every(all => Array.isArray(all) && all.length > 0 && all.every(one => typeof one === 'string')) ? { who: data.home.who, lines: data.home.lines, ...(data.home.off === true ? { off: true as const } : {}) } : undefined,
+      finals: data.finals === true ? true : undefined,
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
       premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
@@ -625,6 +631,8 @@ export const relationships = saveField<State>(id, {
     blamed: Object.fromEntries(Object.entries(state.blamed).map(([key, one]) => [key, { ...one, on: one.on - back }])),
     sat: state.sat && {},
     fate: undefined,
+    home: undefined,
+    finals: undefined,
     held: {},
     fresh: {},
     rewrites: {},

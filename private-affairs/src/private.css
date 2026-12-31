@@ -331,3 +331,6 @@ div.pa-seat .vu-arch { background: var(--vu-recessed); }
 .pa-faces { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .pa-contact .pa-face { display: inline-flex; align-items: center; gap: 9px; color: var(--vu-text); }
 .pa-contact .pa-face .vu-arch { width: 30px; height: 36px; }
+
+.pa-home-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.pa-items .pa-home-foot .vu-btn { width: auto; margin: 0; padding: 10px 24px 10px 18px; font-size: 17px; }

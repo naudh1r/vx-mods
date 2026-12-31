@@ -88,7 +88,7 @@ function evening(charId: string, from: number, state: State): number | undefined
 }
 const roll = (charId: string, from: number, to: number) => from + Math.floor(seededRand(`${id}:family:v1:${gameFacts().playthroughId}:${charId}`)() * (to - from + 1))
 /** Whether the reader has promised her to be there, for good or on Saturdays. */
-const promised = (charId: string, state: State): boolean => has(state.vows, charId) || (has(state.away, charId) && state.away[charId].stand === 'heart')
+export const promised = (charId: string, state: State): boolean => has(state.vows, charId) || (has(state.away, charId) && state.away[charId].stand === 'heart')
 /** The week from which a belly cannot be hidden on a call. */
 const shows = 18
 /** How they come to know, by what has really happened. A loving family hears it from her: sooner where she is alone with it. */
