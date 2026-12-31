@@ -36,12 +36,13 @@ vi.mock('@vx/modkit/renderer', async () => {
   const character = (key: string) => game().characters[key]
   const characterInfo = (key: string) => game().charInfo[key]
   const scene = () => ({ lines: game().sceneLog, cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
-  const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const { formatNumericGameDate, formatShortGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
   const conversation = (key: string) => game().bunnyboard.conversations[key]
-  return { clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useRosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
+  const Card = ({ children }: { children: unknown }) => children
+  return { Card, Locked: Card, clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useRosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, formatShortGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -299,6 +300,24 @@ it('shows the tab before and after the encounter milestone, including strangers 
   expect(tabs(false)).toEqual([id])
   info.flags.hadSex = false
   expect(tabs(true)).toEqual([id])
+})
+
+it('keeps pre-contact records private until the contact is added', () => {
+  const { npc } = discussion(false)
+  const charId = npc.charId
+  const { tab } = contactTabs({ charId, isContact: false })[0]
+  const panel = (isContact: boolean) => renderToStaticMarkup(createElement(tab.Panel, { charId, isContact, theme: 'day' }))
+  const original = relationships.read()
+  const locked = panel(false)
+  try {
+    relationships.set({ ...original, overrides: { [charId]: 'pills' }, sharedPills: { [charId]: true },
+      gifts: [{ to: charId, item: 'blindfold', term: 0, slot: 12, season: 'spring' }] })
+    expect(panel(false)).toBe(locked)
+    expect(panel(true)).toContain(labels.pills)
+    expect(panel(false)).toBe(locked)
+  } finally {
+    relationships.set(original)
+  }
 })
 
 it('keeps a default private until disclosed and persists knowledge without an override', () => {

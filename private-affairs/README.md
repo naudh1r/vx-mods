@@ -95,7 +95,10 @@ takes back what the previous reply let on: a pregnancy, a decision, pills, a cyc
 ## Phase 2D · Private Affairs contact tab
 
 Every NPC profile has the tab, including strangers without a phone number
-and former partners. Opening it reveals no private facts. Pill use and
+and former partners. Before adding a contact, protection preference and history
+show **??? — Unlocked after adding**. Female NPCs also have locked pill and
+cycle fields. No other sections appear. Adding the contact reveals previously
+recorded history and disclosures, even before a first encounter. Pill use and
 cycle timing stay **Not shared** until disclosed.
 
 A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. Accepted accessories appear with their gift dates. Other history is reconstructed from existing records.

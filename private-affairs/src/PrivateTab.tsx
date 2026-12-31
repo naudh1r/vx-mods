@@ -3,7 +3,7 @@ import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { Expecting } from './ExpectingCard'
 import { shownCycle } from './expecting'
-import { Card, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
+import { Card, Locked, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
 import { shownOnPage } from './couples'
 import { ageOf, unnamed } from './birth'
@@ -17,7 +17,32 @@ import { longDate } from './letters'
 import { knownPreference, labels, lastTime, relationships } from './preferences'
 import './private.css'
 
-function PrivatePanel({ charId }: ContactTabProps) {
+function LockedField({ label }: { label: string }) {
+  return (
+    <div className="vu-contact-field">
+      <h4 className="vu-contact-sub">{label}</h4>
+      <Locked>??? — Unlocked after adding</Locked>
+    </div>
+  )
+}
+
+function LockedFields({ charId }: ContactTabProps) {
+  const npc = useCharacter(charId)
+  return (
+    <div className="pa-columns">
+      <section>
+        <LockedField label="Protection preference" />
+        {npc && genderOf(npc) === 'female' && <>
+          <LockedField label="Birth control pills" />
+          <LockedField label="Cycle tracker" />
+        </>}
+      </section>
+      <section><LockedField label="Your history" /></section>
+    </div>
+  )
+}
+
+function ContactDetails({ charId }: ContactTabProps) {
   const npc = useCharacter(charId)
   const state = relationships.use()
   const now = useClock()
@@ -51,7 +76,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
     ...(baby && now && baby.on >= 0 ? [{ date: baby.on, when: longDate(baby.on, now.season), title: baby.name ? baby.name + ' was born' : 'Your baby was born' }] : [])
   ].sort((a, b) => (b.date ?? -1) - (a.date ?? -1))
   return (
-    <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
+    <>
       {pregnancy && now && <Expecting charId={charId} {...pregnancy} now={now} state={state} />}
       {!pregnancy && !theirs && cycle && state.sharedCycles[charId] === true && <CycleTracker cycle={cycle} />}
       {baby && now && <div className="vu-contact-field">
@@ -99,6 +124,14 @@ function PrivatePanel({ charId }: ContactTabProps) {
           </ol>
         </section>
       </div>
+    </>
+  )
+}
+
+function PrivatePanel(props: ContactTabProps) {
+  return (
+    <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
+      {props.isContact ? <ContactDetails {...props} /> : <LockedFields {...props} />}
     </Card>
   )
 }

@@ -344,6 +344,7 @@ div.pa-seat .vu-arch { background: var(--vu-recessed); }
   overflow-wrap: anywhere;
 }
 .pa-columns > section + section { padding: 12px 0 0 32px; border-left: 1px solid var(--vu-border); }
+.pa-columns > section + section > .vu-contact-field:first-child { padding-top: 0; }
 .pa-columns .vu-contact-field + .vu-contact-field { padding-top: 16px; }
 .pa-columns strong { font-size: 21px; }
 .pa-contact :is(.pa-cycle, .pa-expecting) { border-bottom: 1px solid var(--vu-border); padding: 4px 0 20px; }
