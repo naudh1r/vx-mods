@@ -95,8 +95,20 @@ export function heLearns(her: string, date: number) {
   const state = relationships.read()
   const own = state.couples[her]
   if (!own?.doubt || own.doubt.he) return
-  relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, he: true, loud: date + 2 } } } })
-  addMemory(id, own.with, { date, type: 'hated', desc: `found out that the reader could be the father of the baby his girlfriend ${nameOf(her)} is having` })
+  relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt: { ...own.doubt, he: true, sore: true, loud: date + 2 } } } })
+}
+/** What the half-day's replies let be known for good, now that none of them can be written again. */
+export function settleKnown(date: number, season: Season) {
+  for (const her of Object.keys(relationships.read().couples)) {
+    const state = relationships.read()
+    const own = state.couples[her]
+    if (own.doubt?.sore) {
+      const { sore: _sore, ...doubt } = own.doubt
+      relationships.set({ ...state, couples: { ...state.couples, [her]: { ...own, doubt } } })
+      addMemory(id, own.with, { date, type: 'hated', desc: `found out that the reader could be the father of the baby his girlfriend ${nameOf(her)} is having` })
+    }
+    if (own.doubt?.said) settleFather(her, date, season)
+  }
 }
 
 /** Whether the hearing over it comes before any morning a test could still be done on. */

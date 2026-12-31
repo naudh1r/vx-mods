@@ -1,7 +1,7 @@
 import { character, characterInfo, clock, gameFacts, leaveCampus, npcRelationships, rosterIds, scene, type SceneView, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, genderOf, npcPairOf, PRONOUNS, seededRand, type Character, type Season, type StructuredRequest } from '@vx/modkit/shared'
 import { pulledOut, reader, scale as oneNight, slotOf } from './conception'
-import { doubtLines, heLearns, noteNear, raiseDoubts, resultIn, resultOver, settleFather, settleTest, testsAlone } from './doubt'
+import { doubtLines, heLearns, noteNear, raiseDoubts, resultIn, resultOver, settleFather, settleKnown, settleTest, testsAlone } from './doubt'
 import { cycleAt, cycleLength, indexOf } from './cycle'
 import { hearingDay, lastDay, longDate, officeDay } from './letters'
 import { sampleBy } from './proof'
@@ -9,7 +9,7 @@ import { id } from './mod'
 import { othersIn } from './partners'
 import { npcCovered } from './pills'
 import { stage } from './stage'
-import { currentPreference, relationships, type Case, type Couple, type Effects, type State, type What } from './preferences'
+import { currentPreference, relationships, type Case, type Couple, type Effects, type Of, type State, type What } from './preferences'
 
 /**
  * A pregnancy between two characters, with the reader no part of it. It begins off screen between two who are
@@ -107,11 +107,12 @@ function nightIn({ before }: Pick<SlotSettled, 'before'>) {
 }
 
 /** One roll for two who slept with each other. `near` is that he could be the father, whatever comes of it. */
-function maybe(her: string, him: string, date: number, time: number, percent: number, near: boolean) {
+function maybe(her: string, him: string, date: number, time: number, percent: number, near: boolean, each = '') {
   const state = relationships.read()
   const fling = npcPairOf(npcRelationships(), her, him)?.dating === undefined
   const mark = `${state.term}:${slotOf(date, time)}`
-  const took = roll('conceive', { mark }, her) * 100 < percent
+  // Of several men on one night, each has luck of his own.
+  const took = roll('conceive', { mark: mark + each }, her) * 100 < percent
   if (took || near) relationships.set(noteNear(state, her, date, him, fling))
   if (!took || has(state.couples, her) || has(state.pregnancies, her) || has(state.babies, her) || has(state.away, her) || has(state.away, him)
     || state.pregnancies[reader]?.by === him || date - (state.endings[her]?.on ?? -apart) < apart) return
@@ -122,12 +123,14 @@ function maybe(her: string, him: string, date: number, time: number, percent: nu
 function sceneNights({ before: { date, time }, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>) {
   if (!ledger || !gameFacts().playthroughId) return
   const by = (key: string) => closingCast.find(npc => charKeyOf(npc.firstName, npc.lastName) === key)
-  for (const { man, woman, condom, finish } of othersIn(ledger)) {
+  // Whose turn comes first is the save's to say, not the order they were told in.
+  const turn = ({ man, woman }: { man: string; woman: string }) => roll('turn', { mark: `${date}:${time}:${man}` }, woman)
+  for (const { man, woman, condom, finish } of othersIn(ledger).sort((a, b) => turn(a) - turn(b))) {
     const [him, her] = [by(man), by(woman)]
     if (!him || !her || (condom === 'unclear' && finish === 'unclear') || condom === 'worn' || npcCovered(her, date)) continue
     if (condom === 'unclear' && [him, her].some(one => currentPreference(one) === 'condoms')) continue
     const { percent } = cycleAt(date, characterInfo(her.charId)?.moodCycleOffset ?? 0)
-    maybe(her.charId, him.charId, date, time, percent * oneNight(percent) * (finish === 'outside' ? pulledOut : 1), true)
+    maybe(her.charId, him.charId, date, time, percent * oneNight(percent) * (finish === 'outside' ? pulledOut : 1), true, `:${him.charId}`)
   }
 }
 
@@ -261,10 +264,15 @@ export function settleCouples({ before, ledger, closingCast }: Pick<SlotSettled,
     // With more than one there, nothing else reads what was said of it.
     if (closingCast.length > 1) {
       const npc = speakerOf(closingCast, before.date)
-      for (const one of closingCast) applyCouple(one.charId, { ...(one === npc ? { couple: coupleSaid(one, ledger, before.date) } : {}), ...doubtSaid(one, ledger, before.date) }, before.date)
+      if (npc) applyCouple(npc.charId, { couple: coupleSaid(npc, ledger, before.date), dna: doubtSaid(npc, ledger, before.date).dna, of: coupleOf(npc.charId, before.date) }, before.date)
+      // Whoever was asked after learns of it, and nobody else of his own.
+      const asked = askedOf(closingCast, before.date)
+      const at = asked && sharedBy(asked.charId, before.date)
+      if (at && !at.own.over && saysHeKnows(ledger) && closingCast.some(({ charId }) => charId === at.own.with)) heLearns(at.her, before.date)
     }
   }
   settleTest(before.date)
+  settleKnown(before.date, before.calendar.season)
   if (before.time === 1) for (const her of Object.keys(relationships.read().couples)) {
     // Whoever graduated or left for another reason takes it along.
     if (!rosterIds().includes(her) && !relationships.read().couples[her].verdict) {
@@ -330,8 +338,14 @@ function speakerOf(cast: readonly Character[], date: number): Character | undefi
 export function theirSpeaker(view: SceneView | null, date: number): Character | undefined {
   if (!view || view.created || view.replay || !view.cast?.length) return undefined
   const cast = view.cast.flatMap(charId => character(charId) ?? [])
-  // Failing her, whoever is there that he could learn it in front of.
-  return speakerOf(cast, date) ?? cast.find(({ charId }) => sharedBy(charId, date)?.own.with === charId)
+  return askedOf(cast, date)
+}
+/** Failing her, whoever is there that he could learn it in front of. */
+const askedOf = (cast: readonly Character[], date: number) => speakerOf(cast, date) ?? cast.find(({ charId }) => sharedBy(charId, date)?.own.with === charId)
+/** Which pregnancy a reply of theirs is about. */
+export function coupleOf(charId: string, date: number): Of | undefined {
+  const at = sharedBy(charId, date)
+  return at && { her: at.her, mark: at.own.mark }
 }
 
 /** The other of the two, as somebody would speak of them now. */
@@ -438,21 +452,25 @@ export function coupleSaid(npc: Character, response: object, date: number): Effe
   if (!at || at.own.over) return undefined
   return value === 'told' ? 'told' : (value === 'register' || value === 'hide' || value === 'end') && !at.own.what ? value : undefined
 }
+const saysHeKnows = (response: object) => (response as Record<string, unknown>)[heField] === true
 export function doubtSaid(npc: Character, response: object, date: number): Pick<Effects, 'dna' | 'he'> {
   const at = sharedBy(npc.charId, date)
   if (!at?.own.doubt || at.own.over) return {}
   const said = response as Record<string, unknown>
-  return { ...(said[testField] === true && npc.charId === at.her ? { dna: true } : {}), ...(said[heField] === true && npc.charId === at.own.with ? { he: true } : {}) }
+  return { ...(said[testField] === true && npc.charId === at.her ? { dna: true } : {}), ...(saysHeKnows(response) && npc.charId === at.own.with ? { he: true } : {}) }
 }
-export function applyCouple(charId: string, { couple: said, dna, he }: Pick<Effects, 'couple' | 'dna' | 'he'>, date: number) {
-  const at = said || dna || he ? sharedBy(charId, date) : undefined
-  if (!at || at.own.over) return
+export function applyCouple(charId: string, { couple: said, dna, he, of }: Pick<Effects, 'couple' | 'dna' | 'he' | 'of'>, date: number) {
+  if (!said && !dna && !he) return
+  // A reply from before it was kept whose it is counts where there is no doubt of it.
+  const all = allShared(charId, date).filter(({ own }) => !own.over)
+  const at = of ? all.find(({ her, own }) => her === of.her && own.mark === of.mark) : all.length === 1 ? all[0] : undefined
+  if (!at) return
   const { her, own } = at
   if (said) put(her, { told: true })
   if (said && said !== 'told' && !own.what) settle(her, said, date, true)
   if (dna && own.doubt && !own.doubt.agreed) put(her, { told: true, doubt: { ...own.doubt, agreed: true } })
   if (he) heLearns(her, date)
-  if (said === 'told' && charId === her && own.doubt && resultIn(own, date)) settleFather(her, date, clock()?.season ?? 'spring')
+  if (said === 'told' && charId === her && own.doubt && resultIn(own, date)) put(her, { doubt: { ...own.doubt, said: true } })
 }
 
 /** Whether there is something the reader has yet to be told of by whoever would tell them. */

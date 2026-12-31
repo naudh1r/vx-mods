@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, hospitalStay } from './birth'
-import { birthdayAsk, kidTrip } from './kin'
+import { birthdayAsk, breakVow, kidTrip } from './kin'
 import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
 import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
@@ -35,13 +35,15 @@ const nextFor = (charId: string, date: number, state: State = relationships.read
   return state.away[charId]?.met === next ? next + 7 : next
 }
 
+/** Whether she has told the reader that she may go on without them, and still waits to hear. */
+const thinking = (charId: string, date: number, state: State) => { const { until, done } = state.partings[charId] ?? {}; return until !== undefined && !done && date <= until }
 /** Who would have the reader come out on `date`, whoever has waited longest first. */
 export function waiting(date: number, state: State = relationships.read()): string[] {
   if (!isSaturday(date) || date > lastSaturday) return []
   return Object.keys(state.away).filter(charId => {
     const { stand, last, misses = 0 } = state.away[charId]
     const info = characterInfo(charId)
-    return (stand === 'heart' || (stand === 'seen' && misses < givesUp)) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
+    return (stand === 'heart' || (stand === 'seen' && (misses < givesUp || thinking(charId, date, state)))) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
   }).sort((a, b) => (state.away[b].misses ?? 0) - (state.away[a].misses ?? 0))
 }
 
@@ -65,7 +67,7 @@ function planned(charId: string, date: number, ledger?: object | null): boolean 
 }
 
 /** Whether a slot comes before the Friday evening on which the next Saturday is asked for. */
-const tooSoon = (charId: string, date: number, time: number): boolean => nextFor(charId, date) * 2 - 1 > date * 2 + time
+const tooSoon = (charId: string, date: number, time: number): boolean => !relationships.read().partings[charId] && nextFor(charId, date) * 2 - 1 > date * 2 + time
 
 /** Who texts on a Friday evening to ask for the day after it. Somebody waiting for an answer on whether to go on at all does not. */
 export function asksOut(date: number, time: number, ledger?: object | null): string[] {
@@ -280,8 +282,8 @@ export function tripNote(npc: Character, date: number, time: number): string[] {
   if (tooSoon(charId, date, time)) {
     return [`${name} texts ${next === date + 1 ? 'this evening' : 'on Friday evening'} to settle Saturday, the one day the reader can come out to see her. Until then she does not bring it up, and settles no time if the reader does.`]
   }
-  const when = next === date ? 'today, Saturday' : 'tomorrow, Saturday'
-  return [`The reader can come out to see ${name} ${when}, ${next === date ? '' : 'by day or '}in the evening${next === date ? '' : ', whichever they choose'}; she never comes to Veridan. ${check === next ? `She has a check-up for the baby then${next === date ? '' : ', at either time'}. ` : ''}Once it is settled she says the time back in plain words, like "tomorrow morning then". If they cannot make it, she lets them off.`]
+  const when = next === date ? 'today, Saturday' : next === date + 1 ? 'tomorrow, Saturday' : 'on Saturday'
+  return [`The reader can come out to see ${name} ${when}, ${next === date ? '' : 'by day or '}in the evening${next === date ? '' : ', whichever they choose'}; she never comes to Veridan. ${check === next ? `She has a check-up for the baby then${next === date ? '' : ', at either time'}. ` : ''}Once it is settled she says the time back in plain words, like "${next > date + 1 ? 'saturday' : 'tomorrow'} morning then". If they cannot make it, she lets them off.`]
 }
 
 const shares = /\b(?:check(?:ed|[ -]?ups?)?|bab(?:y|ies)|pregnan\w*|clinic|doctor|appointments?|together|both)\b/i
@@ -340,6 +342,7 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
     if (stand === 'heart' && next >= givesUp && !wrote(charId, date - silence) && !relationships.read().partings[charId]) {
       // Her last word follows by text, and only then is she gone.
       put(charId, { stand: 'over', misses: next, left: date, word: date + 4 })
+      breakVow(charId)
       addMemory(id, charId, { date, type: 'hated', desc: 'the reader stopped coming and stopped writing, after promising to be there' })
       continue
     }

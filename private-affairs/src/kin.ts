@@ -1,5 +1,5 @@
-import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
+import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, scene, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { charKeyOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { reader } from './conception'
 import { id } from './mod'
 import { relationships, type Baby, type Effects, type First, type Parting, type State } from './preferences'
@@ -125,6 +125,17 @@ const pathWords: Record<Parting['how'], string> = {
   family: 'her family, who take her in and look after the two',
   adoption: 'an adoption by a family who long for a child, and her degree at a university in another city'
 }
+const unsaid = 'Never choose "adoption" unless she has said so herself.'
+const adoption = /\badopt\w*|\b(?:another|a new|a good|a loving|different) (?:family|home)\b|\b(?:family|couple|people|parents) (?:who|that)\b|\bg[ia]v(?:e|ing) (?:him|her|it|them|the baby|\w+) (?:up|away)\b|\bfoster\w*/i
+/** Whether giving the child up is something she has brought up, in what she has just written or a little before. */
+function broughtUp(charId: string, response: object): boolean {
+  const { texts, messages } = response as { texts?: unknown; messages?: unknown }
+  const npc = character(charId)
+  const key = npc && charKeyOf(npc.firstName, npc.lastName)
+  return [texts, messages].flat().some(text => typeof text === 'string' && adoption.test(text))
+    || !!scene()?.lines.some(({ speaker, text }) => speaker === key && adoption.test(text))
+    || !!conversation(charId)?.messages.slice(-20).some(({ sender, text }) => sender === 'contact' && adoption.test(text))
+}
 const choices = (charId: string, date: number, state: State) => paths(charId, date, state).map(how => `"${how}" is ${pathWords[how]}`).join('; ')
 const fallback: Record<Parting['how'], string> = { someone: 'living up the tram line with somebody who makes her laugh', family: 'living with her family, who look after her', adoption: 'finishing her degree at a university in another city' }
 
@@ -152,7 +163,7 @@ export function askVow(request: StructuredRequest, npc: Character | undefined, d
   const where = dm ? `RECENT MESSAGES and ${name}'s new reply` : 'SCENE SO FAR'
   const next = paths(charId, date, state)
   const back = state.away[charId]?.stand === 'over'
-  return { ...request, user: `${request.user}\nFor ${vowField}, say what the reader and ${name} have settled in ${where} about what the reader is to her and the child. "in": the reader has plainly promised to be there for good as the father${back || state.partings[charId] ? `, and ${name} has taken them back on it` : ''}. "out": the reader has told her that they will not be, and ${name} has accepted it and agreed that the two stop here. Anger, a maybe, a missed Saturday, a breakup alone or talk of ending the pregnancy is "none". Only for "out", next is what becomes of her, as she has it or else as fits her: ${choices(charId, date, state)}.${next.includes('adoption') ? ' Never choose "adoption" unless she has said so herself.' : ''} now is what she will be doing then, ${what}. Otherwise next is "none" and now is empty.`,
+  return { ...request, user: `${request.user}\nFor ${vowField}, say what the reader and ${name} have settled in ${where} about what the reader is to her and the child. "in": the reader has plainly promised to be there for good as the father${back || state.partings[charId] ? `, and ${name} has taken them back on it` : ''}. "out": the reader has told her that they will not be, and ${name} has accepted it and agreed that the two stop here. Anger, a maybe, a missed Saturday, a breakup alone or talk of ending the pregnancy is "none". Only for "out", next is what becomes of her, as she has it or else as fits her: ${choices(charId, date, state)}.${next.includes('adoption') ? ` ${unsaid}` : ''} now is what she will be doing then, ${what}. Otherwise next is "none" and now is empty.`,
     schema: { ...request.schema, schema: { ...request.schema.schema, properties: { ...properties, [vowField]: { type: 'object', additionalProperties: false, required: ['answer', 'next', 'now'],
       properties: { answer: { type: 'string', enum: ['none', 'in', 'out'] }, next: { type: 'string', enum: ['none', ...next] }, now: { type: 'string' } } } }, required: [...required, vowField] } } }
 }
@@ -161,7 +172,11 @@ export function phrase(raw: unknown): string | undefined {
   const text = typeof raw === 'string' ? raw.trim().replace(/^(?:she is now|she is|now)\s+/i, '').replace(/[.\s]+$/, '') : ''
   return /^\w+ing\b/i.test(text) && text.length <= 140 && !/pregnan|\bbaby\b/i.test(text) ? text[0].toLowerCase() + text.slice(1) : undefined
 }
-const pathOf = (raw: unknown, charId: string, date: number, state: State): Parting['how'] => paths(charId, date, state).find(how => how === raw) ?? 'family'
+/** Where she goes and what she does there. A child nobody spoke of giving up stays with her. */
+function lifeFrom(raw: unknown, now: unknown, charId: string, date: number, response: object): Pick<Parting, 'how' | 'now'> {
+  const how = paths(charId, date, relationships.read()).find(one => one === raw && (one !== 'adoption' || broughtUp(charId, response)))
+  return how ? { how, now: phrase(now) ?? fallback[how] } : { how: 'family', now: raw === 'family' ? phrase(now) ?? fallback.family : fallback.family }
+}
 
 export function vowSaid({ charId }: Character, response: object, date: number): Pick<Effects, 'vow'> {
   const value = (response as Record<string, unknown>)[vowField] as { answer?: unknown; next?: unknown; now?: unknown } | null | undefined
@@ -169,8 +184,7 @@ export function vowSaid({ charId }: Character, response: object, date: number): 
   if (!value || typeof value !== 'object' || !open(charId, state)) return {}
   if (value.answer === 'in') return has(state.vows, charId) && !state.partings[charId] && state.away[charId]?.stand !== 'over' ? {} : { vow: 'in' }
   if (value.answer !== 'out') return {}
-  const how = pathOf(value.next, charId, date, state)
-  return { vow: { how, now: phrase(value.now) ?? fallback[how] } }
+  return { vow: lifeFrom(value.next, value.now, charId, date, response) }
 }
 /** Files what they have settled. Nothing of it reaches the game before the half-day is over, as a reply can be written again. */
 export function applyVow(charId: string, { vow }: Pick<Effects, 'vow'>, date: number) {
@@ -178,11 +192,18 @@ export function applyVow(charId: string, { vow }: Pick<Effects, 'vow'>, date: nu
   if (!vow || !open(charId, state)) return
   if (vow === 'in') {
     const { [charId]: _open, ...partings } = state.partings
-    relationships.set({ ...state, vows: { ...state.vows, [charId]: true }, partings })
+    relationships.set({ ...state, vows: { ...state.vows, [charId]: 'new' }, partings })
   } else {
     const { [charId]: _vow, ...vows } = state.vows
     relationships.set({ ...state, vows, partings: { ...state.partings, [charId]: { ...vow, on: date } } })
   }
+}
+
+/** A promise that has been broken is none, and only another one makes up for it. */
+export function breakVow(charId: string) {
+  const state = relationships.read()
+  const { [charId]: was, ...vows } = state.vows
+  if (was) relationships.set({ ...state, vows })
 }
 
 function change(charId: string, leaving: Parameters<typeof leaveCampus>[2]) {
@@ -196,7 +217,8 @@ export function settleKin({ before }: Pick<SlotSettled, 'before'>, there: readon
   for (const charId of there) {
     const state = relationships.read()
     const kid = kidOf(charId, state)
-    if (!kid?.knows) continue
+    // One Saturday is one visit.
+    if (!kid?.knows || kid.seen === date) continue
     const first = firstOn(charId, date, state)
     const turns = birthdayOn(charId, date, state)
     putKid(charId, { visits: (kid.visits ?? 0) + 1, seen: date, ...(first ? { firsts: { ...kid.firsts, [first]: 'seen' } } : {}) })
@@ -215,7 +237,9 @@ export function settleKin({ before }: Pick<SlotSettled, 'before'>, there: readon
     if (!has(state.away, charId)) continue
     part(charId)
   }
-  for (const charId of Object.keys(relationships.read().vows)) {
+  for (const [charId, made] of Object.entries(relationships.read().vows)) {
+    if (made !== 'new') continue
+    relationships.set({ ...relationships.read(), vows: { ...relationships.read().vows, [charId]: true } })
     const state = relationships.read()
     const away = has(state.away, charId) ? state.away[charId] : undefined
     if (!away?.stand || away.stand === 'heart' || state.partings[charId]) continue
@@ -287,7 +311,7 @@ const lifeFields = (charId: string) => [`${kinField}Next_${plain(charId)}`, `${k
 /** The rule beside her name in the opening, and the fields it speaks of. `life` asks what becomes of her. */
 export function lifeRule(charId: string, date: number): string {
   const [next, now] = lifeFields(charId)
-  return `  For ${next} and ${now}, say what she goes on to instead, as her texts have it or else as fits her. ${next}: ${choices(charId, date, relationships.read())}. ${now}: ${what}.`
+  return `  For ${next} and ${now}, say what she goes on to instead, as her texts have it or else as fits her. ${next}: ${choices(charId, date, relationships.read())}.${paths(charId, date, relationships.read()).includes('adoption') ? ` ${unsaid}` : ''} ${now}: ${what}.`
 }
 export const lifeSchema = (charId: string, date: number): Record<string, object> => {
   const [next, now] = lifeFields(charId)
@@ -297,8 +321,7 @@ export function lifeOf(charId: string, reply: object, date: number): Pick<Partin
   const said = reply as Record<string, unknown>
   const [next, now] = lifeFields(charId)
   if (typeof said[next] !== 'string' || said[next] === 'none') return undefined
-  const how = pathOf(said[next], charId, date, relationships.read())
-  return { how, now: phrase(said[now]) ?? fallback[how] }
+  return lifeFrom(said[next], said[now], charId, date, reply)
 }
 
 /** Files that she has written of it; whether that was what her text was for. */

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { fileFeedPost, modRequest, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
+import { afterDmReply, fileFeedPost, modRequest, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
@@ -90,7 +90,10 @@ it('keeps two of one man apart, and lets a second begin beside another', () => {
   expect(coupleLines(cast[1], 60, '', 'scene')).toHaveLength(2)
   // With Ann there he says nothing of the one nobody knows about.
   expect(coupleLines(cast[1], 60, '', 'group', ['ann', 'bob'])).toEqual([])
+  // A reply that does not say which of the two it is about settles neither.
   applyCouple('bob', { couple: 'hide' }, 60)
+  expect(state().couples.cara.what).toBeUndefined()
+  applyCouple('bob', { couple: 'hide', of: { her: 'cara', mark: 'n' } }, 60)
   expect([state().couples.ann, state().couples.cara]).toEqual([quiet, { with: 'bob', on: 10, mark: 'n', told: true, what: 'hide', since: 60 }])
   let begun = 0
   for (let run = 0; run < 40; run++) {
@@ -101,6 +104,30 @@ it('keeps two of one man apart, and lets a second begin beside another', () => {
     if (state().couples.ann) begun++
   }
   expect(begun).toBeGreaterThan(5)
+})
+
+it('takes back what a reply settled of another couple when it is written again', () => {
+  const texts = (first: object, second: object) => {
+    start(0)
+    useGameStore.setState({ date: 60, time: 0 })
+    relationships.set({ ...state(), couples: { ann: { with: 'bob', on: 5, mark: 'm', doubt: {} } } })
+    const thread = (exReplyTo?: string) => ({ charId: 'bob', unread: 0, summary: null, messages: [{ id: 'p1', sender: 'player', text: 'so?', date: 60, time: 0 }, { id: 'r', sender: 'contact', text: 'x', date: 60, time: 0, ...(exReplyTo ? { exReplyTo } : {}) }] })
+    for (const reply of [first, second]) {
+      useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { bob: thread(reply === second ? 'p1' : undefined) } } } as never)
+      afterDmReply({ charId: 'bob', character: cast[1], reply: { messages: ['x'], ...reply } } as never)
+    }
+    return state().couples.ann
+  }
+  const none = { privateAffairsCouple: 'none', privateAffairsHeKnows: false }
+  remembered.length = 0
+  expect(texts({ privateAffairsCouple: 'end', privateAffairsHeKnows: true }, none)).toEqual({ with: 'bob', on: 5, mark: 'm', doubt: {} })
+  slot(60, 0, 'gym')
+  expect(remembered).toEqual([])
+  expect(texts({ privateAffairsCouple: 'end' }, { privateAffairsCouple: 'register' })).toMatchObject({ what: 'register', told: true })
+  texts(none, { privateAffairsHeKnows: true })
+  slot(60, 0, 'gym')
+  slot(60, 1, 'gym')
+  expect(remembered).toEqual([['bob', 'hated']])
 })
 
 const hidden: Couple = { with: 'bob', on: 5, mark: '', what: 'hide', since: 30, out: 40 }

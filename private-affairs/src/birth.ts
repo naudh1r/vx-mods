@@ -174,7 +174,7 @@ function born(charId: string, baby: Baby) {
   relationships.set({
     ...state, pregnancies: drop(state.pregnancies, charId), told: drop(state.told, charId), toldAt: drop(state.toldAt, charId), decisions: drop(state.decisions, charId),
     checkups: drop(state.checkups, charId), visits: drop(state.visits, charId), checks: drop(state.checks, charId), fresh: drop(state.fresh, charId), rumors: drop(state.rumors, charId), endings: drop(state.endings, charId),
-    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), { ...baby, sex, look, ...(state.partings[charId]?.how === 'adoption' ? { adopted: true as const } : {}) }] },
+    babies: { ...state.babies, [charId]: [...(has(state.babies, charId) ? state.babies[charId] : []), { ...baby, sex, look, ...(state.partings[charId]?.how === 'adoption' && state.partings[charId].until === undefined ? { adopted: true as const } : {}) }] },
     ...(away ? { away: { ...state.away, [charId]: { ...kept, ...(came ? { stand: 'heart' as const, misses: 0 } : {}) } } } : {})
   })
   // Whoever has stopped writing still lets the reader know of this, once.

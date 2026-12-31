@@ -12,7 +12,7 @@ import { settleSample } from './sample'
 import { settleChances, slotOf } from './conception'
 import { applyVow, askVow, settleKin, vowLines, vowSaid } from './kin'
 import { waiting } from './saturdays'
-import { applyCouple, coupleSaid, doubtSaid, settleCouples } from './couples'
+import { applyCouple, coupleOf, coupleSaid, doubtSaid, settleCouples } from './couples'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
 import { airRumors, applyRumors, askRumors, heardLines, rumorsSaid, spreadRumors } from './rumors'
 import { settleShown } from './Items'
@@ -173,8 +173,8 @@ function choiceSaid(npc: Character, response: object, lines: readonly string[]):
 }
 
 /** What the reader told of their own, which anybody may hear. */
-const own = ({ readerTold, readerOver, others, how, fathers, talked, couple, dna, he }: Effects): Effects =>
-  ({ ...(dna ? { dna } : {}), ...(he ? { he } : {}), ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
+const own = ({ readerTold, readerOver, others, how, fathers, talked, couple, dna, he, of }: Effects): Effects =>
+  ({ ...(of ? { of } : {}), ...(dna ? { dna } : {}), ...(he ? { he } : {}), ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
 
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
@@ -183,8 +183,10 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const choice = choiceSaid(npc, response, lines)
   const { told, check } = expectingSaid(npc, response, date)
   const theirs = coupleSaid(npc, response, date)
+  const about = doubtSaid(npc, response, date)
+  const of = theirs || about.dna || about.he ? coupleOf(npc.charId, date) : undefined
   const talked = talkedOut(response) ? { talked: true as const } : {}
-  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...doubtSaid(npc, response, date), ...vowSaid(npc, response, date) }
+  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...about, ...(of ? { of } : {}), ...vowSaid(npc, response, date) }
   // Anybody may be told of the reader's own pregnancy.
   if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
   return {
@@ -230,6 +232,17 @@ function restore(charId: string, undo: Rewrite) {
     return [key, undo[key] === undefined ? rest : { ...rest, [charId]: undo[key] }]
   }))
   relationships.set({ ...state, ...next })
+  // What another conversation has settled of the same couple since stands.
+  const { her = '', was, left } = undo.couple ?? {}
+  const now = relationships.read().couples[her] as Record<string, unknown> | undefined
+  if (!was || !left || now?.mark !== was.mark) return
+  const back = { ...now }
+  for (const key of new Set([...Object.keys(was), ...Object.keys(left)]) as Set<keyof typeof was>) {
+    if (JSON.stringify(now[key]) !== JSON.stringify(left[key])) continue
+    if (was[key] === undefined) delete back[key]
+    else back[key] = was[key]
+  }
+  relationships.set({ ...relationships.read(), couples: { ...relationships.read().couples, [her]: back as typeof was } })
 }
 
 export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId, reply }) => {
@@ -277,11 +290,15 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   }
   const was = relationships.read().decisions[charId]
   const standing = snapshot(charId)
+  const her = effects.of?.her ?? ''
+  const theirs = relationships.read().couples[her]
   apply(npc, effects, date, now.date)
   if (answers) {
     const { [charId]: _undo, ...rewrites } = relationships.read().rewrites
-    const changed = JSON.stringify(snapshot(charId)) !== JSON.stringify(standing)
-    if (changed || undo) relationships.set({ ...relationships.read(), rewrites: changed ? { ...rewrites, [charId]: { ...standing, to: answers } } : rewrites })
+    const left = relationships.read().couples[her]
+    const couple = theirs && left && left !== theirs ? { couple: { her, was: theirs, left } } : {}
+    const changed = 'couple' in couple || JSON.stringify(snapshot(charId)) !== JSON.stringify(standing)
+    if (changed || undo) relationships.set({ ...relationships.read(), rewrites: changed ? { ...rewrites, [charId]: { ...standing, ...couple, to: answers } } : rewrites })
   }
   const news = effects.told && !Object.hasOwn(before.told, charId)
   if (answers && (news || effects.decision || effects.news)) {

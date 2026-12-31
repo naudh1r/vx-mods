@@ -4,7 +4,7 @@ import { afterReachOut, modReachOut, setHookRules, slotSettled } from '@game/src
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
-import { babyLines } from '../src/birth'
+import { babyLines, laborOf } from '../src/birth'
 import { abandoned } from '../src/fallout'
 import { kidTrip, kinFieldOf, kinNews, vowLines } from '../src/kin'
 import { id } from '../src/mod'
@@ -27,7 +27,7 @@ vi.mock('@vx/modkit/renderer', async () => {
     // The game's own, but for the switch it asks first.
     leaveCampus: (_id: string, key: string, leaving: object) => { game().leaveCampus(key, leaving); return { ok: true, data: null } },
     npcRelationships: () => game().npcRelationships, clock: () => ({ date: game().date, time: game().time, season: 'fall' }), scene: () => ({ cast: playing.cast, created: false, replay: false, lines: playing.lines.map(text => ({ speaker: '', text })) }),
-    charCommitment: () => null, readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
+    charCommitment: () => null, readerSick: () => false, readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
     addMemory: (_id: string, _key: string, memory: { type: string; desc: string }) => { remembered.push(memory.desc) },
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
     conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),
@@ -94,14 +94,19 @@ it('goes separate ways in good faith once she has agreed, and keeps a promise', 
 })
 
 it('gives no child away against a promise, or once it is past its first weeks', () => {
-  const how = (baby: Partial<Baby> | null, promised = false) => {
+  const says = (text: string) => { useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { ann: { charId: 'ann', unread: 0, summary: null, messages: [{ id: 'm', sender: 'contact', text, date: 25, time: 1 }] } } } } as never) }
+  const how = (baby: Partial<Baby> | null, promised = false, text = 'maybe adoption is right') => {
     start({}, baby)
+    says(text)
     if (promised) relationships.set({ ...state(), vows: { ann: true } })
     slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
     return [state().partings.ann.how, state().babies.ann?.[0].adopted]
   }
   expect([how({ on: 5 }), how({ on: -60 }), how(null), how({ on: 5 }, true)]).toEqual([['adoption', true], ['family', undefined], ['adoption', undefined], ['family', undefined]])
+  // Nor where she never spoke of it.
+  expect(how({ on: 5 }, false, 'i miss campus')).toEqual(['family', undefined])
   start({}, { on: 5 })
+  says('maybe adoption is right')
   slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
   expect(babyLines(ann, 30, 0, 'scene').join()).toContain('another family')
 })
@@ -124,6 +129,35 @@ it('has her think of herself after too many empty Saturdays, until the reader an
   leaves()
   slot(61, 0, ['ann'])
   expect([state().partings, state().away.ann.stand]).toEqual([{}, 'heart'])
+})
+
+it('breaks a promise by staying away, and has only a new one mend it', () => {
+  start({ misses: 2, asked: 61 })
+  slot(26, 0, ['ann'], vow('in'))
+  expect(state().vows).toEqual({ ann: true })
+  relationships.set({ ...state(), away: { ann: { last: -120, stand: 'heart', misses: 2, asked: 61 } } })
+  slot(61, 1)
+  slot(62, 0)
+  expect([state().vows, state().away.ann]).toMatchObject([{}, { stand: 'over', left: 61, word: 65 }])
+  slot(62, 1, ['ann'], vow('in'))
+  expect([state().vows, state().away.ann.stand, state().away.ann.left]).toEqual([{ ann: true }, 'heart', undefined])
+})
+
+it('leaves a warning open to a visit and the baby with her until it is done', () => {
+  const warned = { how: 'adoption' as const, now: 'studying law in another city', on: 60, until: 70 }
+  start({ stand: 'seen', misses: 3 })
+  relationships.set({ ...state(), partings: { ann: warned } })
+  expect([waiting(61), waiting(75)]).toEqual([['ann'], []])
+  slot(61, 0, ['ann'])
+  expect([state().partings, state().away.ann.stand]).toEqual([{}, 'heart'])
+  start({}, null)
+  relationships.set({ ...state(), pregnancies: { ann: { since: -200, paused: 0, by: '@reader', mark: 'm', day: 14 } } })
+  const { end } = laborOf('ann', state())!
+  relationships.set({ ...state(), partings: { ann: { ...warned, on: (end >> 1) - 1, until: (end >> 1) + 5 } } })
+  slot(end >> 1, (end & 1) as 0 | 1)
+  expect(state().babies.ann[0].adopted).toBeUndefined()
+  for (let date = end >> 1; date <= (end >> 1) + 5; date++) slot(date, 1)
+  expect([state().babies.ann[0].adopted, state().partings.ann.done]).toEqual([true, true])
 })
 
 it('carries what was settled on campus over the break', () => {

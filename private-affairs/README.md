@@ -591,13 +591,13 @@ of the player's own gender kissed or slept with the player themselves, and which
   A Saturday in the week before has it happen in front of the player; otherwise she texts of it once. A Saturday within three days of a birthday is kept as one, and her asking for it says so.
 - **Knowing the player.** From six months on the child lights up at the player, needs a while or is shy, by how often they have come out and how lately.
 - **Photos** of it end with its first birthday, as they only know babies.
-- **There for good, or not.** Any scene alone or chat with her can settle it, from the day the player knows (`vows`, `partings`). A promise holds until it is taken back. She asks herself, once a semester at most: in the last days before
+- **There for good, or not.** Any scene alone or chat with her can settle it, from the day the player knows (`vows`, `partings`). A promise holds until it is taken back or broken by leaving her without a word, and then only a new one mends it. She asks herself, once a semester at most: in the last days before
   the break where she is still on campus, with her first text from her new home, and otherwise as the semester begins.
 - **Separate ways.** Only where the player has said that they will not be there and she has accepted it. What becomes of her is the model's pick among somebody new, her family and, before the birth or in its first six weeks and never
   against a promise, an adoption that she has to bring up herself. A couple breaks up with it. There are no more Saturdays, nobody hears of it as somebody left on her own, and it counts for nothing with the Dean.
   It is done once the half-day is over, so a reply written again takes it back; on campus it waits for the break. She writes once more for the child's first birthday.
 - **Growing apart.** After five Saturdays asked for in vain, or three where the player has never come at all, somebody the player still writes to says that she is thinking of a life without them. Ten days later she goes, unless
-  the player promises to be there or comes out. Whoever is left without a word gives up as in Part 2B, with all it costs, and has a life of her own after it too.
+  the player promises to be there or comes out, which until then they can on any Saturday. Whoever is left without a word gives up as in Part 2B, with all it costs, and has a life of her own after it too.
 
 ## Part 2B · Saturdays, and what leaving her costs
 

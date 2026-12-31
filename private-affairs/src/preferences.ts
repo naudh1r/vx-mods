@@ -146,7 +146,7 @@ export type State = {
   /** The last day somebody had a real chance of a child by the reader, and by another. */
   near: Record<string, Near>
   /** To whom the reader has promised to be there for good, how those they have not go on, and the semester somebody last asked in. */
-  vows: Record<string, true>
+  vows: Record<string, Vow>
   partings: Record<string, Parting>
   asks: Record<string, number>
   /** Who has shared a partner with the reader on a night the two of them had together. */
@@ -269,12 +269,15 @@ export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known
 export type Fresh = { slot: number; to: string; kind?: 'decided' | 'news'; was?: Decision }
 
 /** Of one contact, what stood before the DM that answered `to`; a part left out was not there. */
-export type Rewrite = { to: string; pills?: boolean; pillsFrom?: number; pillsSaid?: number; pillsWhy?: string; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames; vows?: true; partings?: Parting }
+export type Rewrite = { to: string; pills?: boolean; pillsFrom?: number; pillsSaid?: number; pillsWhy?: string; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames; vows?: Vow; partings?: Parting
+  /** The couple a reply settled something of, as it was before and as it was left. */
+  couple?: { her: string; was: Couple; left: Couple } }
 function rewrite(v: unknown): v is Rewrite {
   if (!v || typeof v !== 'object') return false
-  const { to, pills, pillsFrom, pillsSaid, pillsWhy, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed, vows, partings } = v as Rewrite
+  const { to, pills, pillsFrom, pillsSaid, pillsWhy, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed, vows, partings, couple: theirs } = v as Rewrite
   return typeof to === 'string' && (pills === undefined || typeof pills === 'boolean') && [sharedPills, sharedCycles].every(one => one === undefined || one === true)
-    && [overrides, disclosed].every(one => one === undefined || valid(one)) && [checkups, pillsFrom, pillsSaid].every(one => one === undefined || Number.isSafeInteger(one)) && (pillsWhy === undefined || typeof pillsWhy === 'string') && (blamed === undefined || blames(blamed)) && flag(vows) && (partings === undefined || parting(partings))
+    && [overrides, disclosed].every(one => one === undefined || valid(one)) && [checkups, pillsFrom, pillsSaid].every(one => one === undefined || Number.isSafeInteger(one)) && (pillsWhy === undefined || typeof pillsWhy === 'string') && (blamed === undefined || blames(blamed)) && (vows === undefined || isVow(vows)) && (partings === undefined || parting(partings))
+    && (theirs === undefined || (typeof theirs?.her === 'string' && couple(theirs.was) && couple(theirs.left)))
 }
 
 const isWhat = (v: unknown): v is What => v === 'register' || v === 'hide' || v === 'end'
@@ -334,6 +337,9 @@ export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' 
  * `now` is what she does then, `until` the day it is done where she has only said that she means to, `done` that
  * it is, and `wrote` that she has sent word once more since.
  */
+/** A promise, `new` until the half-day it was made in is over. */
+export type Vow = true | 'new'
+const isVow = (v: unknown): v is Vow => v === true || v === 'new'
 export type Parting = { how: 'someone' | 'family' | 'adoption'; now: string; on: number; until?: number; done?: true; wrote?: true }
 function parting(v: unknown): v is Parting {
   if (!v || typeof v !== 'object') return false
@@ -402,8 +408,8 @@ function blames(v: unknown): v is Blames {
  */
 export type Couple = { with: string; on: number; mark: string; fling?: true; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
   verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: typeof coupleNews[number]
-  /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, the day he makes it known, whether campus names the reader as well, and that the Dean has dealt with it. */
-  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; loud?: number; named?: true; dean?: true }
+  /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, that he has yet to take it to heart, that she has told the reader of the result, the day he makes it known, whether campus names the reader as well, and that the Dean has dealt with it. */
+  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; sore?: true; said?: true; loud?: number; named?: true; dean?: true }
   /** The day he answers for it alone, once the reader is out of it. */
   trial?: number }
 const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'held', 'mine', 'his', 'cleared'] as const
@@ -414,16 +420,19 @@ function couple(v: unknown): v is Couple {
     && (what === undefined ? since === undefined : isWhat(what) && since !== undefined) && (verdict === undefined || (hearing !== undefined && ['warned', 'him', 'her', 'both'].includes(verdict)))
     && (over === undefined || (!!over && typeof over === 'object' && ['ended', 'born'].includes(over.how) && Number.isSafeInteger(over.on)))
     && (news === undefined || coupleNews.includes(news))
-    && (doubt === undefined || (!!doubt && typeof doubt === 'object' && [doubt.mine, doubt.agreed, doubt.he, doubt.named, doubt.dean].every(flag) && [doubt.test, doubt.loud].every(optional)))
+    && (doubt === undefined || (!!doubt && typeof doubt === 'object' && [doubt.mine, doubt.agreed, doubt.he, doubt.sore, doubt.said, doubt.named, doubt.dean].every(flag) && [doubt.test, doubt.loud].every(optional)))
     && optional(trial)
 }
 
 export type Near = { mine?: number; his?: number; with?: string; fling?: true }
 const nearOf = (v: unknown): v is Near => !!v && typeof v === 'object' && [(v as Near).mine, (v as Near).his].every(optional) && flag((v as Near).fling) && ((v as Near).with === undefined || typeof (v as Near).with === 'string')
 
+/** The pregnancy of another couple a reply was about. */
+export type Of = { her: string; mark: string }
+const ofCouple = (v: unknown): v is Of | undefined => v === undefined || (!!v && typeof v === 'object' && typeof (v as Of).her === 'string' && typeof (v as Of).mark === 'string')
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
-  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; vow?: 'in' | Pick<Parting, 'how' | 'now'> }
+  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; of?: Of; vow?: 'in' | Pick<Parting, 'how' | 'now'> }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -432,13 +441,13 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs, dna, he, vow } = effects
+  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs, dna, he, of, vow } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean') && (pillsWhy === undefined || typeof pillsWhy === 'string')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision)) && optional(goes)
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
     && (readerOver === undefined || readerOver === true)
-    && [talked, dna, he].every(flag) && (vow === undefined || vow === 'in' || parting({ ...(vow as object), on: 0 })) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
+    && [talked, dna, he].every(flag) && ofCouple(of) && (vow === undefined || vow === 'in' || parting({ ...(vow as object), on: 0 })) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
 }
 
 /** Saves from before every effect waited kept only that she told him. */
@@ -520,7 +529,7 @@ export const relationships = saveField<State>(id, {
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.couples, couple), key))),
       couples: entries(data.couples, couple),
       near: entries(data.near, nearOf),
-      vows: ofChild(entries(data.vows, (v): v is true => v === true)),
+      vows: ofChild(entries(data.vows, isVow)),
       partings: Object.fromEntries(Object.entries(entries(data.partings, parting)).filter(([key]) => Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.away, awayFrom), key))),
       asks: entries(data.asks, (v): v is number => Number.isSafeInteger(v)),
       partners: entries(data.partners, (v): v is true => v === true),

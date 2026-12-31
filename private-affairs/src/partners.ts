@@ -62,34 +62,38 @@ function shown(line: unknown): boolean {
   return !lines?.length || lines.some(one => plain(one.text).includes(plain(line)))
 }
 
+const byKey = (key: unknown) => rosterIds({ alumni: true }).map(charId => character(charId)).find(one => one && keyOf(one) === key)
+
 /** Whether somebody the ledger has in a kiss or a night was in it with the reader. Asked again as the ledger is applied, so it goes by nothing but that and who they are. */
-function wasWithReader(npc: Character, kind: 'kiss' | 'sex', ledger: object | null): boolean {
+function wasWithReader(npc: Character, kind: 'kiss' | 'sex', ledger: object | null, alone = false): boolean {
   const row = rowsOf(ledger, withField).find(one => one.who === keyOf(npc)) as WithReader | undefined
-  if (!row || !peer(npc)) return true
-  const said = kind === 'kiss' && row.sex !== 'yes' ? row.kissed : row.sex
+  // Left out of the answer is left open, unless the act was with nobody else.
+  if (!peer(npc) || !ledger || !(withField in ledger) || (!row && alone)) return true
+  const said = !row ? 'unclear' : kind === 'kiss' && row.sex !== 'yes' ? row.kissed : row.sex
   if (said === 'no') return false
-  if (said === 'yes' && shown(row.line)) return true
+  if (said === 'yes' && shown(row?.line)) return true
   // Left open, somebody who could have been there for another was. Anybody else came for the reader.
   const { female, male } = likes(npc)
   return readerGender() === 'male' ? !female : !male
 }
-export const actWithReader: NonNullable<ModHooks['actWithReader']> = ({ charId, kind, ledger }) => {
+export const actWithReader: NonNullable<ModHooks['actWithReader']> = ({ charId, kind, charIds, ledger }) => {
   const npc = character(charId)
-  return !npc || wasWithReader(npc, kind, ledger)
+  return !npc || wasWithReader(npc, kind, ledger, charIds.length === 1)
 }
 
 /** Everybody the reader slept with in a scene, by charKey. */
 export function partnersIn(ledger: SlotSettled['ledger']): Set<string> {
-  const nobody = new Set(rowsOf(ledger, withField).flatMap(({ who }) => {
-    const npc = rosterIds({ alumni: true }).map(charId => character(charId)).find(one => one && keyOf(one) === who)
-    return npc && !wasWithReader(npc, 'sex', ledger) ? [who] : []
-  }))
-  return new Set((ledger?.acts ?? []).filter(act => act.kind === 'sex').flatMap(act => act.chars).filter(key => !nobody.has(key)))
+  return new Set((ledger?.acts ?? []).filter(act => act.kind === 'sex').flatMap(({ chars }) => chars.filter(key => {
+    const npc = byKey(key)
+    return !npc || wasWithReader(npc, 'sex', ledger, chars.length === 1)
+  })))
 }
 
 /** Who of the cast slept with whom, the reader aside, as far as the scene bears it out. */
 export function othersIn(ledger: object | null): Others[] {
-  return rowsOf(ledger, othersField).filter((row): row is Others => typeof row.man === 'string' && typeof row.woman === 'string' && shown(row.line))
+  const is = (key: unknown, gender: string) => { const npc = byKey(key); return !!npc && genderOf(npc) === gender }
+  return rowsOf(ledger, othersField).filter((row): row is Others => is(row.man, 'male') && is(row.woman, 'female')
+    && ['none', 'worn', 'unclear'].includes(row.condom as string) && ['inside', 'outside', 'unclear'].includes(row.finish as string) && shown(row.line))
 }
 
 /** Who shared a partner with the reader in a scene. */

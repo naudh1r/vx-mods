@@ -101,6 +101,10 @@ it('has either of two men be the father, and leaves it open only where both coul
     } else seen.add('none')
   }
   expect(seen).toEqual(new Set(['mine', 'his', 'none']))
+  // An answer with half of it missing is none.
+  start(1)
+  slotSettled({ before: { ...game(), cast: ['bob', 'lina'], sceneLog: [], pendingLines: [], npcOverlay: null }, ledger: { acts: [act], privateAffairsOthers: [{ man: 'bob_ray', woman: 'lina_moss', line }, { man: 'lina_moss', woman: 'bob_ray', condom: 'none', finish: 'inside', line }] } as never, closingCast: [bob, lina] }, spendPackage)
+  expect(state().near).toEqual({})
   let his = 0
   for (let run = 0; run < 150; run++) {
     start(run)
