@@ -1,6 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, hospitalStay } from './birth'
+import { dinnerOn } from './family'
 import { birthdayAsk, breakVow, kidTrip } from './kin'
 import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
@@ -43,7 +44,7 @@ export function waiting(date: number, state: State = relationships.read()): stri
   return Object.keys(state.away).filter(charId => {
     const { stand, last, misses = 0 } = state.away[charId]
     const info = characterInfo(charId)
-    return (stand === 'heart' || (stand === 'seen' && (misses < givesUp || thinking(charId, date, state)))) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
+    return (stand === 'heart' || dinnerOn(date, 1, state) === charId || (stand === 'seen' && (misses < givesUp || thinking(charId, date, state)))) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
   }).sort((a, b) => (state.away[b].misses ?? 0) - (state.away[a].misses ?? 0))
 }
 
@@ -71,7 +72,7 @@ const tooSoon = (charId: string, date: number, time: number): boolean => !relati
 
 /** Who texts on a Friday evening to ask for the day after it. Somebody waiting for an answer on whether to go on at all does not. */
 export function asksOut(date: number, time: number, ledger?: object | null): string[] {
-  return date % 7 === 4 && time === 1 ? waiting(date + 1).filter(charId => !planned(charId, date + 1, ledger) && !relationships.read().partings[charId]) : []
+  return date % 7 === 4 && time === 1 ? waiting(date + 1).filter(charId => !planned(charId, date + 1, ledger) && !relationships.read().partings[charId] && dinnerOn(date + 1, 1) !== charId) : []
 }
 
 /** What she asks, as it reads after her name. */
@@ -342,7 +343,7 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
     if (stand === 'heart' && next >= givesUp && !wrote(charId, date - silence) && !relationships.read().partings[charId]) {
       // Her last word follows by text, and only then is she gone.
       put(charId, { stand: 'over', misses: next, left: date, word: date + 4 })
-      breakVow(charId)
+      breakVow(charId, date)
       addMemory(id, charId, { date, type: 'hated', desc: 'the reader stopped coming and stopped writing, after promising to be there' })
       continue
     }

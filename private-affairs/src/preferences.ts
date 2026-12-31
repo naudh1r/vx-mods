@@ -149,6 +149,8 @@ export type State = {
   vows: Record<string, Vow>
   partings: Record<string, Parting>
   asks: Record<string, number>
+  /** The families of whoever has the reader's child. */
+  families: Record<string, Family>
   /** Who has shared a partner with the reader on a night the two of them had together. */
   partners: Record<string, true>
   /** Whose child a test has found to be the reader's after all, and who else it could have been, until a report says so. */
@@ -269,14 +271,14 @@ export type Ending = { how: 'ended' | 'over'; date: string; knew: boolean; known
 export type Fresh = { slot: number; to: string; kind?: 'decided' | 'news'; was?: Decision }
 
 /** Of one contact, what stood before the DM that answered `to`; a part left out was not there. */
-export type Rewrite = { to: string; pills?: boolean; pillsFrom?: number; pillsSaid?: number; pillsWhy?: string; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames; vows?: Vow; partings?: Parting
+export type Rewrite = { to: string; pills?: boolean; pillsFrom?: number; pillsSaid?: number; pillsWhy?: string; sharedPills?: true; sharedCycles?: true; overrides?: Preference; disclosed?: Preference; checkups?: number; blamed?: Blames; vows?: Vow; partings?: Parting; families?: Family
   /** The couple a reply settled something of, as it was before and as it was left. */
   couple?: { her: string; was: Couple; left: Couple } }
 function rewrite(v: unknown): v is Rewrite {
   if (!v || typeof v !== 'object') return false
-  const { to, pills, pillsFrom, pillsSaid, pillsWhy, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed, vows, partings, couple: theirs } = v as Rewrite
+  const { to, pills, pillsFrom, pillsSaid, pillsWhy, sharedPills, sharedCycles, overrides, disclosed, checkups, blamed, vows, partings, families, couple: theirs } = v as Rewrite
   return typeof to === 'string' && (pills === undefined || typeof pills === 'boolean') && [sharedPills, sharedCycles].every(one => one === undefined || one === true)
-    && [overrides, disclosed].every(one => one === undefined || valid(one)) && [checkups, pillsFrom, pillsSaid].every(one => one === undefined || Number.isSafeInteger(one)) && (pillsWhy === undefined || typeof pillsWhy === 'string') && (blamed === undefined || blames(blamed)) && (vows === undefined || isVow(vows)) && (partings === undefined || parting(partings))
+    && [overrides, disclosed].every(one => one === undefined || valid(one)) && [checkups, pillsFrom, pillsSaid].every(one => one === undefined || Number.isSafeInteger(one)) && (pillsWhy === undefined || typeof pillsWhy === 'string') && (blamed === undefined || blames(blamed)) && (vows === undefined || isVow(vows)) && (partings === undefined || parting(partings)) && (families === undefined || familyOf(families))
     && (theirs === undefined || (typeof theirs?.her === 'string' && couple(theirs.was) && couple(theirs.left)))
 }
 
@@ -340,11 +342,27 @@ export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' 
 /** A promise, `new` until the half-day it was made in is over. */
 export type Vow = true | 'new'
 const isVow = (v: unknown): v is Vow => v === true || v === 'new'
-export type Parting = { how: 'someone' | 'family' | 'adoption'; now: string; on: number; until?: number; done?: true; wrote?: true }
+export type Parting = { how: 'someone' | 'family' | 'adoption'; now: string; on: number; until?: number; done?: true; wrote?: true
+  /** Where it is her family who want her home, and that she has said so. */
+  why?: 'family'; said?: true }
+/** Who may speak for a family. */
+export const heads = ['father', 'mother', 'grandfather', 'grandmother', 'brother', 'sister', 'uncle', 'aunt', 'guardian'] as const
+/**
+ * The people who raised somebody, as her backstory has them, since the day it was asked. `on` is the evening they
+ * expect the reader, `no` that the reader has called it off, `moved` that it has been put off once, `told` that
+ * she has written of them and `result` what came of it.
+ */
+export type Family = { kind: 'nothing' | 'warm' | 'strict' | 'broken'; who: string; heads: (typeof heads)[number][]; since: number; on?: number; no?: true; moved?: true; told?: true; result?: 'won' | 'lost' | 'never' }
+function familyOf(v: unknown): v is Family {
+  if (!v || typeof v !== 'object') return false
+  const { kind, who, heads: speak, since, on, no, moved, told, result } = v as Family
+  return ['nothing', 'warm', 'strict', 'broken'].includes(kind) && typeof who === 'string' && Array.isArray(speak) && speak.every(one => heads.includes(one)) && Number.isSafeInteger(since)
+    && optional(on) && [no, moved, told].every(flag) && (result === undefined || ['won', 'lost', 'never'].includes(result))
+}
 function parting(v: unknown): v is Parting {
   if (!v || typeof v !== 'object') return false
-  const { how, now, on, until, done, wrote } = v as Parting
-  return ['someone', 'family', 'adoption'].includes(how) && typeof now === 'string' && !!now && Number.isSafeInteger(on) && optional(until) && [done, wrote].every(flag)
+  const { how, now, on, until, done, wrote, why, said } = v as Parting
+  return ['someone', 'family', 'adoption'].includes(how) && typeof now === 'string' && !!now && Number.isSafeInteger(on) && optional(until) && [done, wrote, said].every(flag) && (why === undefined || why === 'family')
 }
 /** `parted` is that the two have settled it between them. */
 export type Away = { last: number; stand?: 'heart' | 'over' | 'missed' | 'seen' | 'parted'; misses?: number; left?: number; word?: number
@@ -432,7 +450,7 @@ export type Of = { her: string; mark: string }
 const ofCouple = (v: unknown): v is Of | undefined => v === undefined || (!!v && typeof v === 'object' && typeof (v as Of).her === 'string' && typeof (v as Of).mark === 'string')
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
-  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; of?: Of; vow?: 'in' | Pick<Parting, 'how' | 'now'> }
+  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; of?: Of; vow?: 'in' | Pick<Parting, 'how' | 'now'>; family?: Pick<Family, 'kind' | 'who' | 'heads'>; noDinner?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -441,13 +459,13 @@ function heldReply(v: unknown): v is Held {
   const { ids, shows, date, effects } = v as Held
   if (!Array.isArray(ids) || !ids.every(one => typeof one === 'string') || !Number.isSafeInteger(shows)
     || typeof date !== 'string' || !effects || typeof effects !== 'object') return false
-  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs, dna, he, of, vow } = effects
+  const { cycle, pills, pillsWhy, choice, told, check, decision, goes, news, readerTold, readerOver, others, how, fathers, talked, couple: theirs, dna, he, of, vow, family, noDinner } = effects
   return (cycle === undefined || cycle === true) && (pills === undefined || typeof pills === 'boolean') && (pillsWhy === undefined || typeof pillsWhy === 'string')
     && (choice === undefined || valid(choice)) && (told === undefined || told === true)
     && (check === undefined || Number.isSafeInteger(check)) && (decision === undefined || isWhat(decision)) && optional(goes)
     && (news === undefined || news === true) && (readerTold === undefined || readerTold === true)
     && (readerOver === undefined || readerOver === true)
-    && [talked, dna, he].every(flag) && ofCouple(of) && (vow === undefined || vow === 'in' || parting({ ...(vow as object), on: 0 })) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
+    && [talked, dna, he, noDinner].every(flag) && (family === undefined || familyOf({ ...(family as object), since: 0 })) && ofCouple(of) && (vow === undefined || vow === 'in' || parting({ ...(vow as object), on: 0 })) && (theirs === undefined || theirs === 'told' || isWhat(theirs)) && (others === undefined || (Array.isArray(others) && others.every(one => typeof one === 'string'))) && (how === undefined || Array.isArray(how)) && (fathers === undefined || (Array.isArray(fathers) && fathers.every(one => typeof one === 'string')))
 }
 
 /** Saves from before every effect waited kept only that she told him. */
@@ -500,7 +518,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, families: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -531,6 +549,7 @@ export const relationships = saveField<State>(id, {
       near: entries(data.near, nearOf),
       vows: ofChild(entries(data.vows, isVow)),
       partings: Object.fromEntries(Object.entries(entries(data.partings, parting)).filter(([key]) => Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.away, awayFrom), key))),
+      families: ofChild(entries(data.families, familyOf)),
       asks: entries(data.asks, (v): v is number => Number.isSafeInteger(v)),
       partners: entries(data.partners, (v): v is true => v === true),
       fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
@@ -589,6 +608,8 @@ export const relationships = saveField<State>(id, {
     checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
     babies: Object.fromEntries(Object.entries(state.babies).map(([key, all]) => [key, all.map(({ open: _open, ...one }) => ({ ...one, on: one.on - back, ...(one.seen === undefined ? {} : { seen: one.seen - back }) }))])),
     partings: Object.fromEntries(Object.entries(state.partings).map(([key, { until, ...one }]) => [key, { ...one, on: one.on - back, ...(until === undefined ? {} : { until: until - back }) }])),
+    // A dinner nobody got to have is asked for again.
+    families: Object.fromEntries(Object.entries(state.families).map(([key, { on, no: _no, ...one }]) => [key, { ...one, since: one.since - back, ...(on === undefined || !one.result ? {} : { on: on - back }) }])),
     // Theirs goes on through the break, and what comes of it there is done with by the first day.
     couples: Object.fromEntries(Object.entries(state.couples).filter(([, one]) => !one.over).map(([key, { say: _say, hearing, trial: _trial, verdict, ...one }]) => [key, {
       ...one, on: one.on - back, ...(one.since === undefined ? {} : { since: one.since - back }), ...(one.out === undefined ? {} : { out: one.out - back }), ...(verdict ? { verdict, hearing: hearing! - back } : {}) }])),

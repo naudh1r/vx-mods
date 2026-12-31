@@ -599,6 +599,16 @@ of the player's own gender kissed or slept with the player themselves, and which
 - **Growing apart.** After five Saturdays asked for in vain, or three where the player has never come at all, somebody the player still writes to says that she is thinking of a life without them. Ten days later she goes, unless
   the player promises to be there or comes out, which until then they can on any Saturday. Whoever is left without a word gives up as in Part 2B, with all it costs, and has a life of her own after it too.
 
+## Part 4B · Her family
+
+`src/family.ts`. Whoever has the player's child, or is having it and has told them, may have a family with something to say about it. No model call is added.
+
+- **What they are like** (`families`) is asked once, with a scene or chat that is read anyway, and from her backstory alone: nothing, warm, strict or broken, who they are in a sentence, and the one or two who speak for them. Most say nothing of a family and never hear of any of this. It is not asked where the father is in doubt.
+- **They find out** two to five weeks after the player does: a warm family from her, a strict one sooner than she wanted. She texts of it once, with a dinner on the first free Saturday evening. A broken family wants nothing to do with it, so there is no dinner and she only says so.
+- **The dinner** is on the calendar and takes the evening. The ones who speak for them have a name box and no picture. They want to know what the player means to do, how the two will be looked after and what she is to the player; each answer is judged good, weak or dodged as it is given. A warm family needs one good answer and a strict one all three, being rude takes one away, and somebody close to the player speaks up for them once.
+- **Not coming.** Told so in the chat, she moves it to the Saturday after, once. Being ill moves it for free. Not turning up is held against the player.
+- **What comes of it.** Won over, they are on the side of the two. Otherwise they want her home: somebody close to the player stays, and anybody else begins to think they are right, with ten days for the player to promise to be there, as in Part 4. Her family is never among the ways to part for somebody whose family is broken.
+
 ## Part 2B · Saturdays, and what leaving her costs
 
 - **Asking.** On a Friday evening whoever the player has promised to be there for texts to ask for the day after, two of them at

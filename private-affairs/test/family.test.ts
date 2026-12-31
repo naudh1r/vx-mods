@@ -1,0 +1,127 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
+import { afterReachOut, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
+import { useGameStore } from '@game/src/renderer/stores/gameStore'
+import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
+import { dinnerBooked, dinnerRequest, dinnerRow } from '../src/family'
+import { kinFieldOf, kinNews, lifeOf } from '../src/kin'
+import { stage } from '../src/stage'
+import { id } from '../src/mod'
+import { relationships, type Away, type Baby } from '../src/preferences'
+import '../src/renderer'
+
+const remembered = vi.hoisted(() => [] as string[])
+const playing = vi.hoisted(() => ({ cast: [] as readonly string[], lines: [] as string[] }))
+vi.mock('@vx/modkit/renderer', async () => {
+  const { registerHooks } = await import('@game/src/renderer/mods/hooks')
+  const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
+  const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
+  const { formatNumericGameDate, formatShortGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const game = () => useGameStore.getState()
+  const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
+  return { registerHooks, saveField, recordField, sceneField, formatNumericGameDate, formatShortGameDate, gameFacts, useGameFacts: gameFacts, openPanel: () => true,
+    startStagedScene: async () => {},
+    // The game's own, but for the switch it asks first.
+    leaveCampus: (_id: string, key: string, leaving: object) => { game().leaveCampus(key, leaving); return { ok: true, data: null } },
+    npcRelationships: () => game().npcRelationships, clock: () => ({ date: game().date, time: game().time, season: 'fall' }), scene: () => ({ cast: playing.cast, created: false, replay: false, lines: playing.lines.map(text => ({ speaker: '', text })) }),
+    charCommitment: () => null, readerSick: () => false, readerCommitment: (date: number, time: number) => { const plans = game().events.filter(e => e.date === date && e.time === time); return plans.length ? { kind: 'plan', with: plans.flatMap(e => e.charIds) } : null }, freeForInvitation: () => true,
+    addMemory: (_id: string, _key: string, memory: { type: string; desc: string }) => { remembered.push(memory.desc) },
+    characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
+    conversation: (key: string) => game().bunnyboard.conversations[key], currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }),
+    rosterIds: ({ alumni } = { alumni: false }) => alumni ? [...game().chars, ...game().alumni] : game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
+})
+
+const game = useGameStore.getState
+const state = () => relationships.read()
+const ann = character({ charId: 'ann', firstName: 'Ann', lastName: 'Vale', backstory: 'Her father had her guarded all her life.' })
+const settled = { year: charInfo().year, dorm: charInfo().dorm, major: charInfo().major, schedule: {} }
+const record = playthroughRecord({ playerPronouns: 'he', chars: ['ann'], profiles: { ann: settled } })
+const kid: Baby = { on: 0, came: 'there', name: 'Leo', sex: 'boy', knows: true, said: true, look: { hair: 'brown', eyes: 'blue' } }
+
+/** Ann out of town, with her child or still expecting it. */
+function start(more: Partial<Away> = {}, baby: Partial<Baby> | null = null, lover = false) {
+  game().reset()
+  const info = charInfo({ nameKnown: true }); Object.assign(info.flags, { gaveContactInfo: true, hadSex: true, isLover: lover })
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'k', charInfo: { ann: info }, ex: {} }, record, { ann })
+  game().leaveCampus('ann', { how: 'was expelled from Venus University after a hearing', now: 'living with her aunt' })
+  relationships.set({ ...state(), away: { ann: { last: -120, stand: 'heart', ...more } }, asks: { ann: 0 },
+    ...(baby ? { babies: { ann: [{ ...kid, ...baby }] } } : { pregnancies: { ann: { since: -60, paused: 0, by: '@reader', mark: 'm', day: 14 } }, told: { ann: '9/1' } }) })
+  remembered.length = 0
+}
+const at = (date: number, time: 0 | 1) => { useGameStore.setState({ date, time }) }
+function slot(date: number, time: 0 | 1, cast: string[] = [], ledger: object = {}) {
+  at(date, time)
+  slotSettled({ before: { ...game(), cast, sceneLog: [], pendingLines: [], npcOverlay: null }, ledger: { acts: [], ...ledger } as never, closingCast: cast.length ? [ann] : [] }, spendPackage)
+}
+
+beforeEach(() => { setHookRules({ isOn: name => name === id, order: () => 0 }) })
+
+const strict = { privateAffairsFamily: { kind: 'strict', who: 'A rich father who has had her guarded.', heads: ['father'] } }
+/** Asked of her family on day 5, long after she told the reader. */
+function met(kind: object = strict, lover = false) {
+  start({}, null, lover)
+  relationships.set({ ...state(), toldAt: { ann: 0 } })
+  slot(5, 0, ['ann'], kind)
+}
+const invited = () => {
+  at(9, 0)
+  expect(kinNews('ann', 9)?.topic).toBe('dinner')
+  afterReachOut({ charId: 'ann', reply: { char: 'ann', texts: ['x'], [kinFieldOf('ann', 'dinner')]: true } } as never)
+}
+/** The dinner on day 12, with how the reader answered. */
+function dinner(manners: string[], rude = false) {
+  at(12, 1)
+  stage.set({ item: null, dinner: { who: 'ann', notes: [{ at: 1, answers: manners.map((manner, i) => ({ question: (['plan', 'care', 'her'] as const)[i], manner: manner as never })), ...(rude ? { rude: true as const } : {}) }] } })
+  slot(12, 1, ['ann'])
+  stage.set({ item: null })
+  return state().families.ann.result
+}
+
+it('has her family by her backstory, once, and none where it has none', () => {
+  met()
+  expect(state().families.ann).toEqual({ kind: 'strict', who: 'A rich father who has had her guarded.', heads: ['father'], since: 5 })
+  slot(6, 0, ['ann'], { privateAffairsFamily: { kind: 'warm', who: 'A sweet grandmother.', heads: ['grandmother'] } })
+  expect(state().families.ann.kind).toBe('strict')
+  met({ privateAffairsFamily: { kind: 'warm', who: 'They are nice.', heads: ['butler'] } })
+  expect([state().families.ann.kind, kinNews('ann', 40)]).toEqual(['nothing', undefined])
+  met({ privateAffairsFamily: { kind: 'broken', who: 'Her parents gave her up.', heads: [] } })
+  expect([kinNews('ann', 9)?.topic, lifeOf('ann', { privateAffairsKinNext_ann: 'family', privateAffairsKinNow_ann: 'living with her parents' }, 20)?.how]).toEqual(['alone', 'someone'])
+})
+
+it('has the reader win over a strict family by three good answers, or two and somebody who speaks up', () => {
+  const how = (manners: string[], lover = false, rude = false, kind: object = strict) => { met(kind, lover); invited(); return dinner(manners, rude) }
+  expect([how(['good', 'good', 'good']), how(['good', 'good', 'weak']), how(['good', 'good', 'weak'], true), how(['good', 'good', 'good'], true, true)]).toEqual(['won', 'lost', 'won', 'lost'])
+  const warm = { privateAffairsFamily: { kind: 'warm', who: 'A loving father.', heads: ['father'] } }
+  expect([how(['weak', 'good'], false, false, warm), how(['weak'], false, false, warm)]).toEqual(['won', 'lost'])
+  // Whoever is not close to the reader thinks of going home, for ten days.
+  expect(state().partings.ann).toMatchObject({ how: 'family', until: 22, why: 'family' })
+  how(['weak'], true)
+  expect(state().partings).toEqual({})
+})
+
+it('puts a dinner off once, and holds an empty chair against the reader', () => {
+  met()
+  invited()
+  expect([state().families.ann.on, dinnerBooked(12, 1)?.with, dinnerRow({ date: 12, time: 1 }).length]).toEqual([12, ['ann'], 1])
+  slot(10, 0, [], {})
+  relationships.set({ ...state(), families: { ann: { ...state().families.ann, no: true } } })
+  slot(10, 1)
+  expect(state().families.ann).toMatchObject({ on: 19, moved: true })
+  relationships.set({ ...state(), families: { ann: { ...state().families.ann, no: true } } })
+  for (let date = 11; date <= 19; date++) for (const time of [0, 1] as const) slot(date, time)
+  expect([state().families.ann.result, remembered.some(one => one.includes('never came to the dinner'))]).toEqual(['never', true])
+})
+
+it('lets the family speak at the table, and nobody end the evening before they have asked', () => {
+  met()
+  invited()
+  at(12, 1)
+  stage.set({ item: null, dinner: { who: 'ann', notes: [] } })
+  const line = { type: 'object', properties: { speaker: { type: 'string', enum: ['', 'ann_vale'] }, text: { type: 'string' } }, required: ['speaker', 'text'] }
+  const ask = () => dinnerRequest({ user: 'YOUR TURN', system: '', schema: { name: 's', schema: { properties: { lines: { type: 'array', items: line }, summary: {}, end_scene: {} }, required: ['lines', 'summary', 'end_scene'] } } } as never, 12)
+  const fields = () => Object.keys(ask().schema.schema.properties as object)
+  expect(JSON.stringify(ask().schema)).toContain("Ann's father")
+  expect(fields()).toEqual(['lines', 'summary', 'privateAffairsAtTable'])
+  stage.set({ item: null, dinner: { who: 'ann', notes: [{ at: 1, answers: (['plan', 'care', 'her'] as const).map(question => ({ question, manner: 'good' as const })) }] } })
+  expect(fields()).toEqual(['lines', 'summary', 'end_scene'])
+})

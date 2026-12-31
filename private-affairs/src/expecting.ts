@@ -218,7 +218,7 @@ let sexes: readonly string[] = []
 /** And who about a baby. */
 let births: ReturnType<typeof birthTexts> = []
 /** Who may ask to meet in the opening being written. */
-export const asksNow = () => asking
+export const asksNow = () => texting?.topic === 'dinner' ? [...asking, texting.charId] : asking
 /** Who has something to say in it that waits for no class or shift to be over. */
 const pressing = new Set<string>()
 /** The class or shift she has in a half-day, as a sentence about her names it. */
@@ -416,7 +416,7 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
   lines({ character: npc, info, date }) {
     const birth = births.find(({ charId }) => charId === npc.charId)
     if (birth) return birthRules(birth)
-    if (npc.charId === texting?.charId && (texting.kind === 'kin' || texting.kind === 'last')) return [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false. No photo comes with them, and she names no day for a visit.`,
+    if (npc.charId === texting?.charId && (texting.kind === 'kin' || texting.kind === 'last')) return [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false. No photo comes with them${texting.topic === 'dinner' ? '' : ', and she names no day for a visit'}.`,
       ...(ownsLife() ? [lifeRule(npc.charId, date)] : [])]
     // Where she lives now, and why, is what she is writing about.
     if (npc.charId !== texting?.charId && relationships.read().away[npc.charId]?.moved && about.some(({ charId }) => charId === npc.charId)) return [`  ${npc.firstName} names no day for a visit in these texts.`]

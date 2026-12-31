@@ -31,13 +31,21 @@ export type Note = { at: number; mood: Mood; turn?: true; read?: true; last?: tr
 /** A hearing being played: over whose pregnancies, whom the reader has brought to speak for them, and what has been said. */
 export type Hearing = { carriers: string[]; with?: string; notes: Note[] }
 
+/** What a family wants to know of the reader, and how they take the answers. */
+export const tableQuestions = ['plan', 'care', 'her'] as const
+export type TableQuestion = typeof tableQuestions[number]
+export const manners = ['good', 'weak', 'dodged'] as const
+export type Manner = typeof manners[number]
+/** A dinner with somebody's family being played, and what each reply made of the reader. */
+export type Dinner = { who: string; notes: { at: number; answers: { question: TableQuestion; manner: Manner }[]; rude?: true }[] }
+
 export const choices = ['with', 'heart', 'over'] as const
 export type Choice = typeof choices[number]
 /** Somebody expelled being seen off, and what the reader has decided to do about it. */
 export type Goodbye = { who: string; choice: Choice }
 
 /** `sick` is that the reader went to see the doctor themselves, `checkup` whose check-up the reader went to in it, `dna` with whom they went for a DNA test, and `birth` whom they went to the hospital for. `condom` is that the reader has offered one, and the line of the scene that did; saves from before the line hold only the first. */
-export type Stage = { item: string | null; condom?: true | number; shown?: Shown[]; sick?: true; checkup?: string; dna?: string; birth?: string; hearing?: Hearing; goodbye?: Goodbye }
+export type Stage = { item: string | null; condom?: true | number; shown?: Shown[]; sick?: true; checkup?: string; dna?: string; birth?: string; hearing?: Hearing; goodbye?: Goodbye; dinner?: Dinner }
 
 const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 
@@ -54,12 +62,20 @@ function hearingOf(v: unknown): Hearing | undefined {
     ? { carriers, ...(by ? { with: by } : {}), notes } : undefined
 }
 
+function dinnerOf(v: unknown): Dinner | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const { who, notes } = v as Dinner
+  return typeof who === 'string' && Array.isArray(notes) && notes.every(one => Number.isSafeInteger(one?.at) && (one.rude === undefined || one.rude === true) && Array.isArray(one.answers)
+    && one.answers.every(({ question, manner }) => tableQuestions.includes(question) && manners.includes(manner))) ? { who, notes } : undefined
+}
+
 export const stage = sceneField<Stage>(id, {
   empty: { item: null },
   // Saves from before the condom mark hold the item alone.
   normalize(value) {
-    const { item, condom, shown, sick, checkup, dna, birth, hearing, goodbye } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
+    const { item, condom, shown, sick, checkup, dna, birth, hearing, goodbye, dinner } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
     const held = hearingOf(hearing)
+    const table = dinnerOf(dinner)
     const { who, choice } = (goodbye && typeof goodbye === 'object' ? goodbye : {}) as Partial<Goodbye>
     return {
       item: typeof item === 'string' ? item : null,
@@ -70,6 +86,7 @@ export const stage = sceneField<Stage>(id, {
       ...(typeof dna === 'string' ? { dna } : {}),
       ...(typeof birth === 'string' ? { birth } : {}),
       ...(held ? { hearing: held } : {}),
+      ...(table ? { dinner: table } : {}),
       ...(typeof who === 'string' && one(choices, choice) ? { goodbye: { who, choice } } : {})
     }
   }
@@ -79,3 +96,5 @@ export const stage = sceneField<Stage>(id, {
 export const atGoodbye = () => stage.read().goodbye
 /** The hearing being played, if the scene is one. */
 export const atHearing = () => stage.read().hearing
+/** The dinner being played, if the scene is one. */
+export const atDinner = () => stage.read().dinner

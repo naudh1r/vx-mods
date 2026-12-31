@@ -10,6 +10,7 @@ import { settleVisit } from './clinic'
 import { settleHonest } from './proof'
 import { settleSample } from './sample'
 import { settleChances, slotOf } from './conception'
+import { applyFamily, askFamily, familyLines, familySaid, settleFamily } from './family'
 import { applyVow, askVow, settleKin, vowLines, vowSaid } from './kin'
 import { waiting } from './saturdays'
 import { applyCouple, coupleOf, coupleSaid, doubtSaid, settleCouples } from './couples'
@@ -126,7 +127,8 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   const heard = heardLines(character, [], state.date, lately, 'dm')
   if (heard.length) request = { ...request, user: [request.user, ...heard].join('\n') }
   request = askVow(askRumors(askDecisions(request, character, state.date, lately, slot), [character], lately, true), character, state.date, lately, true)
-  const vow = vowLines(character, state.date, lately)
+  request = askFamily(request, character, state.date, lately, true)
+  const vow = [...vowLines(character, state.date, lately), ...familyLines(character, state.date, lately)]
   if (vow.length) request = { ...request, user: [request.user, ...vow].join('\n') }
   if (!involved(info)) return request
   // Further back than the rest, as one reply can run to several bubbles.
@@ -154,7 +156,7 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   const npc = character(view.cast[0])
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
   request = askRumors(askDecisions(askExpecting(request, npc, state.charInfo[npc.charId], state.date, transcript), npc, state.date, transcript), [npc], transcript)
-  request = askVow(request, npc, state.date, transcript, false)
+  request = askFamily(askVow(request, npc, state.date, transcript, false), npc, state.date, transcript, false)
   if ((!topic.test(transcript) && !cycleTopic.test(transcript)) || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
   if (cycleTopic.test(transcript)) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
   if (pillTopic.test(transcript)) request = askPills(request, npc, 'SCENE SO FAR')
@@ -186,7 +188,7 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const about = doubtSaid(npc, response, date)
   const of = theirs || about.dna || about.he ? coupleOf(npc.charId, date) : undefined
   const talked = talkedOut(response) ? { talked: true as const } : {}
-  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...about, ...(of ? { of } : {}), ...vowSaid(npc, response, date) }
+  const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...about, ...(of ? { of } : {}), ...vowSaid(npc, response, date), ...familySaid(npc, response) }
   // Anybody may be told of the reader's own pregnancy.
   if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
   return {
@@ -214,13 +216,14 @@ function apply(npc: Character, effects: Effects, date: string, today: number) {
   if (effects.talked) settleTalk(charId)
   applyCouple(charId, effects, today)
   applyVow(charId, effects, today)
+  applyFamily(charId, effects, today)
   applyExpecting(charId, effects, date, today)
   applyDecisions(charId, effects, date, today)
   applyRumors(charId, effects, today)
 }
 
 // What a reply may have let the reader know of her for good, which writing it again takes back.
-const lasting = ['pills', 'pillsFrom', 'pillsSaid', 'pillsWhy', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups', 'blamed', 'vows', 'partings'] as const
+const lasting = ['pills', 'pillsFrom', 'pillsSaid', 'pillsWhy', 'sharedPills', 'sharedCycles', 'overrides', 'disclosed', 'checkups', 'blamed', 'vows', 'partings', 'families'] as const
 function snapshot(charId: string): Omit<Rewrite, 'to'> {
   const state = relationships.read()
   return Object.fromEntries(lasting.flatMap(key => Object.hasOwn(state[key], charId) ? [[key, state[key][charId]]] : []))
@@ -340,6 +343,7 @@ export const slotSettled: ModHooks['slotSettled'] = settling => {
   const there = waiting(before.date).filter(charId => before.cast.includes(charId))
   settleAway(ctx)
   settleKin(ctx, there)
+  settleFamily(ctx)
   keepSaturday(before.date + before.time, slotOf(before.date, before.time) + 1)
   settleFallout(ctx)
   // After what she said in the scene, which comes before anything she settles alone.

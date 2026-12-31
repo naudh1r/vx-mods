@@ -2,6 +2,7 @@ import { addMemory, character, characterInfo, clock, formatNumericGameDate, free
 import { affectionFor, dispositionOf, globalSlotOf, READER_SPEAKER, seededRand, type Character, type SceneLine } from '@vx/modkit/shared'
 import { daysAlong, reader } from './conception'
 import { pregnantTopic } from './decide'
+import { tableVoices } from './family'
 import { latest, longDate } from './letters'
 import { knew, lastDays } from './away'
 import { abandoned } from './fallout'
@@ -410,7 +411,8 @@ export const sceneStaging: ModHooks['sceneStaging'] = () => {
   looking = true
   try {
     // Read again from the calendar, his lines still want his name.
-    return scene()?.replay ? { voices: staging.voices } : null
+    const view = scene()
+    return view?.replay ? { voices: [...staging.voices, ...tableVoices(view.cast)] } : null
   } finally { looking = false }
 }
 

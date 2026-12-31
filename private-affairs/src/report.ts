@@ -7,6 +7,7 @@ import { expecting, toldField } from './expecting'
 import { rumorsSaid, unaired } from './rumors'
 import { coupleReport } from './couples'
 import { partnerReport } from './partners'
+import { familyReport } from './family'
 import { kinReport } from './kin'
 import { waiting } from './saturdays'
 import { awayReport } from './away'
@@ -123,7 +124,7 @@ export const statusLines: ModHooks['slotStatusLines'] = ctx => {
   const run = gameFacts().playthroughId
   const slot = slotOf(before.date, before.time)
   // A held night reports from the morning it opens on, before anything of that has happened.
-  const lines: SceneLine[] = ctx.nextSlot === slot ? [] : [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...sexReport(ctx), ...awayReport(ctx), ...kinReport(ctx, waiting(before.date).filter(charId => before.cast.includes(charId)))]
+  const lines: SceneLine[] = ctx.nextSlot === slot ? [] : [...birthReport(ctx), ...hearingReport(ctx), ...checkUpReport(ctx), ...sexReport(ctx), ...awayReport(ctx), ...familyReport(ctx), ...kinReport(ctx, waiting(before.date).filter(charId => before.cast.includes(charId)))]
   for (const one of foresee(ctx)) {
     const { npc, outcome, left } = one
     const name = characterInfo(npc.charId)?.nameKnown ? npc.firstName : '???'

@@ -42,7 +42,9 @@ import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotP
 import { askCouple, coupleLines, couplePosterNote, tellCouple, theirSpeaker } from './couples'
 import { testLines, testRow } from './doubt'
 import { askBills } from './bills'
+import { atTable, cutTable, dinnerBooked, dinnerRequest, dinnerRow, familyLines, noPlan, tableLanded } from './family'
 import { vowLines } from './kin'
+import { atDinner } from './stage'
 import { actWithReader, editMilestones, partnerLines } from './partners'
 import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
@@ -103,12 +105,14 @@ registerHooks(id, {
   sceneReplyLanded(ctx) {
     clearOffer()
     replyLanded(ctx)
+    tableLanded(ctx)
   },
   sceneCut(ctx) {
     cutOffer(ctx)
     cutNotes(ctx)
+    cutTable(ctx)
   },
-  sceneStaging,
+  sceneStaging: () => sceneStaging!() ?? atTable!(),
   exercisedStats: (ledger, ctx) => sampleStats(exercisedStats!(ledger, ctx), ctx),
   slotExpels: ctx => slotExpels!(ctx) ?? goesToo(ctx),
   gameOverWords,
@@ -129,8 +133,8 @@ registerHooks(id, {
   },
   profileTab: playerTab,
   botContact: studentHealth,
-  readerBooked: ({ date, time }) => hearingBooked(date, time) ?? checkUpBooked(date, time) ?? false,
-  relaxRows: ctx => [...birthRow(ctx), ...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...testRow(ctx), ...relaxRows!(ctx)],
+  readerBooked: ({ date, time }) => hearingBooked(date, time) ?? checkUpBooked(date, time) ?? dinnerBooked(date, time) ?? false,
+  relaxRows: ctx => [...birthRow(ctx), ...hearingRow(ctx), ...sampleRow(ctx), ...checkUpRow(ctx), ...dinnerRow(ctx), ...testRow(ctx), ...relaxRows!(ctx)],
   backgrounds: [clinic, clinicExam, office, waitingRoom, examRoom],
   settleSceneStats: (resolved, settlement) => letterHeart(heartAtHearing(settleSceneStats!(resolved, settlement), settlement)),
   panelLayer: NoticeOpener,
@@ -140,7 +144,7 @@ registerHooks(id, {
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel },
   landingStatus: BodyStatus,
   requests: { dm: (request, ctx) => askCouple(tellCouple(askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.newMessage), ctx.character, ctx.state.date, true),
-    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(sceneRequest(request, ctx), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
+    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(dinnerRequest(sceneRequest(request, ctx), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   textWhileBusy,
@@ -154,7 +158,7 @@ registerHooks(id, {
     scene: {
       lines: ({ cast, state, query }) => {
         // A hearing is told its own.
-        if (atHearing()) return []
+        if (atHearing() || atDinner()) return []
         const birth = state.createdScene ? undefined : birthLines(cast.map(one => one.charId), state.date, state.time, state)
         if (birth) return birth
         const lines = cast.length === 1
@@ -190,7 +194,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(partnerLines))
-        if (cast.length === 1 && !state.createdScene) lines.push(...vowLines(cast[0], state.date, query))
+        if (cast.length === 1 && !state.createdScene) lines.push(...vowLines(cast[0], state.date, query), ...familyLines(cast[0], state.date, query))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
         if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
@@ -199,7 +203,7 @@ registerHooks(id, {
       }
     },
     'slot-reach-outs': reachOutPrompt,
-    'text-ledger': { lines: ({ charKeys }) => planLines(charKeys) },
+    'text-ledger': { lines: ({ charKeys }) => [...planLines(charKeys), ...noPlan(charKeys)] },
     'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date), ...couplePosterNote(character, date)] },
     dm: { lines: ({ character, info, state }) => [...partnerLines(character), ...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },

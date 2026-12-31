@@ -1,6 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, scene, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { reader } from './conception'
+import { familyNews, familyTold, type FamilyTopic } from './family'
 import { id } from './mod'
 import { relationships, type Baby, type Effects, type First, type Parting, type State } from './preferences'
 
@@ -119,7 +120,8 @@ const mayAdopt = (charId: string, date: number, state: State) => {
   const kid = kidOf(charId, state)
   return !has(state.vows, charId) && (has(state.pregnancies, charId) || (!!kid && date - kid.on <= 42))
 }
-const paths = (charId: string, date: number, state: State): Parting['how'][] => ['someone', 'family', ...(mayAdopt(charId, date, state) ? ['adoption' as const] : [])]
+/** One whose family gave her up has none to go home to. */
+const paths = (charId: string, date: number, state: State): Parting['how'][] => ['someone', ...(state.families[charId]?.kind === 'broken' ? [] : ['family' as const]), ...(mayAdopt(charId, date, state) ? ['adoption' as const] : [])]
 const pathWords: Record<Parting['how'], string> = {
   someone: 'somebody new in her life, who takes the child on as well',
   family: 'her family, who take her in and look after the two',
@@ -145,7 +147,9 @@ export function vowLines({ charId, firstName: name }: Character, date: number, t
   const parting = state.partings[charId]
   if (parting?.done || parting && parting.until === undefined) return [`The reader and ${name} have settled between them that the reader is no part of this, and there are no hard feelings.${parting.how === 'adoption' ? ` The child ${kidOf(charId, state) ? 'goes' : has(state.pregnancies, charId) ? 'will go' : 'has gone'} to a family who longed for one, which ${name} decided herself and stands by.` : ''}`]
   if (!open(charId, state)) return []
-  if (parting) return [`${name} has told the reader that she cannot go on waiting for them, and that she means to be ${parting.now} before long. It is not done yet. Only the reader plainly promising to be there from now on, and ${name} believing it, changes her mind.`]
+  const back = `It is not done yet. Only the reader plainly promising to be there from now on, and ${name} believing it, changes her mind.`
+  if (parting?.why === 'family') return [`${name}'s family want her home with them, and ${parting.said ? 'she has told the reader that ' : ''}she is thinking of going. ${back}`]
+  if (parting) return [`${name} has told the reader that she cannot go on waiting for them, and that she means to be ${parting.now} before long. ${back}`]
   if (!topic.test(text)) return []
   if (has(state.vows, charId)) return [`The reader has promised ${name} to be there for good, as the father. She holds them to it.`]
   return [`What the reader is going to be to ${name} and the child is not settled between them. If the reader promises to be there for good, she believes it or not as she really would. If the reader lets her know that they cannot be, she takes it as she really would too, and may fight it. Only once she has come to accept it do the two stop, on decent terms, and then what comes next is hers to say, as fits her: ${paths(charId, date, state).map(how => pathWords[how]).join(', or ')}. She never settles it for the reader.`]
@@ -175,7 +179,8 @@ export function phrase(raw: unknown): string | undefined {
 /** Where she goes and what she does there. A child nobody spoke of giving up stays with her. */
 function lifeFrom(raw: unknown, now: unknown, charId: string, date: number, response: object): Pick<Parting, 'how' | 'now'> {
   const how = paths(charId, date, relationships.read()).find(one => one === raw && (one !== 'adoption' || broughtUp(charId, response)))
-  return how ? { how, now: phrase(now) ?? fallback[how] } : { how: 'family', now: raw === 'family' ? phrase(now) ?? fallback.family : fallback.family }
+  const home = paths(charId, date, relationships.read()).includes('family') ? 'family' : 'someone'
+  return how ? { how, now: phrase(now) ?? fallback[how] } : { how: home, now: fallback[home] }
 }
 
 export function vowSaid({ charId }: Character, response: object, date: number): Pick<Effects, 'vow'> {
@@ -200,7 +205,8 @@ export function applyVow(charId: string, { vow }: Pick<Effects, 'vow'>, date: nu
 }
 
 /** A promise that has been broken is none, and only another one makes up for it. */
-export function breakVow(charId: string) {
+export function breakVow(charId: string, date: number) {
+  if (relationships.read().families[charId]?.kind === 'broken') addMemory(id, charId, { date, type: 'hated', desc: 'the reader left her too, when there was nobody else' })
   const state = relationships.read()
   const { [charId]: was, ...vows } = state.vows
   if (was) relationships.set({ ...state, vows })
@@ -234,7 +240,11 @@ export function settleKin({ before }: Pick<SlotSettled, 'before'>, there: readon
       relationships.set({ ...state, partings })
       continue
     }
-    if (!has(state.away, charId)) continue
+    if (!has(state.away, charId)) {
+      // On campus she has made up her mind, and goes with the break.
+      if (parting.until !== undefined) relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...parting, until: undefined } } })
+      continue
+    }
     part(charId)
   }
   for (const [charId, made] of Object.entries(relationships.read().vows)) {
@@ -263,7 +273,7 @@ function part(charId: string) {
 
 /** How somebody who carries the reader's child moves out, where the two have settled it before the break. */
 export function settledBefore(charId: string, state: State): { stand: 'heart' | 'parted'; now?: string } | undefined {
-  return state.partings[charId] ? { stand: 'parted', now: state.partings[charId].now } : has(state.vows, charId) ? { stand: 'heart' } : undefined
+  return state.partings[charId] && state.partings[charId].until === undefined ? { stand: 'parted', now: state.partings[charId].now } : has(state.vows, charId) ? { stand: 'heart' } : undefined
 }
 
 // ---- what she writes about unasked
@@ -279,8 +289,8 @@ const enough = { heart: 5, seen: 3 } as const
 const lateFrom = 112
 const lateTo = 120
 
-export type KinTopic = First | 'vow' | 'leaves' | 'year'
-const topics: readonly KinTopic[] = ['smile', 'crawl', 'step', 'word', 'vow', 'leaves', 'year']
+export type KinTopic = First | 'vow' | 'leaves' | 'year' | FamilyTopic
+const topics: readonly KinTopic[] = ['smile', 'crawl', 'step', 'word', 'vow', 'leaves', 'year', 'dinner', 'alone', 'home']
 /** What she would write to the reader about her and the child, if this is a day for it. */
 export function kinNews(charId: string, date: number, state: State = relationships.read()): { topic: KinTopic; about: string } | undefined {
   const info = characterInfo(charId)
@@ -291,6 +301,8 @@ export function kinNews(charId: string, date: number, state: State = relationshi
   if (!state.partings[charId] && (stand === 'heart' || stand === 'seen') && misses >= enough[stand]) {
     return { topic: 'leaves', about: `not being able to go on like this: she has asked for one Saturday after another and the reader never comes. She has begun to think of a life without them in it, says what that would be, and wants to hear from the reader before she goes through with it. She is sad rather than angry` }
   }
+  const family = familyNews(charId, date, state)
+  if (family) return family
   const first = firstMissed(charId, date, state)
   if (first) return { topic: first, about: `${kidOf(charId, state)?.name ?? 'the baby'}, who ${firsts[first].did} this week, without the reader there to see it` }
   if (has(state.vows, charId) || state.partings[charId] || state.asks[charId] === state.term) return undefined
@@ -332,11 +344,12 @@ export function kinSaid(charId: string, reply: object, date: number): boolean {
   if (said[kinFieldOf(charId, topic)] !== true) return true
   const state = relationships.read()
   if (topic === 'vow') relationships.set({ ...state, asks: { ...state.asks, [charId]: state.term } })
+  else if (topic === 'dinner' || topic === 'alone' || topic === 'home') familyTold(charId, topic, date)
   else if (topic === 'year') {
     relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...state.partings[charId], wrote: true } } })
     change(charId, { quiet: true })
   } else if (topic === 'leaves') {
-    if (open(charId, state) && !state.partings[charId]) relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...(lifeOf(charId, reply, date) ?? { how: 'family', now: fallback.family }), on: date, until: date + 10 } } })
+    if (open(charId, state) && !state.partings[charId]) relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...(lifeOf(charId, reply, date) ?? lifeFrom(undefined, '', charId, date, reply)), on: date, until: date + 10 } } })
   } else putKid(charId, { firsts: { ...kidOf(charId, state)?.firsts, [topic]: 'told' } })
   return true
 }

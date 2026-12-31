@@ -184,7 +184,7 @@ export function settleAway(ctx: SlotSettled) {
     const now = nowOf(ledger)
     if (awayOf(who, relationships.read())) {
       put(who, { stand: choice, ...(choice === 'over' ? { left: date } : {}) })
-      if (choice === 'over') breakVow(who)
+      if (choice === 'over') breakVow(who, date)
       if (now || choice === 'over') change(who, { ...(now ? { now } : {}), ...(choice === 'over' ? { parted: true, quiet: true } : {}) })
       addMemory(id, who, { date, ...(choice === 'over' ? { type: 'disliked' as const, desc: 'the reader let her go on the night she had to leave' }
         : { type: 'liked' as const, desc: 'the reader came to the tram stop and promised to be there for her' }) })
@@ -197,7 +197,7 @@ export function settleAway(ctx: SlotSettled) {
       continue
     }
     put(charId, { stand: 'missed', left: date })
-    breakVow(charId)
+    breakVow(charId, date)
     addMemory(id, charId, { date, type: 'hated', desc: 'the reader never came to say goodbye on the night she had to leave' })
   }
   for (const [charId, { word, left }] of Object.entries(relationships.read().away)) {
