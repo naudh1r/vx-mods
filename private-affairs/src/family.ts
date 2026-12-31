@@ -1,8 +1,8 @@
-import { addMemory, character, characterInfo, clock, gameFacts, readerCommitment, readerSick, startStagedScene, type ModHooks, type ReaderAppointment, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
+import { addMemory, character, characterInfo, clock, gameFacts, leaveCampus, readerCommitment, readerSick, startStagedScene, type ModHooks, type ReaderAppointment, type RelaxRow, type SceneReplyLanded, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, babyOf } from './birth'
 import { daysAlong } from './conception'
-import { childAs, open } from './kin'
+import { childAs, open, part } from './kin'
 import { longDate } from './letters'
 import { id } from './mod'
 import { turnsIn } from './pace'
@@ -11,7 +11,8 @@ import { atDinner, manners, stage, tableQuestions, type Dinner, type Manner, typ
 
 /**
  * What the family of somebody who has the reader's child makes of it, as her own backstory has them. Most have
- * none worth a word. Some want to meet the reader, once, over dinner, and some want nothing to do with her.
+ * none worth a word. Some want to meet the reader, once, over dinner, some want nothing to do with her, and a
+ * few come to fetch her home without a word to the reader.
  */
 
 const has = (record: object, key: string) => Object.hasOwn(record, key)
@@ -39,10 +40,10 @@ export function askFamily(request: StructuredRequest, npc: Character | undefined
   const rules: string[] = []
   if (!family && npc.backstory?.trim()) {
     asks[familyField] = { type: 'object', additionalProperties: false, required: ['kind', 'who', 'heads'], properties: {
-      kind: { type: 'string', enum: ['nothing', 'warm', 'strict', 'broken'] }, who: { type: 'string' }, heads: { type: 'array', items: { type: 'string', enum: heads } } } }
-    rules.push(`For ${familyField}, go by ${name}'s backstory alone, which is: "${npc.backstory.trim().replace(/\s+/g, ' ')}" It is about how the people who raised her would take it that she is having the reader's child. kind: "strict" where they are controlling, ambitious for her, powerful or hard to please, "warm" where they are close or loving, however rough, "broken" where they gave her up, are dead, cut off or cruel, and "nothing" where it says nothing of them. who is one short sentence on who they are, from what it says and no more, or empty for "nothing". heads are the one or two of them who would speak for the family, or [].`)
+      kind: { type: 'string', enum: ['nothing', 'warm', 'strict', 'broken', 'furious'] }, who: { type: 'string' }, heads: { type: 'array', items: { type: 'string', enum: heads } } } }
+    rules.push(`For ${familyField}, go by ${name}'s backstory alone, which is: "${npc.backstory.trim().replace(/\s+/g, ' ')}" It is about how the people who raised her would take it that she is having the reader's child. kind: "furious", which is rare, only where they rule her life with power, money, guards or their good name, so that they would fetch her home at once and refuse to meet the reader at all, "strict" where they are ambitious for her, controlling or hard to please but would hear the reader out, "warm" where they are close or loving, however rough, "broken" where they gave her up, are dead, cut off or cruel, and "nothing" where it says nothing of them. who is one short sentence on who they are, from what it says and no more, or empty for "nothing". heads are the one or two of them who would speak for the family, or [].`)
   }
-  if (dm && family?.on !== undefined && !family.result && !family.no && date <= family.on && dinnerTopic.test(text)) {
+  if (dm && family && family.kind !== 'furious' && family.on !== undefined && !family.result && !family.no && date <= family.on && dinnerTopic.test(text)) {
     asks[noField] = { type: 'boolean' }
     rules.push(`For ${noField}, return true only if, in RECENT MESSAGES and ${name}'s new reply, the reader has said that they are not coming to the dinner with her family on ${longDate(family.on, clock()?.season ?? 'spring')}. Otherwise return false.`)
   }
@@ -53,12 +54,12 @@ export function askFamily(request: StructuredRequest, npc: Character | undefined
 export function familySaid({ charId }: Character, response: object): Pick<Effects, 'family' | 'noDinner'> {
   const said = response as Record<string, unknown>
   const value = said[familyField] as { kind?: unknown; who?: unknown; heads?: unknown } | null | undefined
-  const kind = value && typeof value === 'object' ? (['nothing', 'warm', 'strict', 'broken'] as const).find(one => one === value.kind) : undefined
+  const kind = value && typeof value === 'object' ? (['nothing', 'warm', 'strict', 'broken', 'furious'] as const).find(one => one === value.kind) : undefined
   const speak = Array.isArray(value?.heads) ? [...new Set(value.heads.filter((one): one is Family['heads'][number] => (heads as readonly unknown[]).includes(one)))].slice(0, 2) : []
   const who = typeof value?.who === 'string' ? value.who.trim().slice(0, 200) : ''
   return {
     // A family nobody can speak for is none to have dinner with.
-    ...(kind && !familyOf(charId) ? { family: kind === 'nothing' || !who || (kind !== 'broken' && !speak.length) ? { kind: 'nothing' as const, who: '', heads: [] } : { kind, who, heads: speak } } : {}),
+    ...(kind && !familyOf(charId) ? { family: kind === 'nothing' || !who || (kind !== 'broken' && kind !== 'furious' && !speak.length) ? { kind: 'nothing' as const, who: '', heads: [] } : { kind, who, heads: kind === 'furious' ? [] : speak } } : {}),
     ...(said[noField] === true ? { noDinner: true as const } : {})
   }
 }
@@ -93,22 +94,43 @@ function knows(charId: string, date: number, state: State): boolean {
   const waited = along === undefined ? Infinity : along - (state.toldAt[charId] ?? along)
   return waited >= (family.kind === 'warm' ? roll(charId, 21, 35) : family.kind === 'strict' ? roll(charId, 14, 28) : roll(charId, 14, 21))
 }
+/** Whether she has no family left to go home to: one that gave her up, or cut her off over the reader. */
+export const noHome = (charId: string, state: State): boolean => { const family = familyOf(charId, state); return family?.kind === 'broken' || family?.result === 'cut' }
+/** Whether her family has fetched her home and she has not walked out on them. */
+export const taken = (charId: string, state: State): boolean => familyOf(charId, state)?.result === 'took'
+/** Whether her family is on its way to fetch her. */
+export const coming = (charId: string, state: State): boolean => { const family = familyOf(charId, state); return family?.kind === 'furious' && family.on !== undefined && !family.result }
+/** Whether she turns them away: for a promise of the reader's, or because the two are close. */
+const stays = (charId: string, date: number, state: State): boolean => has(state.vows, charId) || (has(state.away, charId) && state.away[charId].stand === 'heart') || close(charId, date)
+/** The Saturday they come on: she has a few days' warning, and they come while the semester lasts. */
+function fetching(charId: string, from: number, state: State): number | undefined {
+  for (let on = from + (12 - from % 7) % 7; on <= lastSaturday; on += 7) {
+    if (!(clock()?.season === 'spring' && on >= springBreak[0] && on <= springBreak[1]) && !atHospital(charId, on, state)) return on
+  }
+  return undefined
+}
 const voices = (charId: string, { heads: who }: Family) => who.map(one => `${nameOf(charId)}'s ${one}`)
 const listed = (names: readonly string[]) => names.join(' and ')
 const place = (charId: string, state: State) => has(state.away, charId) ? 'out where she lives now' : 'at a restaurant in Veridan, as they are coming into town for it'
 
-export type FamilyTopic = 'dinner' | 'alone' | 'home'
+export type FamilyTopic = 'dinner' | 'alone' | 'home' | 'fetch'
 /** What she would write to the reader about them, if this is a day for it. */
 export function familyNews(charId: string, date: number, state: State = relationships.read()): { topic: FamilyTopic; about: string } | undefined {
   const family = familyOf(charId, state)
   if (!family || !open(charId, state)) return undefined
   const { kind, who, on, told, result } = family
   if (state.partings[charId]?.why === 'family' && !state.partings[charId].said && state.partings[charId].until !== undefined) {
+    if (taken(charId, state)) return { topic: 'home', about: `being back home: her family (${who.replace(/\.$/, '')}) came for her, and with nothing promised to her she went with them. Her place on campus is gone, they will not hear of the reader, and nobody may visit. She writes in secret, says how it is there, and wants to hear plainly whether the reader will be there for her and the baby, as she would walk out on them for that` }
     return { topic: 'home', about: `her family (${who.replace(/\.$/, '')}), who want her home with them after ${result === 'never' ? 'the reader never came to the dinner' : 'that dinner'}. She has begun to think that they may be right, and wants to hear from the reader before she decides` }
   }
+  if (result === 'cut' && !told) return { topic: 'alone', about: `her family: ${who} They wanted her home with them, she told them no${state.away[charId]?.moved === 'home' ? ' and walked out' : ''}, and they have cut her off for good. She says so in her own way, however much she shows of what it does to her. The reader and the baby are what she has now` }
   if (state.partings[charId] || result || !knows(charId, date, state)) return undefined
   if (kind === 'broken') return told ? undefined : { topic: 'alone', about: `her family: ${who} She has let them know about the baby, or they have heard, and they want nothing to do with it. She says so in her own way, however much she shows of what it does to her. The reader is what she has` }
   if (on !== undefined) return undefined
+  if (kind === 'furious') {
+    const day = has(state.away, charId) && !state.away[charId].stand ? undefined : fetching(charId, date + 3, state)
+    return day === undefined ? undefined : { topic: 'fetch', about: `her family: ${who} They have found out about the baby and are beside themselves. They are coming on ${longDate(day, clock()?.season ?? 'spring')} to take her home for good, whatever it costs, and refuse to so much as meet the reader. ${stays(charId, date, state) ? 'She does not mean to go, and is afraid of what that will cost her' : 'She does not know what to tell them, and wants to know what the reader is going to be to her before then'}` }
+  }
   const next = evening(charId, date + 2, state)
   if (next === undefined) return undefined
   return { topic: 'dinner', about: `her family: ${who} ${kind === 'warm' ? 'She has told them about the baby' : 'They have found out about the baby, sooner than she wanted'}, and ${listed(voices(charId, family))} ${family.heads.length > 1 ? 'want' : 'wants'} to meet the reader over dinner on ${longDate(next, clock()?.season ?? 'spring')}, in the evening, ${place(charId, state)}. She asks the reader to come, and says what they are in for as she sees it` }
@@ -120,14 +142,14 @@ export function familyTold(charId: string, topic: FamilyTopic, date: number) {
   // The reader has ten days from the day they hear of it.
   else if (topic === 'home') { if (state.partings[charId]) relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...state.partings[charId], said: true, until: date + 10 } } }) }
   else {
-    const on = evening(charId, date + 2, state)
+    const on = topic === 'fetch' ? fetching(charId, date + 3, state) : evening(charId, date + 2, state)
     if (on !== undefined) put(charId, { on })
   }
 }
 
 /** Whose family the reader is expected by on an evening. */
 export const dinnerOn = (date: number, time: number, state: State = relationships.read()): string | undefined =>
-  time !== 1 ? undefined : Object.keys(state.families).find(charId => state.families[charId].on === date && !state.families[charId].result && open(charId, state))
+  time !== 1 ? undefined : Object.keys(state.families).find(charId => state.families[charId].on === date && state.families[charId].kind !== 'furious' && !state.families[charId].result && open(charId, state))
 export function dinnerBooked(date: number, time: number): ReaderAppointment | undefined {
   const now = clock()
   const charId = now && date >= now.date ? dinnerOn(date, time) : undefined
@@ -149,7 +171,7 @@ export function dinnerRow({ date, time }: { date: number; time: number }): Relax
 export function noPlan(charKeys: readonly string[]): string[] {
   const now = clock()
   const state = relationships.read()
-  const who = now ? Object.keys(state.families).filter(charId => { const npc = character(charId); const { on, result } = state.families[charId]; return on !== undefined && !result && on >= now.date && !!npc && charKeys.includes(charKeyOf(npc.firstName, npc.lastName)) }) : []
+  const who = now ? Object.keys(state.families).filter(charId => { const npc = character(charId); const { kind, on, result } = state.families[charId]; return kind !== 'furious' && on !== undefined && !result && on >= now.date && !!npc && charKeys.includes(charKeyOf(npc.firstName, npc.lastName)) }) : []
   return who.map(charId => `PLANS never counts the dinner with ${nameOf(charId)}'s family on ${longDate(state.families[charId].on!, now!.season)}: it is on the calendar already.`)
 }
 
@@ -162,6 +184,12 @@ export function familyLines({ charId, firstName: name }: Character, date: number
   const { who, kind, on, result, moved } = family
   const due = on !== undefined && !result && on >= date
   if (!due && !topic.test(text)) return []
+  if (kind === 'furious') {
+    if (result === 'took') return []
+    return [`${name}'s family: ${who} ${result === 'cut' ? 'They have cut her off for good, as she would not go home with them and leave the reader. She has nobody to go back to.'
+      : due ? `They know about the baby. They come on ${longDate(on, clock()?.season ?? 'spring')}, late in the evening, to take her home for good, and refuse to meet or speak to the reader. That is not played here: they do not turn up, call or send anybody in this scene. She is an adult and nobody can make her go. ${stays(charId, date, state) ? 'She means to tell them no, for the reader and the baby, though they will cut her off for it.' : 'As things stand she will go with them. Only the reader plainly promising to be there for good, and her believing it, changes that.'}`
+        : 'They do not know about the baby, and she is afraid of what they will do when they find out.'}`]
+  }
   const stands = kind === 'broken' ? family.told ? 'They know about the baby and want nothing to do with it.' : 'They do not know about the baby.'
     : result === 'won' ? 'The reader has had dinner with them, and they like the reader and are on the side of the two.'
       : result ? `${result === 'never' ? 'The reader never came to the dinner they had asked them to' : 'The reader has had dinner with them, and it went badly'}. They would rather have her home.`
@@ -272,6 +300,10 @@ export function settleFamily({ before }: Pick<SlotSettled, 'before'>) {
   for (const charId of Object.keys(relationships.read().families)) {
     const state = relationships.read()
     const { on, no, result, moved } = state.families[charId]
+    if (state.families[charId].kind === 'furious') {
+      settleFetching(charId, date, time)
+      continue
+    }
     if (result || on === undefined) continue
     if (dinner?.who === charId) {
       finish(charId, won(dinner, date, state) ? 'won' : 'lost', date)
@@ -290,6 +322,41 @@ export function settleFamily({ before }: Pick<SlotSettled, 'before'>) {
     }
   }
 }
+const change = (charId: string, leaving: Parameters<typeof leaveCampus>[2]): boolean => {
+  const done = leaveCampus(id, charId, leaving)
+  if (!done.ok) console.warn('[private-affairs] being fetched home failed:', done.error.message)
+  return done.ok
+}
+const atHome = 'living at home with her family, who hardly let her out of their sight'
+/** The evening they come for her, and a promise that reaches her at home after all. */
+function settleFetching(charId: string, date: number, time: number) {
+  const state = relationships.read()
+  const { on, result } = state.families[charId]
+  if (result === 'took') {
+    if (!has(state.vows, charId) || !open(charId, state) || !change(charId, { now: 'living in a small place of her own up the tram line, having walked out on her family', quiet: false })) return
+    put(charId, { result: 'cut', told: undefined })
+    return addMemory(id, charId, { date, type: 'loved', desc: 'the reader promised to be there, and she walked out on her family for it' })
+  }
+  if (result || on === undefined || on > date || (on === date && time !== 1)) return
+  if (!open(charId, state)) return put(charId, { on: undefined })
+  const away = has(state.away, charId) ? state.away[charId] : undefined
+  // Whoever is packing already or has the baby that night is left alone for the week.
+  if ((away && !away.stand) || atHospital(charId, on, state)) return put(charId, { on: fetching(charId, on + 1, state) })
+  const parting = state.partings[charId]
+  if (!parting && stays(charId, date, state)) {
+    put(charId, { result: 'cut' })
+    return addMemory(id, charId, { date, type: 'loved', desc: 'she chose the reader over her family, who cut her off for it' })
+  }
+  const now = parting?.how === 'adoption' ? parting.now : atHome
+  if (!change(charId, { ...(away ? {} : { how: 'was taken out of Venus University by her family' }), now, here: null })) return
+  const { [charId]: _checks, ...checks } = state.checks
+  const settled = parting && parting.until === undefined
+  relationships.set({ ...state, checks, families: { ...state.families, [charId]: { ...state.families[charId], result: 'took' } },
+    away: { ...state.away, [charId]: away ?? { last: date, stand: 'seen', moved: 'home' } },
+    partings: { ...state.partings, [charId]: settled ? { ...parting, how: parting.how === 'adoption' ? 'adoption' : 'family', now } : { how: 'family', now, on: date, until: date + 10, why: 'family' } } })
+  if (settled) part(charId)
+  else addMemory(id, charId, { date, type: 'disliked', desc: 'her family came to take her home, and the reader had promised her nothing' })
+}
 function finish(charId: string, result: NonNullable<Family['result']>, date: number) {
   put(charId, { result })
   addMemory(id, charId, { date, ...(result === 'won' ? { type: 'loved' as const, desc: 'the reader sat through dinner with her family and won them over' }
@@ -307,6 +374,10 @@ export function familyReport({ before }: SlotReport): SceneLine[] {
   const { date, time } = before
   const dinner = atDinner()
   if (dinner) return [won(dinner, date) ? status(`You won ${nameOf(dinner.who)}’s family over.`, 'positive') : status(`${nameOf(dinner.who)}’s family didn’t take to you.`, 'negative')]
+  const state = relationships.read()
+  const fetched = time !== 1 ? [] : Object.keys(state.families).filter(charId => coming(charId, state) && state.families[charId].on === date && open(charId, state) && !(has(state.away, charId) && !state.away[charId].stand) && !atHospital(charId, date, state))
+  // What she told them she writes herself.
+  if (fetched.length) return fetched.map(charId => status(`${nameOf(charId)}’s family came for her tonight.`))
   const missed = dinnerOn(date, time)
   return missed === undefined || readerSick(date, 1) ? [] : [status(`${nameOf(missed)}’s family waited for you. You never came.`, 'negative')]
 }

@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, hospitalStay } from './birth'
-import { dinnerOn } from './family'
+import { dinnerOn, taken } from './family'
 import { birthdayAsk, breakVow, kidTrip } from './kin'
 import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
@@ -44,6 +44,8 @@ export function waiting(date: number, state: State = relationships.read()): stri
   return Object.keys(state.away).filter(charId => {
     const { stand, last, misses = 0 } = state.away[charId]
     const info = characterInfo(charId)
+    // Nobody gets past the door of a family that has fetched her home.
+    if (taken(charId, state)) return false
     return (stand === 'heart' || dinnerOn(date, 1, state) === charId || (stand === 'seen' && (misses < givesUp || thinking(charId, date, state)))) && date > last && !!info?.nameKnown && !info.flags.blocked && !atHospital(charId, date, state)
   }).sort((a, b) => (state.away[b].misses ?? 0) - (state.away[a].misses ?? 0))
 }

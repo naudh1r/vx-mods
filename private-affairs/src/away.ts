@@ -5,6 +5,7 @@ import { expecting } from './expecting'
 import { longDate } from './letters'
 import { id } from './mod'
 import { goingWith } from './endings'
+import { taken } from './family'
 import { breakVow, lifeNow } from './kin'
 import { relationships, type Away, type State } from './preferences'
 import { missedNews, settleSaturday } from './saturdays'
@@ -31,7 +32,7 @@ export const knew = (charId: string, state: State) => has(state.told, charId) ||
 const justMoved = (charId: string, date: number, state: State) => {
   const away = awayOf(charId, state)
   // No break is a hundred days long, and the days of a semester before the last are further off still.
-  return !!away?.moved && away.last < 0 && away.last > -100 && date <= 6 && !has(state.texted, charId)
+  return !!away?.moved && away.moved !== 'home' && away.last < 0 && away.last > -100 && date <= 6 && !has(state.texted, charId)
 }
 
 /** What somebody who has moved out writes to the reader as the new semester begins, all of them at once. One who has yet to tell the reader why does that instead. */
@@ -230,6 +231,7 @@ function movedLine(npc: Character, { stand, moved }: Away, state: State, group: 
   const name = npc.firstName
   const why = knew(npc.charId, state) ? group ? `${name} moved away over the pregnancy, which nobody here says aloud unless it is already known to everybody.` : 'She moved there to have the baby, and the reader knows it.'
     : group ? 'She has not told the reader or anybody else here why she moved. If asked, she says she needed some quiet.' : 'She moved there over the pregnancy. Until she has told the reader of it herself, she says only that she needed some quiet.'
+  if (moved === 'home') return `${name}'s family fetched her home over the pregnancy, and her place on campus is gone${group ? '. Nobody here says why aloud unless it is already known to everybody' : ''}. ${stand === 'parted' ? standsAs.parted : taken(npc.charId, state) ? 'She lives with them for now.' : `She has walked out on them since and lives in a small place of her own up the tram line. ${stand ? standsAs[stand] : ''}`} She has a mind of her own and is never helpless or pitiful.`
   return `${name} lives in a small town up the tram line since the break${moved === 'graduated' ? ', having graduated' : ', and finishes her degree from home. Nobody made her leave, and she does not come back to live or take classes on campus'}. ${why} ${stand === 'parted' ? standsAs.parted : stand === 'over' ? 'It is over between the two, and she expects nothing of the reader.' : stand === 'heart' ? standsAs.heart : 'Nothing is promised between the two, and she would like the reader to come out and see her.'} She knows best what her days are like now, has made her own mind up about this and is never helpless or pitiful.`
 }
 
@@ -268,7 +270,7 @@ export function awayNews(charId: string, date: number, state: State): string | u
   if (away?.word !== undefined) return `${characterInfo(charId)?.flags.isLover ? 'ending things with the reader for good' : 'telling the reader that this is the last they hear from her'}, as they stopped coming and stopped writing`
   if (!away || !close(tonight && tonight !== 'with' ? { ...away, stand: tonight } : away)) return undefined
   if (justMoved(charId, date, state) && has(state.told, charId)) return greeting(charId, date, state)
-  if (date === away.last + 1) return 'letting the reader know that she got there last night, and what it is like so far'
+  if (date === away.last + 1 && away.moved !== 'home') return 'letting the reader know that she got there last night, and what it is like so far'
   return missedNews(charId, date, state)
 }
 
@@ -290,6 +292,7 @@ export function awayStanding(charId: string, date: number, state: State): string
   const now = clock()
   if (!away || !now) return undefined
   if (away.stand === 'parted') return lifeNow(charId, state) ?? 'You went separate ways'
+  if (taken(charId, state)) return 'Her family took her home'
   if (away.moved) return movedAs[away.stand === 'heart' ? 'heart' : away.stand === 'over' ? 'over' : 'seen']
   const day = away.last < 0 ? 'last semester' : `on ${longDate(away.last, now.season)}`
   return date <= away.last && !away.stand ? `Leaves ${day}` : `Left ${day}${away.stand ? ` · ${standing[away.stand]}` : ''}`

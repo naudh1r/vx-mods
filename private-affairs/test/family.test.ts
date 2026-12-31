@@ -4,7 +4,8 @@ import { afterReachOut, setHookRules, slotSettled } from '@game/src/renderer/mod
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { dinnerBooked, dinnerRequest, dinnerRow } from '../src/family'
-import { kinFieldOf, kinNews, lifeOf } from '../src/kin'
+import { applyVow, kinFieldOf, kinNews, lifeOf } from '../src/kin'
+import { waiting } from '../src/saturdays'
 import { stage } from '../src/stage'
 import { id } from '../src/mod'
 import { relationships, type Away, type Baby } from '../src/preferences'
@@ -124,4 +125,46 @@ it('lets the family speak at the table, and nobody end the evening before they h
   expect(fields()).toEqual(['lines', 'summary', 'privateAffairsAtTable'])
   stage.set({ item: null, dinner: { who: 'ann', notes: [{ at: 1, answers: (['plan', 'care', 'her'] as const).map(question => ({ question, manner: 'good' as const })) }] } })
   expect(fields()).toEqual(['lines', 'summary', 'end_scene'])
+})
+
+const furious = { privateAffairsFamily: { kind: 'furious', who: 'A rich father who has had her guarded.', heads: ['father'] } }
+/** Ann on campus, with her family on its way for the evening of day 12. */
+function fetched(lover = false) {
+  start({}, null, lover)
+  const info = charInfo({ nameKnown: true }); Object.assign(info.flags, { gaveContactInfo: true, hadSex: true, isLover: lover })
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), leavers: [], charInfo: { ann: info } }, record, { ann })
+  relationships.set({ ...state(), away: {}, pregnancies: { ann: { since: -60, paused: 0, by: '@reader', mark: 'm', day: 14 } }, told: { ann: '9/1' }, toldAt: { ann: 0 }, asks: { ann: 0 } })
+  slot(5, 0, ['ann'], furious)
+  at(8, 0)
+  expect(kinNews('ann', 8)?.topic).toBe('fetch')
+  afterReachOut({ charId: 'ann', reply: { char: 'ann', texts: ['x'], [kinFieldOf('ann', 'fetch')]: true } } as never)
+  expect([state().families.ann.on, dinnerBooked(12, 1), dinnerRow({ date: 12, time: 1 })]).toEqual([12, undefined, []])
+}
+const promise = (date: number) => { at(date, 0); applyVow('ann', { vow: 'in' }, date) }
+
+it('has somebody turn a furious family away for a promise or for being close, and lose it for good', () => {
+  for (const lover of [false, true]) {
+    fetched(lover)
+    if (!lover) promise(11)
+    slot(12, 1)
+    expect([state().families.ann.result, state().away, state().partings, game().chars]).toEqual(['cut', {}, {}, ['ann']])
+    expect([kinNews('ann', 13)?.topic, lifeOf('ann', { privateAffairsKinNext_ann: 'family', privateAffairsKinNow_ann: 'living with her parents' }, 20)?.how]).toEqual(['alone', 'someone'])
+  }
+})
+
+it('has her fetched home without a promise, out of reach, until one brings her back or ten days are over', () => {
+  const gone = () => {
+    fetched()
+    slot(12, 1)
+    expect([state().families.ann.result, state().away.ann, game().chars, waiting(19)]).toEqual(['took', { last: 12, stand: 'seen', moved: 'home' }, [], []])
+    expect(kinNews('ann', 13)?.topic).toBe('home')
+    afterReachOut({ charId: 'ann', reply: { char: 'ann', texts: ['x'], [kinFieldOf('ann', 'home')]: true } } as never)
+  }
+  gone()
+  promise(16)
+  slot(16, 0)
+  expect([state().families.ann.result, state().away.ann.stand, waiting(19)]).toEqual(['cut', 'heart', ['ann']])
+  gone()
+  for (let date = 13; date <= 24; date++) for (const time of [0, 1] as const) slot(date, time)
+  expect([state().away.ann.stand, state().partings.ann.done, kinNews('ann', 25)]).toEqual(['parted', true, undefined])
 })

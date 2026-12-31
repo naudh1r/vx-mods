@@ -352,12 +352,12 @@ export const heads = ['father', 'mother', 'grandfather', 'grandmother', 'brother
  * expect the reader, `no` that the reader has called it off, `moved` that it has been put off once, `told` that
  * she has written of them and `result` what came of it.
  */
-export type Family = { kind: 'nothing' | 'warm' | 'strict' | 'broken'; who: string; heads: (typeof heads)[number][]; since: number; on?: number; no?: true; moved?: true; told?: true; result?: 'won' | 'lost' | 'never' }
+export type Family = { kind: 'nothing' | 'warm' | 'strict' | 'broken' | 'furious'; who: string; heads: (typeof heads)[number][]; since: number; on?: number; no?: true; moved?: true; told?: true; result?: 'won' | 'lost' | 'never' | 'cut' | 'took' }
 function familyOf(v: unknown): v is Family {
   if (!v || typeof v !== 'object') return false
   const { kind, who, heads: speak, since, on, no, moved, told, result } = v as Family
-  return ['nothing', 'warm', 'strict', 'broken'].includes(kind) && typeof who === 'string' && Array.isArray(speak) && speak.every(one => heads.includes(one)) && Number.isSafeInteger(since)
-    && optional(on) && [no, moved, told].every(flag) && (result === undefined || ['won', 'lost', 'never'].includes(result))
+  return ['nothing', 'warm', 'strict', 'broken', 'furious'].includes(kind) && typeof who === 'string' && Array.isArray(speak) && speak.every(one => heads.includes(one)) && Number.isSafeInteger(since)
+    && optional(on) && [no, moved, told].every(flag) && (result === undefined || ['won', 'lost', 'never', 'cut', 'took'].includes(result))
 }
 function parting(v: unknown): v is Parting {
   if (!v || typeof v !== 'object') return false
@@ -368,8 +368,8 @@ function parting(v: unknown): v is Parting {
 export type Away = { last: number; stand?: 'heart' | 'over' | 'missed' | 'seen' | 'parted'; misses?: number; left?: number; word?: number
   /** The Saturdays she last asked about, last spent with the reader, was last stood up on and last had a check-up on. */
   asked?: number; met?: number; stood?: number; check?: number
-  /** She was not expelled but moved out over a break to have the baby, or because she had graduated as well. */
-  moved?: 'out' | 'graduated' }
+  /** She was not expelled but moved out over a break to have the baby, because she had graduated as well, or when her family fetched her home. */
+  moved?: 'out' | 'graduated' | 'home' }
 /** What somebody holds against the reader: whom they left, the day it was heard, whether from a friend, and how far it has been talked of. */
 export type Blames = { about: string; on: number; friend?: true; close?: true; asked?: true; talked?: true }
 export type How = 'father' | 'secret' | 'knew'
@@ -408,7 +408,7 @@ function openCase(v: unknown): v is Case {
 function awayFrom(v: unknown): v is Away {
   if (!v || typeof v !== 'object') return false
   const { last, stand, misses, left, word, asked, met, stood, check, moved } = v as Away
-  return Number.isSafeInteger(last) && [misses, left, word, asked, met, stood, check].every(optional) && (stand === undefined || ['money', 'heart', 'over', 'missed', 'seen', 'parted'].includes(stand)) && (moved === undefined || moved === 'out' || moved === 'graduated')
+  return Number.isSafeInteger(last) && [misses, left, word, asked, met, stood, check].every(optional) && (stand === undefined || ['money', 'heart', 'over', 'missed', 'seen', 'parted'].includes(stand)) && (moved === undefined || moved === 'out' || moved === 'graduated' || moved === 'home')
 }
 /** Saves from before Saturdays promised money, had them come by, or never said since when they were left. */
 const sinceSaturdays = ({ stand, last, misses, left, word, ...days }: Away): Away => ({ ...days, last, ...(stand ? { stand: (stand as string) === 'money' ? 'heart' : stand } : {}),
