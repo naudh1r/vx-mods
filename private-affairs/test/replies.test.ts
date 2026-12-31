@@ -1,3 +1,4 @@
+import { resumeHeldCycles } from '../src/decisions'
 import { turnOf } from '../src/pillReasons'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord, restoreApi, stubApi } from '@game/test/fixtures'
@@ -18,13 +19,17 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { saveField, recordField } = await import('@game/packages/modkit/src/renderer/saveField')
   const { sceneField } = await import('@game/packages/modkit/src/renderer/sceneField')
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
+  const subscribeConversation = (key: string, changed: () => void) => useGameStore.subscribe((next, old) => {
+    if (next.bunnyboard.conversations[key] !== old.bunnyboard.conversations[key]) changed()
+  })
+  const { currentRun } = await import('@game/src/renderer/stores/loop/state')
   const game = () => useGameStore.getState()
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   return { scene: () => null, registerHooks, saveField, recordField, sceneField, formatNumericGameDate, gameFacts, useGameFacts: gameFacts,
     clock: () => ({ date: game().date, time: game().time, season: 'spring' }),
     characterInfo: (key: string) => game().charInfo[key], character: (key: string) => game().characters[key],
     conversation: (key: string) => game().bunnyboard.conversations[key],
-    currentRun: () => ({}), modIsOn: (key: string) => useModsStore.getState().switches.on[key] === true, invoke: async () => ({ ok: false }), saveChanges: async () => { saves.ran++; return { ok: true, data: null } },
+    currentRun, subscribeConversation, modIsOn: (key: string) => useModsStore.getState().switches.on[key] === true, invoke: async () => ({ ok: false }), saveChanges: async () => { saves.ran++; return { ok: true, data: null } },
     rosterIds: () => game().chars, botSays: () => true, bunnybotSays: () => true, useModOption: () => true }
 })
 
@@ -88,9 +93,25 @@ it('holds a new contact’s cycle disclosure until her text is delivered', async
   await text('What cycle day is it?', { messages: ['Day thirteen.'], privateAffairsCycleShared: true })
   expect(relationships.read().held.ann.effects.cycle).toBe(true)
   expect(relationships.read().sharedCycles.ann).toBeUndefined()
-  settle(30, 0); at(30, 1); releaseHeldReplies()
+  settle(30, 0)
+  expect(relationships.read().sharedCycles.ann).toBeUndefined()
+  const save = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave(save, playthroughRecord({ playerPronouns: 'he' }), { ann, bea })
+  resumeHeldCycles()
+  expect(relationships.read().sharedCycles.ann).toBeUndefined()
+  at(30, 1); releaseHeldReplies()
   expect(game().bunnyboard.conversations.ann.heldReply).toBeUndefined()
   expect(relationships.read().sharedCycles.ann).toBe(true)
+})
+
+it('discards a held cycle disclosure if they meet before delivery', async () => {
+  at(12, 0); away = true
+  await text('What cycle day is it?', { messages: ['Day thirteen.'], privateAffairsCycleShared: true })
+  expect(relationships.read().held.ann.effects.cycle).toBe(true)
+  dropHeldRepliesForCast(['ann'])
+  settle(12, 0); at(12, 1); releaseHeldReplies()
+  expect(relationships.read().sharedCycles.ann).toBeUndefined()
+  expect(relationships.read().held.ann).toBeUndefined()
 })
 
 it('files nothing from a held reply before it can be read', async () => {
@@ -101,6 +122,8 @@ it('files nothing from a held reply before it can be read', async () => {
   const state = relationships.read()
   expect([state.sharedCycles, state.disclosed, state.overrides]).toEqual([{}, {}, {}])
   settle(date, 0)
+  expect(relationships.read().sharedCycles).toEqual({})
+  at(date, 1); releaseHeldReplies()
   expect(relationships.read().sharedCycles).toEqual({ ann: true })
 })
 it('never counts a held reply dropped because they met', async () => {

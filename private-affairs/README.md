@@ -169,7 +169,8 @@ strangers. On a cycle question she gets her timing and can share it or decline.
 When English cycle keywords appear in the new message,
 the last twelve lines of the chat or the scene, the existing reply or scene ledger
 also returns whether she has shared it. The model decides that, so a plain yes
-counts, and a true answer unlocks ongoing estimates in this playthrough. Nothing
+counts, and a true answer unlocks ongoing estimates in this playthrough. A held
+reply unlocks the tracker only when the phone releases it, even after reloading. Nothing
 is asked in other calls or once she has shared. Older chats are not scanned, and the
 model can misjudge a statement. Discovery is independent of protection preference.
 

@@ -28,7 +28,7 @@ import { noteScene } from './feed'
 import { fits, reasonKeys, turnOf, whyLine, whyRule, whySaid } from './pillReasons'
 import { cycleField, cycleContext, cycleTopic, npcCycle } from './cycle'
 import { applyExpecting, askExpecting, expecting, expectingLines, expectingSaid, forgetTexting, shownCycle, stillSaid } from './expecting'
-import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
+import { character, characterInfo, clock, conversation, currentRun, formatNumericGameDate, saveChanges, scene, subscribeConversation, type ModHooks, type RequestSpots, type SlotSettled } from '@vx/modkit/renderer'
 import { genderOf, charKeyOf, type Character, type CharInfo, type StructuredRequest } from '@vx/modkit/shared'
 import { id } from './mod'
 import { initializeCycle, disclose, currentPreference, labels, relationships, valid, type Effects, type Preference, type Rewrite } from './preferences'
@@ -304,6 +304,7 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
     const { [charId]: _was, ...held } = before.held
     if (Object.keys(effects).length) held[charId] = { ids: [...hold.messageIds], shows, date, effects }
     relationships.set({ ...before, held })
+    if (effects.cycle) watchCycle(charId)
     return
   }
   // Only a reply can be written again, so a text she sent unasked neither marks one nor takes one back.
@@ -313,6 +314,13 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   const undo = before.rewrites[charId]
   if (undo && answers && undo.to === answers) restore(charId, undo)
   const effects = said(npc, reply, reply.messages, now.date)
+  // A slow reply can land after the clock advanced but before the phone opened.
+  if (effects.cycle && hold && !hold.opened && hold.messageIds.length) {
+    const state = relationships.read()
+    relationships.set({ ...state, held: { ...state.held, [charId]: { ids: [...hold.messageIds], shows, date, effects: { cycle: true } } } })
+    watchCycle(charId)
+    delete effects.cycle
+  }
   const fresh = Object.hasOwn(before.fresh, charId) ? before.fresh[charId] : undefined
   if (expectingSaid(npc, reply, now.date).told === false && fresh && !fresh.kind && answers && fresh.to === answers && Object.hasOwn(before.told, charId)) {
     // The reply that told him was written again without it.
@@ -353,15 +361,52 @@ export const afterDmReply: ModHooks['afterDmReply'] = ({ character: npc, charId,
   if (relationships.read() !== before && thread?.messages.at(-1)?.exReplyTo) void saveChanges(id, { run: currentRun() })
 }
 
-/** Files what held replies said once they are there to read, and drops what was never read. */
+// The boundary save is written before the phone opens, sometimes a whole night earlier.
+const watching = new Map<string, () => void>()
+
+function watchCycle(charId: string) {
+  watching.get(charId)?.()
+  const run = currentRun()
+  const check = () => {
+    const state = relationships.read()
+    const entry = state.held[charId]
+    const hold = conversation(charId)?.heldReply
+    const pending = currentRun() === run && entry?.effects.cycle
+    if (pending && hold && !hold.opened && stillSaid(charId, entry.ids)) return
+    watching.get(charId)?.()
+    watching.delete(charId)
+    if (!pending || !stillSaid(charId, entry.ids)) return
+    const { [charId]: _, ...held } = state.held
+    const { cycle, ...rest } = entry.effects
+    if (Object.keys(rest).length) held[charId] = { ...entry, effects: rest }
+    relationships.set({ ...state, held, sharedCycles: { ...state.sharedCycles, [charId]: true } })
+  }
+  watching.set(charId, subscribeConversation(charId, check))
+  check()
+}
+
+export function resumeHeldCycles() {
+  for (const stop of watching.values()) stop()
+  watching.clear()
+  for (const [key, entry] of Object.entries(relationships.read().held)) {
+    if (entry.effects.cycle) watchCycle(key)
+  }
+}
+
+/** Keep the cycle pending until delivery. Other effects retain their slot timing. */
 function settleHeld(slot: number) {
   const state = relationships.read()
   const due = Object.entries(state.held).filter(([charId, { shows, ids }]) => shows <= slot + 1 || !stillSaid(charId, ids))
   if (!due.length) return
-  relationships.set({ ...state, held: Object.fromEntries(Object.entries(state.held).filter(([charId]) => !due.some(([one]) => one === charId))) })
-  for (const [charId, { ids, date, effects }] of due) {
+  const held = { ...state.held }
+  for (const [charId, entry] of due) {
+    if (entry.effects.cycle && stillSaid(charId, entry.ids)) held[charId] = { ...entry, effects: { cycle: true } }
+    else delete held[charId]
+  }
+  relationships.set({ ...state, held })
+  for (const [charId, { ids, date, effects: { cycle, ...effects } }] of due) {
     const npc = character(charId)
-    if (npc && stillSaid(charId, ids)) apply(npc, effects, date, Math.floor(slot / 2))
+    if (npc && Object.keys(effects).length && stillSaid(charId, ids)) apply(npc, effects, date, Math.floor(slot / 2))
   }
 }
 
