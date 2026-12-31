@@ -6,6 +6,7 @@ import { longDate, midterms } from './letters'
 import { id } from './mod'
 import { knownSex, sexOf } from './sex'
 import { turnsIn } from './pace'
+import { taken } from './family'
 import { bond, childAs, growth } from './kin'
 import { relationships, type Baby, type BabyLook, type State } from './preferences'
 import { stage } from './stage'
@@ -66,7 +67,7 @@ const looks = ({ hair, eyes }: BabyLook) => `a wisp of ${hair} hair and ${eyes} 
 function calls(charId: string, state: State): boolean {
   const info = characterInfo(charId)
   const stand = has(state.away, charId) ? state.away[charId].stand : 'seen'
-  return has(state.told, charId) && (stand === 'heart' || stand === 'seen') && !!info?.nameKnown && info.flags.gaveContactInfo === true && !info.flags.blocked
+  return has(state.told, charId) && !taken(charId, state) && (stand === 'heart' || stand === 'seen') && !!info?.nameKnown && info.flags.gaveContactInfo === true && !info.flags.blocked
 }
 
 /** Who is in labor in a half-day, and wants the reader there. */

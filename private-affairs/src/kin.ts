@@ -128,7 +128,9 @@ const pathWords: Record<Parting['how'], string> = {
   adoption: 'an adoption by a family who long for a child, and her degree at a university in another city'
 }
 const unsaid = 'Never choose "adoption" unless she has said so herself.'
-const adoption = /\badopt\w*|\b(?:another|a new|a good|a loving|different) (?:family|home)\b|\b(?:family|couple|people|parents) (?:who|that)\b|\bg[ia]v(?:e|ing) (?:him|her|it|them|the baby|\w+) (?:up|away)\b|\bfoster\w*/i
+const child = "(?:him|her|it|them|the (?:baby|child|kid)|(?:our|my) (?:baby|child|kid|son|daughter))"
+/** Giving the child to others in so many words. Moving house, a cat or her own childhood is none of it. */
+const adoption = new RegExp(`\\badopt(?!\\w* (?:a|an|the|some|another) (?:\\w+ )?(?:cat|kitten|dog|puppy|pet|rabbit|bunny))\\w*|\\bg[ia]v(?:e|en|ing) ${child} (?:up|away)\\b|\\b(?:a|another|some|any) (?:\\w+ )?(?:family|couple|parents)\\b[^.!?\\n]{0,40}\\b(?:raise|take|have|want|love|adopt|keep) ${child}\\b|\\b${child} (?:to|with|by) (?:a|another|some) (?:\\w+ )?(?:family|couple|parents)\\b`, 'i')
 /** Whether giving the child up is something she has brought up, in what she has just written or a little before. */
 function broughtUp(charId: string, response: object): boolean {
   const { texts, messages } = response as { texts?: unknown; messages?: unknown }
@@ -162,7 +164,7 @@ const what = 'one short lowercase phrase that reads after "she is now" and start
 export function askVow(request: StructuredRequest, npc: Character | undefined, date: number, text: string, dm: boolean): StructuredRequest {
   const { properties, required } = request.schema.schema
   const state = relationships.read()
-  if (!npc || !open(npc.charId, state) || (state.partings[npc.charId] && state.partings[npc.charId].until === undefined) || !(topic.test(text) || state.partings[npc.charId] || coming(npc.charId, state))
+  if (!npc || !open(npc.charId, state) || (state.partings[npc.charId] && state.partings[npc.charId].until === undefined && state.partings[npc.charId].on !== date) || !(topic.test(text) || state.partings[npc.charId] || coming(npc.charId, state))
     || !properties || typeof properties !== 'object' || vowField in properties || !Array.isArray(required)) return request
   const { charId, firstName: name } = npc
   const where = dm ? `RECENT MESSAGES and ${name}'s new reply` : 'SCENE SO FAR'
@@ -233,6 +235,8 @@ export function settleKin({ before }: Pick<SlotSettled, 'before'>, there: readon
     if (turns) addMemory(id, charId, { date, type: 'loved', desc: `the reader came for their child's ${ordinal[turns] ?? 'latest'} birthday` })
   }
   for (const [charId, parting] of Object.entries(relationships.read().partings)) {
+    // Nobody runs out of days on a warning they have yet to get, unless she finds no way to give it.
+    if (parting.why === 'family' && !parting.said && parting.until !== undefined && !there.includes(charId) && date < parting.until + 10) continue
     if (parting.done || (parting.until !== undefined && !there.includes(charId) && date < parting.until)) continue
     const state = relationships.read()
     // Coming out after all is an answer as well.

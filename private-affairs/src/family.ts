@@ -44,7 +44,7 @@ export function askFamily(request: StructuredRequest, npc: Character | undefined
       kind: { type: 'string', enum: ['nothing', 'warm', 'strict', 'broken', 'furious'] }, who: { type: 'string' }, heads: { type: 'array', items: { type: 'string', enum: heads } } } }
     rules.push(`For ${familyField}, go by ${name}'s backstory alone, which is: "${npc.backstory.trim().replace(/\s+/g, ' ')}" It is about how the people who raised her would take it that she is having the reader's child. kind: "furious", which is rare, only where they rule her life with power, money, guards or their good name, so that they would fetch her home at once and refuse to meet the reader at all, "strict" where they are ambitious for her, controlling or hard to please but would hear the reader out, "warm" where they are close or loving, however rough, "broken" where they gave her up, are dead, cut off or cruel, and "nothing" where it says nothing of them. who is one short sentence on who they are, from what it says and no more, or empty for "nothing". heads are the one or two of them who would speak for the family, or [].`)
   }
-  if (dm && family && family.kind !== 'furious' && family.on !== undefined && !family.result && !family.no && date <= family.on && dinnerTopic.test(text)) {
+  if (dm && family && family.kind !== 'furious' && family.on !== undefined && !family.result && date <= family.on && dinnerTopic.test(text)) {
     asks[noField] = { type: 'boolean' }
     rules.push(`For ${noField}, return true only if, in RECENT MESSAGES and ${name}'s new reply, the reader has said that they are not coming to the dinner with her family on ${longDate(family.on, clock()?.season ?? 'spring')}. Otherwise return false.`)
   }
@@ -116,7 +116,8 @@ function knows(charId: string, date: number, state: State): boolean {
   if (!family || family.kind === 'nothing' || date < family.since + 2) return false
   if (family.by) return true
   const along = daysAlong(state, charId, date)
-  const waited = along === undefined ? Infinity : along - (state.toldAt[charId] ?? along)
+  const told = state.toldAt[charId]
+  const waited = along === undefined ? Infinity : told === undefined ? date - family.since : along - told
   return waited >= (family.kind === 'warm' ? promised(charId, state) ? roll(charId, 21, 35) : roll(charId, 7, 14) : family.kind === 'strict' ? roll(charId, 14, 28) : roll(charId, 14, 21))
 }
 /** Whether she has no family left to go home to: one that gave her up, or cut her off over the reader. */
@@ -401,13 +402,15 @@ export function familyReport({ before }: SlotReport): SceneLine[] {
   if (before.replaying || before.createdScene) return []
   const { date, time } = before
   const dinner = atDinner()
-  if (dinner) return [won(dinner, date) ? status(`You won ${nameOf(dinner.who)}’s family over.`, 'positive') : status(`${nameOf(dinner.who)}’s family didn’t take to you.`, 'negative')]
+  const lines: SceneLine[] = []
+  if (dinner) lines.push(won(dinner, date) ? status(`You won ${nameOf(dinner.who)}’s family over.`, 'positive') : status(`${nameOf(dinner.who)}’s family didn’t take to you.`, 'negative'))
   const state = relationships.read()
   const fetched = time !== 1 ? [] : Object.keys(state.families).filter(charId => coming(charId, state) && state.families[charId].on === date && open(charId, state) && !(has(state.away, charId) && !state.away[charId].stand) && !atHospital(charId, date, state))
   // What she told them she writes herself.
-  if (fetched.length) return fetched.map(charId => status(`${nameOf(charId)}’s family came for her tonight.`))
+  lines.push(...fetched.map(charId => status(`${nameOf(charId)}’s family came for her tonight.`)))
   const missed = dinnerOn(date, time)
-  return missed === undefined || readerSick(date, 1) ? [] : [status(`${nameOf(missed)}’s family waited for you. You never came.`, 'negative')]
+  if (!dinner && missed !== undefined && !readerSick(date, 1)) lines.push(status(`${nameOf(missed)}’s family waited for you. You never came.`, 'negative'))
+  return lines
 }
 /** Whom it is dinner with, and with whose family, at the table. */
 export const atTable: ModHooks['sceneStaging'] = () => { const dinner = atDinner(); return dinner ? { voices: tableVoices([dinner.who]) } : null }

@@ -66,7 +66,7 @@ function dinnerOf(v: unknown): Dinner | undefined {
   if (!v || typeof v !== 'object') return undefined
   const { who, notes } = v as Dinner
   return typeof who === 'string' && Array.isArray(notes) && notes.every(one => Number.isSafeInteger(one?.at) && (one.rude === undefined || one.rude === true) && Array.isArray(one.answers)
-    && one.answers.every(({ question, manner }) => tableQuestions.includes(question) && manners.includes(manner))) ? { who, notes } : undefined
+    && one.answers.every(answer => tableQuestions.includes(answer?.question) && manners.includes(answer?.manner))) ? { who, notes } : undefined
 }
 
 export const stage = sceneField<Stage>(id, {

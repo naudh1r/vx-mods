@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
-import { afterReachOut, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
+import { afterDmReply, afterReachOut, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { dinnerBooked, dinnerRequest, dinnerRow } from '../src/family'
@@ -181,4 +181,26 @@ it('has a loving family hear it from her, sooner where the reader has promised n
     return state().families.ann.by
   }
   expect([heard(warm, false, 12), heard(warm, true, 12), heard(warm, true, 40), heard(strict, true, 40)]).toEqual(['scared', undefined, 'ready', 'expelled'])
+})
+
+it('keeps what her family is like through a reply written again, and takes back only what it said of the dinner', () => {
+  met()
+  invited()
+  relationships.set({ ...state(), families: {} })
+  const thread = (exReplyTo?: string) => ({ charId: 'ann', unread: 0, summary: null, messages: [{ id: 'p1', sender: 'player', text: 'so?', date: 9, time: 0 }, { id: 'r', sender: 'contact', text: 'x', date: 9, time: 0, ...(exReplyTo ? { exReplyTo } : {}) }] })
+  const reply = (said: object, again?: string) => {
+    useGameStore.setState(now => ({ bunnyboard: { ...now.bunnyboard, conversations: { ann: thread(again) } } }) as never)
+    afterDmReply({ charId: 'ann', character: ann, reply: { messages: ['...'], ...said } as never })
+  }
+  reply(strict)
+  reply({}, 'p1')
+  expect(state().families.ann?.kind).toBe('strict')
+  relationships.set({ ...state(), rewrites: {}, families: { ann: { ...state().families.ann, on: 12 } } })
+  reply({ privateAffairsNoDinner: true })
+  expect(state().families.ann.no).toBe(true)
+  reply({ privateAffairsNoDinner: true }, 'p1')
+  expect(state().families.ann.no).toBe(true)
+  reply({ privateAffairsNoDinner: false }, 'p1')
+  expect(state().families.ann).toMatchObject({ kind: 'strict', on: 12 })
+  expect(state().families.ann.no).toBeUndefined()
 })

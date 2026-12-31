@@ -226,12 +226,17 @@ const standsAs: Record<NonNullable<Away['stand']>, string> = {
   parted: 'The two have settled that they go separate ways, and nobody is to blame.'
 }
 
+/** The same for whoever her family has fetched home, from campus or from where she lived by then. */
+function fetchedLine({ charId, firstName: name }: Character, { stand, moved }: Away, state: State, group: boolean): string {
+  const before = moved === 'home' ? 'her place on campus is gone' : moved ? `she had ${moved === 'graduated' ? 'graduated' : 'given up campus'} before that` : 'she had been expelled before that'
+  return `${name}'s family fetched her home over the pregnancy, and ${before}${group ? '. Nobody here says why aloud unless it is already known to everybody' : ''}. ${taken(charId, state) ? `She lives at home with them now. ${stand === 'parted' ? standsAs.parted : ''}` : `She has walked out on them since and lives in a small place of her own up the tram line. ${stand ? standsAs[stand] : ''}`} She has a mind of her own and is never helpless or pitiful.`
+}
+
 /** The same for whoever moved out to have the baby. */
 function movedLine(npc: Character, { stand, moved }: Away, state: State, group: boolean): string {
   const name = npc.firstName
   const why = knew(npc.charId, state) ? group ? `${name} moved away over the pregnancy, which nobody here says aloud unless it is already known to everybody.` : 'She moved there to have the baby, and the reader knows it.'
     : group ? 'She has not told the reader or anybody else here why she moved. If asked, she says she needed some quiet.' : 'She moved there over the pregnancy. Until she has told the reader of it herself, she says only that she needed some quiet.'
-  if (moved === 'home') return `${name}'s family fetched her home over the pregnancy, and her place on campus is gone${group ? '. Nobody here says why aloud unless it is already known to everybody' : ''}. ${stand === 'parted' ? standsAs.parted : taken(npc.charId, state) ? 'She lives with them for now.' : `She has walked out on them since and lives in a small place of her own up the tram line. ${stand ? standsAs[stand] : ''}`} She has a mind of her own and is never helpless or pitiful.`
   return `${name} lives in a small town up the tram line since the break${moved === 'graduated' ? ', having graduated' : ', and finishes her degree from home. Nobody made her leave, and she does not come back to live or take classes on campus'}. ${why} ${stand === 'parted' ? standsAs.parted : stand === 'over' ? 'It is over between the two, and she expects nothing of the reader.' : stand === 'heart' ? standsAs.heart : 'Nothing is promised between the two, and she would like the reader to come out and see her.'} She knows best what her days are like now, has made her own mind up about this and is never helpless or pitiful.`
 }
 
@@ -239,6 +244,7 @@ function movedLine(npc: Character, { stand, moved }: Away, state: State, group: 
 export function awayLine(npc: Character, date: number, state: State = relationships.read(), group = false): string | undefined {
   const away = awayOf(npc.charId, state)
   if (!away) return undefined
+  if (away.moved === 'home' || taken(npc.charId, state)) return fetchedLine(npc, away, state, group)
   if (away.moved) return movedLine(npc, away, state, group)
   const name = npc.firstName
   const { They } = PRONOUNS[genderOf(npc)]

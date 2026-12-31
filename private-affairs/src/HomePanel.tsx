@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { currentRun, interludeNow, openPanel, showError, useClock, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
-import { familyNote, flyHome, goHomeTo, goingHome, listed, picked, shares } from './home'
+import { familyNote, flyHome, goHomeTo, goingHome, listed, picked, settledHome, shares } from './home'
 import { relationships } from './preferences'
 
 export const homePanel = 'private-affairs-home'
@@ -19,7 +19,7 @@ export function HomePanel({ theme, onClose }: GameModalProps) {
   const close = () => { if (!busy) onClose() }
   const { host, overlayProps } = useModalShell(close)
   if (!host || !now || !all.length) return null
-  const settled = state.home && !state.home.off ? state.home : undefined
+  const settled = settledHome(state)
   const who = picks.filter(charId => all.includes(charId))
   const go = () => {
     setBusy(true)
@@ -31,7 +31,7 @@ export function HomePanel({ theme, onClose }: GameModalProps) {
       {settled ? <>
         <h2>You’re going home to {listed(settled.who)}</h2>
         <p>Your bags are packed. Say your goodbyes first, then pick “Go home” when you’re ready.</p>
-        <button type="button" className="vu-btn vu-btn--quiet" onClick={() => { void flyHome() }}><span>Change my mind</span><small>Pick somebody else, or fly home</small></button>
+        <button type="button" className="vu-btn vu-btn--quiet" onClick={() => { void flyHome().then(error => { if (error) showError(error) }) }}><span>Change my mind</span><small>Pick somebody else, or fly home</small></button>
         <button type="button" className="vu-btn vu-btn--primary vu-paper" onClick={close}>Got it</button>
       </> : <>
         <h2>Where’s home?</h2>

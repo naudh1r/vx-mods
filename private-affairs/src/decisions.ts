@@ -232,6 +232,11 @@ function restore(charId: string, undo: Rewrite) {
   const state = relationships.read()
   const next = Object.fromEntries(lasting.map(key => {
     const { [charId]: _now, ...rest } = state[key] as Record<string, unknown>
+    // What her family is like is decided once, so only what the reply said of the dinner goes with it.
+    if (key === 'families' && undo.families === undefined && Object.hasOwn(state.families, charId)) {
+      const { no: _no, ...family } = state.families[charId]
+      return [key, { ...rest, [charId]: family }]
+    }
     return [key, undo[key] === undefined ? rest : { ...rest, [charId]: undo[key] }]
   }))
   relationships.set({ ...state, ...next })

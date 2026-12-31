@@ -166,7 +166,7 @@ export type State = {
   /** How the playthrough ends once this slot is over, never on a save that goes on. */
   fate?: Fate
   /** Whom the reader goes home to as this semester ends and how that is told, `off` where they fly home after all. */
-  home?: { who: string[]; lines: string[]; off?: true }
+  home?: Home
   /** This is the semester the reader graduates in. */
   finals?: true
   /** The reader has been at a hearing before, and the day of it while its semester lasts. */
@@ -356,6 +356,11 @@ export const heads = ['father', 'mother', 'grandfather', 'grandmother', 'brother
  * expect the reader, `no` that the reader has called it off, `moved` that it has been put off once, `told` that
  * she has written of them and `result` what came of it.
  */
+/** An ending written for going home to somebody. */
+export type Told = { who: string[]; lines: string[] }
+/** The one picked, and any others written this semester, which have been paid for. */
+export type Home = Told & { off?: true; kept?: Told[] }
+const told = <T extends Told>(v: T | undefined): v is T => !!v && typeof v === 'object' && [v.who, v.lines].every(all => Array.isArray(all) && all.length > 0 && all.every(one => typeof one === 'string'))
 /** How her family came to know: from her, afraid and alone with it or ready to, or by something that gave her away. */
 export const waysOut = ['scared', 'ready', 'born', 'moved', 'expelled', 'talk', 'showing', 'slip'] as const
 export type WayOut = (typeof waysOut)[number]
@@ -580,7 +585,7 @@ export const relationships = saveField<State>(id, {
       visit: Number.isSafeInteger(data.visit) ? data.visit : undefined,
       seenOn: Number.isSafeInteger(data.seenOn) ? data.seenOn : undefined,
       cold: Array.isArray(data.cold) && data.cold.length === 2 && data.cold.every(Number.isSafeInteger) ? data.cold : undefined,
-      home: data.home && typeof data.home === 'object' && [data.home.who, data.home.lines].every(all => Array.isArray(all) && all.length > 0 && all.every(one => typeof one === 'string')) ? { who: data.home.who, lines: data.home.lines, ...(data.home.off === true ? { off: true as const } : {}) } : undefined,
+      home: told(data.home) ? { who: data.home.who, lines: data.home.lines, ...(data.home.off === true ? { off: true as const } : {}), ...(Array.isArray(data.home.kept) ? { kept: data.home.kept.filter(told) } : {}) } : undefined,
       finals: data.finals === true ? true : undefined,
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
