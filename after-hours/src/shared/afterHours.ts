@@ -169,7 +169,8 @@ export function nightPrompt(contact: Contact): string {
   return `It is late at night, and students are expected to be in their own dorm rooms by now. ${contact.firstName} and the reader are both in their rooms, and neither is going anywhere tonight, so ${p.subject} does not suggest meeting up now. Making plans for another time is fine. It is just the hour, not something to remark on.`
 }
 
-export const stayOverPrompt = "This is the evening. If the scene ends in another character's dorm room or the reader's, and both of them want it, they can spend the night there together. It is only an option, never a goal."
+/** Lets an evening end with somebody staying the night, once the reader has said so, and leaves the morning to its own opening. */
+export const stayOverPrompt = "This is the evening. If the scene winds down in another character's dorm room or the reader's and everybody wants it, they can spend the night together: an option, never a goal. The reader decides. Unless they already have, one character asks once, for all who would stay, and the reply ends there without answering for the reader or ending the scene. Anybody can still change their mind after. A night together ends the scene before morning, which is written later."
 
 /** Lets a scene of three or more play out whole, then keeps two at most for the night. */
 export const stayOverCapPrompt = "However many are in the scene, it plays out with all of them. Only when it ends and they settle in for the night can at most two characters stay with the reader; anyone else finds a reason to head home then, never the one whose room it is."
@@ -186,7 +187,7 @@ export function lastThingTonightPrompt(commitment: Exclude<Commitment, { kind: '
 /** Names the stay-over partner, a second guest and the room using the ledger's saved keys. */
 export function stayOverLedgerInstruction(pronouns: ReaderPronouns): string {
   const reader = readerWordsOf(pronouns)
-  return `Set stayedOverWith to the key of the character spending tonight with the reader as the scene ends; in a character's room, the one whose room it is. Set alsoStayedOver to the key of a second character spending the night with them too, or "none". Set stayedOverIn to "herRoom" for a character's room or "hisRoom" for the reader's room, regardless of pronouns. Set all three to "none" if ${reader.he} is spending the night alone. Count only someone the scene shows staying the night: agreeing to stay, settling in to sleep, or falling asleep there. Being in a room together, or in bed, is not enough; if the scene stops before that is decided, set all three to "none".`
+  return `Set stayedOverWith to the key of the character spending tonight with the reader as the scene ends; in a character's room, the one whose room it is. Set alsoStayedOver to the key of a second character spending the night with them too, or "none". Set stayedOverIn to "herRoom" for a character's room or "hisRoom" for the reader's room, regardless of pronouns. Set all three to "none" if ${reader.he} is spending the night alone. Count only someone the scene shows staying the night: agreeing to stay, settling in to sleep, or falling asleep there. Whoever left or was sent home after agreeing is not staying. Being in a room together, or in bed, is not enough; if the scene stops before that is decided, set all three to "none".`
 }
 
 /** Stages waking together, the parting lines of whoever stayed and the return to the usual morning. */
@@ -225,6 +226,14 @@ export function morningReturnPrompt(
 export function sleepingTextPrompt(contact: Contact): string {
   const p = pronounsOf(contact)
   return `${contact.firstName} fell asleep before reading the reader's messages. Write the reply ${p.they} sends in the morning after reading them. ${p.They} can mention falling asleep, but there's no need to make a topic of it.`
+}
+
+/** On the morning after a night together, tells whoever shared it that they have parted since. `host` is whose room it was, none for the reader's own. */
+export function partedPrompt(contact: Contact, host: Contact | null): string {
+  const name = contact.firstName
+  return host === null ? `${name} woke up in the reader's room this morning, said goodbye and has gone home since.`
+    : host.firstName === name ? `The reader woke up in ${name}'s room this morning, said goodbye and has gone home since.`
+      : `The reader and ${name} woke up in ${host.firstName}'s room this morning, said goodbye and have each gone home since.`
 }
 
 /** The contact catches up after some time at home away from the phone. */

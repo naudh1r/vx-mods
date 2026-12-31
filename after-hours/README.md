@@ -104,6 +104,9 @@ A Busy status for Bunnyboard, and a night in your room after the evening to text
 
 - An evening scene in their room or yours can end with you spending the night together, if
   both of you want it. It is an option, never a goal.
+- It is yours to decide. Unless you have said so already, somebody asks once, for everybody who would
+  stay, and leaves the answer to you. The scene then ends that same night, not in the morning.
+- A yes can be taken back. After a fight they may walk out or send you home, and nobody has stayed over.
 - Two of them can stay with you. A bigger evening plays out with everyone in it, but when it ends
   and you settle in for the night, everyone past two finds a reason to head home. The one whose
   room it is always stays.
@@ -117,8 +120,18 @@ A Busy status for Bunnyboard, and a night in your room after the evening to text
   their own lines with their expression (five to seven between the two of them when two stayed),
   then the line where you part, where the stage turns to your room without them. The
   usual morning lines follow, then the normal landing. The night itself is not summed up again.
+- Text them that morning and they know you have gone home.
 - Their parting words are part of the morning's narration, not a scene: nothing more is counted for
   them, and the landing after is the ordinary one.
+
+## 0.7.22
+
+- Staying over is up to you now. Unless you've already said so, somebody asks once and waits for
+  your answer. The scene then ends that same night, and the morning opens as usual.
+- You can both still change your mind. If somebody leaves or gets sent home after a fight, it no
+  longer counts as a stay-over.
+- When you text somebody the morning after a night together, they know you've already said goodbye
+  and gone home.
 
 ## 0.7.21
 

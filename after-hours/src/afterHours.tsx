@@ -33,7 +33,7 @@ import {
 import {
   AFTER_HOURS_MOD, asleepTonight, awayTextPrompt, busyByCommitment, busyPrompt, busyTextPrompt, commitmentWords, composeYes,
   heldReplyWhen, idleAtHome, morningReturnPrompt, nightOwed, nightPrompt, normalize, sleepingTextPrompt, stagedUntil,
-  lastThingTonightPrompt, stayOverCapPrompt, stayOverLedgerInstruction, stayOverOf, stayOverPrompt, toggledStatus, type AfterHours, type Commitment
+  lastThingTonightPrompt, partedPrompt, stayOverCapPrompt, stayOverLedgerInstruction, stayOverOf, stayOverPrompt, toggledStatus, type AfterHours, type Commitment
 } from './shared/afterHours'
 import { afterHoursText } from './shared/afterHoursText'
 import './AfterHours.css'
@@ -112,6 +112,14 @@ function recordSleepers(date: number): void {
     })
   }).map(contact => contact.charId)
   status.set({ ...data, sleep: { ...sleep, asleep } })
+}
+
+/** What a chat on the morning after a night together is told of how it ended. */
+function parted(contact: Character, date: number, time: TimeSlot): string[] {
+  const stay = status.read().stayOver
+  if (!stay || stay.morning !== globalSlotOf(date, time) || (contact.charId !== stay.charId && contact.charId !== stay.also)) return []
+  const host = stay.room === 'herRoom' ? character(stay.charId) : null
+  return host === undefined ? [] : [partedPrompt(contact, host)]
 }
 
 /** Fixes the daytime idle list once, excluding the person in the morning goodbye. */
@@ -407,7 +415,8 @@ registerHooks(AFTER_HOURS_MOD, {
         ...(!state.asleep && state.away === undefined && heldNight() ? [nightPrompt(character)] : []),
         ...(state.heldUntil && !state.sharedClass ? [heldReplyWhen(character, state.asleep === true, state.heldUntil)] : []),
         ...busyLines(character, state.heldUntil ?? state),
-        ...(state.heldUntil ? [] : lastThingTonight(state.date, state.time))
+        ...(state.heldUntil ? [] : lastThingTonight(state.date, state.time)),
+        ...parted(character, state.date, state.time)
       ]
     }
   }
