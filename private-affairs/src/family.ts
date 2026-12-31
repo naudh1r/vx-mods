@@ -6,7 +6,8 @@ import { childAs, open, part } from './kin'
 import { longDate } from './letters'
 import { id } from './mod'
 import { turnsIn } from './pace'
-import { heads, relationships, type Effects, type Family, type State } from './preferences'
+import { isOut } from './rumors'
+import { heads, relationships, type Effects, type Family, type State, type WayOut } from './preferences'
 import { atDinner, manners, stage, tableQuestions, type Dinner, type Manner, type TableQuestion } from './stage'
 
 /**
@@ -86,13 +87,37 @@ function evening(charId: string, from: number, state: State): number | undefined
   return undefined
 }
 const roll = (charId: string, from: number, to: number) => from + Math.floor(seededRand(`${id}:family:v1:${gameFacts().playthroughId}:${charId}`)() * (to - from + 1))
+/** Whether the reader has promised her to be there, for good or on Saturdays. */
+const promised = (charId: string, state: State): boolean => has(state.vows, charId) || (has(state.away, charId) && state.away[charId].stand === 'heart')
+/** The week from which a belly cannot be hidden on a call. */
+const shows = 18
+/** How they come to know, by what has really happened. A loving family hears it from her: sooner where she is alone with it. */
+function wayOut(charId: string, date: number, state: State): WayOut {
+  const family = familyOf(charId, state)
+  if (family?.by) return family.by
+  if (family?.kind === 'warm') return promised(charId, state) ? 'ready' : 'scared'
+  const away = has(state.away, charId) ? state.away[charId] : undefined
+  return has(state.babies, charId) && !has(state.pregnancies, charId) ? 'born' : away ? away.moved ? 'moved' : 'expelled' : isOut(charId, state) ? 'talk' : (daysAlong(state, charId, date) ?? 0) >= shows * 7 ? 'showing' : 'slip'
+}
+const waysKnown: Record<WayOut, string> = {
+  scared: 'She was terrified, with nothing settled between her and the reader, until she could not carry it any longer: she called home in tears and told them everything. They were good to her about it, and want to know why she was so afraid',
+  ready: 'She told them herself once she felt ready, nervous but glad to, and said that the reader has promised to be there',
+  born: 'She had kept the baby from them, until they heard it in the background of a call',
+  moved: 'They could not make sense of her giving up her place on campus, and kept asking until the reason came out',
+  expelled: 'They wanted to know why the university had put her out, and kept asking until the reason came out',
+  talk: 'It had got around campus, and through somebody there it reached them before she had said a word',
+  showing: 'She had kept it from them, until they saw her belly on a video call',
+  slip: 'She had kept it from them, until something small gave her away: whatever fits this family and how closely they watch her, like a doctor\'s bill that went to them, a visit home she kept putting off or how she sounded on the phone. It was not the university, talk on campus or the reader'
+}
+const wayKnown = (charId: string, date: number, state: State): string => waysKnown[wayOut(charId, date, state)]
 /** Whether they know of it by now. */
 function knows(charId: string, date: number, state: State): boolean {
   const family = familyOf(charId, state)
   if (!family || family.kind === 'nothing' || date < family.since + 2) return false
+  if (family.by) return true
   const along = daysAlong(state, charId, date)
   const waited = along === undefined ? Infinity : along - (state.toldAt[charId] ?? along)
-  return waited >= (family.kind === 'warm' ? roll(charId, 21, 35) : family.kind === 'strict' ? roll(charId, 14, 28) : roll(charId, 14, 21))
+  return waited >= (family.kind === 'warm' ? promised(charId, state) ? roll(charId, 21, 35) : roll(charId, 7, 14) : family.kind === 'strict' ? roll(charId, 14, 28) : roll(charId, 14, 21))
 }
 /** Whether she has no family left to go home to: one that gave her up, or cut her off over the reader. */
 export const noHome = (charId: string, state: State): boolean => { const family = familyOf(charId, state); return family?.kind === 'broken' || family?.result === 'cut' }
@@ -101,7 +126,7 @@ export const taken = (charId: string, state: State): boolean => familyOf(charId,
 /** Whether her family is on its way to fetch her. */
 export const coming = (charId: string, state: State): boolean => { const family = familyOf(charId, state); return family?.kind === 'furious' && family.on !== undefined && !family.result }
 /** Whether she turns them away: for a promise of the reader's, or because the two are close. */
-const stays = (charId: string, date: number, state: State): boolean => has(state.vows, charId) || (has(state.away, charId) && state.away[charId].stand === 'heart') || close(charId, date)
+const stays = (charId: string, date: number, state: State): boolean => promised(charId, state) || close(charId, date)
 /** The Saturday they come on: she has a few days' warning, and they come while the semester lasts. */
 function fetching(charId: string, from: number, state: State): number | undefined {
   for (let on = from + (12 - from % 7) % 7; on <= lastSaturday; on += 7) {
@@ -125,15 +150,15 @@ export function familyNews(charId: string, date: number, state: State = relation
   }
   if (result === 'cut' && !told) return { topic: 'alone', about: `her family: ${who} They wanted her home with them, she told them no${state.away[charId]?.moved === 'home' ? ' and walked out' : ''}, and they have cut her off for good. She says so in her own way, however much she shows of what it does to her. The reader and the baby are what she has now` }
   if (state.partings[charId] || result || !knows(charId, date, state)) return undefined
-  if (kind === 'broken') return told ? undefined : { topic: 'alone', about: `her family: ${who} She has let them know about the baby, or they have heard, and they want nothing to do with it. She says so in her own way, however much she shows of what it does to her. The reader is what she has` }
+  if (kind === 'broken') return told ? undefined : { topic: 'alone', about: `her family: ${who} Where any of them are left to tell, she worked up the nerve to tell them herself about the baby, hoping for once that they would care, and they want nothing to do with it. Where nobody is left, there is nobody for her to tell, and that weighs on her now. She says so in her own way, however much she shows of what it does to her. The reader is what she has` }
   if (on !== undefined) return undefined
   if (kind === 'furious') {
     const day = has(state.away, charId) && !state.away[charId].stand ? undefined : fetching(charId, date + 3, state)
-    return day === undefined ? undefined : { topic: 'fetch', about: `her family: ${who} They have found out about the baby and are beside themselves. They are coming on ${longDate(day, clock()?.season ?? 'spring')} to take her home for good, whatever it costs, and refuse to so much as meet the reader. ${stays(charId, date, state) ? 'She does not mean to go, and is afraid of what that will cost her' : 'She does not know what to tell them, and wants to know what the reader is going to be to her before then'}` }
+    return day === undefined ? undefined : { topic: 'fetch', about: `her family: ${who} They have found out about the baby and are beside themselves. ${wayKnown(charId, date, state)}. They are coming on ${longDate(day, clock()?.season ?? 'spring')} to take her home for good, whatever it costs, and refuse to so much as meet the reader. ${stays(charId, date, state) ? 'She does not mean to go, and is afraid of what that will cost her' : 'She does not know what to tell them, and wants to know what the reader is going to be to her before then'}` }
   }
   const next = evening(charId, date + 2, state)
   if (next === undefined) return undefined
-  return { topic: 'dinner', about: `her family: ${who} ${kind === 'warm' ? 'She has told them about the baby' : 'They have found out about the baby, sooner than she wanted'}, and ${listed(voices(charId, family))} ${family.heads.length > 1 ? 'want' : 'wants'} to meet the reader over dinner on ${longDate(next, clock()?.season ?? 'spring')}, in the evening, ${place(charId, state)}. She asks the reader to come, and says what they are in for as she sees it` }
+  return { topic: 'dinner', about: `her family: ${who} ${kind === 'warm' ? 'They know about the baby' : 'They have found out about the baby, sooner than she wanted'}. ${wayKnown(charId, date, state)}. Now ${listed(voices(charId, family))} ${family.heads.length > 1 ? 'want' : 'wants'} to meet the reader over dinner on ${longDate(next, clock()?.season ?? 'spring')}, in the evening, ${place(charId, state)}. She asks the reader to come, and says what they are in for as she sees it` }
 }
 /** Files that she has written of it. */
 export function familyTold(charId: string, topic: FamilyTopic, date: number) {
@@ -143,7 +168,8 @@ export function familyTold(charId: string, topic: FamilyTopic, date: number) {
   else if (topic === 'home') { if (state.partings[charId]) relationships.set({ ...state, partings: { ...state.partings, [charId]: { ...state.partings[charId], said: true, until: date + 10 } } }) }
   else {
     const on = topic === 'fetch' ? fetching(charId, date + 3, state) : evening(charId, date + 2, state)
-    if (on !== undefined) put(charId, { on })
+    // How they heard is kept as she tells it, whatever happens after.
+    if (on !== undefined) put(charId, { on, by: wayOut(charId, date, state) })
   }
 }
 
@@ -187,13 +213,14 @@ export function familyLines({ charId, firstName: name }: Character, date: number
   if (kind === 'furious') {
     if (result === 'took') return []
     return [`${name}'s family: ${who} ${result === 'cut' ? 'They have cut her off for good, as she would not go home with them and leave the reader. She has nobody to go back to.'
-      : due ? `They know about the baby. They come on ${longDate(on, clock()?.season ?? 'spring')}, late in the evening, to take her home for good, and refuse to meet or speak to the reader. That is not played here: they do not turn up, call or send anybody in this scene. She is an adult and nobody can make her go. ${stays(charId, date, state) ? 'She means to tell them no, for the reader and the baby, though they will cut her off for it.' : 'As things stand she will go with them. Only the reader plainly promising to be there for good, and her believing it, changes that.'}`
+      : due ? `They know about the baby.${family.by ? ` ${wayKnown(charId, date, state)}.` : ''} They come on ${longDate(on, clock()?.season ?? 'spring')}, late in the evening, to take her home for good, and refuse to meet or speak to the reader. That is not played here: they do not turn up, call or send anybody in this scene. She is an adult and nobody can make her go. ${stays(charId, date, state) ? 'She means to tell them no, for the reader and the baby, though they will cut her off for it.' : 'As things stand she will go with them. Only the reader plainly promising to be there for good, and her believing it, changes that.'}`
         : 'They do not know about the baby, and she is afraid of what they will do when they find out.'}`]
   }
-  const stands = kind === 'broken' ? family.told ? 'They know about the baby and want nothing to do with it.' : 'They do not know about the baby.'
+  const how = family.by ? ` ${wayKnown(charId, date, state)}.` : ''
+  const stands = kind === 'broken' ? family.told ? 'Where any of them are left, she has told them about the baby, and they want nothing to do with it.' : 'They do not know about the baby.'
     : result === 'won' ? 'The reader has had dinner with them, and they like the reader and are on the side of the two.'
       : result ? `${result === 'never' ? 'The reader never came to the dinner they had asked them to' : 'The reader has had dinner with them, and it went badly'}. They would rather have her home.`
-        : due ? `They know about the baby, and expect the reader for dinner on ${longDate(on, clock()?.season ?? 'spring')}, in the evening, ${place(charId, state)}. ${moved ? 'It has been moved once already, and they will not move it again.' : 'If the reader cannot come she gets them to agree to the Saturday after, once.'} No other day or hour can be had`
+        : due ? `They know about the baby.${how} They expect the reader for dinner on ${longDate(on, clock()?.season ?? 'spring')}, in the evening, ${place(charId, state)}. ${moved ? 'It has been moved once already, and they will not move it again.' : 'If the reader cannot come she gets them to agree to the Saturday after, once.'} No other day or hour can be had`
           + '. The dinner is not played here.' : knows(charId, date, state) ? 'They know about the baby.' : `They do not know about the baby. ${kind === 'strict' ? 'She dreads the day they find out.' : 'She means to tell them before long.'}`
   return [`${name}'s family: ${who} ${stands}`]
 }
@@ -242,6 +269,7 @@ export function dinnerRequest(request: StructuredRequest, date: number): Structu
     'THE DINNER',
     `This scene is a dinner on Saturday evening, ${place(dinner.who, state)}, where ${name}'s family meets the reader for the first and only time. ${family.who} They are ${family.kind === 'strict' ? 'hard to please: they have plans for her that the reader is no part of, they weigh every word, and nothing vague gets past them' : 'good to her and curious about the reader: too many questions, too much on every plate, and a warning or two that is meant'}. Play them as this family and no other would be.`,
     `${listed(names)} ${names.length > 1 ? 'speak for the family and are' : 'speaks for the family and is'} given as "speaker" ${names.map(one => `"${one}"`).join(' or ')}, word for word. They are never drawn. Anybody else at or around the table stays in the narration. ${name} sits beside the reader and speaks for herself.`,
+    `HOW THEY HEARD: ${wayKnown(dinner.who, date, state)}. Where the two have texted or spoken about it already, it was as she said then.`,
     `WHAT THEY KNOW: ${baby ? `${name} has ${childAs(baby, date - baby.on)} with the reader${baby.adopted ? '' : ', who is there too'}` : `${name} is pregnant by the reader${along === undefined ? '' : `, in week ${Math.floor(along / 7) + 1}`}`}. ${lover ? 'The two are a couple.' : 'The two are no couple, and that sits badly with them.'}${has(state.vows, dinner.who) ? ' She has told them that the reader promised to be there for good.' : ''} They know of nobody else the reader sees, and ${name} does not bring it up. ${has(state.away, dinner.who) ? state.away[dinner.who].moved ? `They know that ${name} gave up her place on campus for it.` : `They know that ${name} was expelled over it.` : 'They have heard of no hearing or letter from the university.'}`,
     `Everybody is an adult, ${name} included: her family can push, but decides nothing for her. However dark the mood, nobody is hurt or threatened with it. Nobody from campus is run into, and nothing here is sexual.`,
     'THIS PART OF IT'

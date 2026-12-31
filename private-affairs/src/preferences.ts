@@ -352,12 +352,15 @@ export const heads = ['father', 'mother', 'grandfather', 'grandmother', 'brother
  * expect the reader, `no` that the reader has called it off, `moved` that it has been put off once, `told` that
  * she has written of them and `result` what came of it.
  */
-export type Family = { kind: 'nothing' | 'warm' | 'strict' | 'broken' | 'furious'; who: string; heads: (typeof heads)[number][]; since: number; on?: number; no?: true; moved?: true; told?: true; result?: 'won' | 'lost' | 'never' | 'cut' | 'took' }
+/** How her family came to know: from her, afraid and alone with it or ready to, or by something that gave her away. */
+export const waysOut = ['scared', 'ready', 'born', 'moved', 'expelled', 'talk', 'showing', 'slip'] as const
+export type WayOut = (typeof waysOut)[number]
+export type Family = { by?: WayOut; kind: 'nothing' | 'warm' | 'strict' | 'broken' | 'furious'; who: string; heads: (typeof heads)[number][]; since: number; on?: number; no?: true; moved?: true; told?: true; result?: 'won' | 'lost' | 'never' | 'cut' | 'took' }
 function familyOf(v: unknown): v is Family {
   if (!v || typeof v !== 'object') return false
-  const { kind, who, heads: speak, since, on, no, moved, told, result } = v as Family
+  const { by, kind, who, heads: speak, since, on, no, moved, told, result } = v as Family
   return ['nothing', 'warm', 'strict', 'broken', 'furious'].includes(kind) && typeof who === 'string' && Array.isArray(speak) && speak.every(one => heads.includes(one)) && Number.isSafeInteger(since)
-    && optional(on) && [no, moved, told].every(flag) && (result === undefined || ['won', 'lost', 'never', 'cut', 'took'].includes(result))
+    && optional(on) && [no, moved, told].every(flag) && (by === undefined || waysOut.includes(by)) && (result === undefined || ['won', 'lost', 'never', 'cut', 'took'].includes(result))
 }
 function parting(v: unknown): v is Parting {
   if (!v || typeof v !== 'object') return false

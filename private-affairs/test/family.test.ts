@@ -168,3 +168,17 @@ it('has her fetched home without a promise, out of reach, until one brings her b
   for (let date = 13; date <= 24; date++) for (const time of [0, 1] as const) slot(date, time)
   expect([state().away.ann.stand, state().partings.ann.done, kinNews('ann', 25)]).toEqual(['parted', true, undefined])
 })
+
+it('has a loving family hear it from her, sooner where the reader has promised nothing, and any other by what has happened', () => {
+  const warm = { privateAffairsFamily: { kind: 'warm', who: 'A loving father.', heads: ['father'] } }
+  const heard = (kind: object, promised: boolean, since: number) => {
+    start(promised ? {} : { stand: 'seen' })
+    relationships.set({ ...state(), toldAt: { ann: 65 - since } })
+    slot(4, 0, ['ann'], kind)
+    at(9, 0)
+    const topic = kinNews('ann', 9)?.topic
+    if (topic) afterReachOut({ charId: 'ann', reply: { char: 'ann', texts: ['x'], [kinFieldOf('ann', topic)]: true } } as never)
+    return state().families.ann.by
+  }
+  expect([heard(warm, false, 12), heard(warm, true, 12), heard(warm, true, 40), heard(strict, true, 40)]).toEqual(['scared', undefined, 'ready', 'expelled'])
+})
