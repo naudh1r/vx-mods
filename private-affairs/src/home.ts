@@ -62,7 +62,7 @@ function about(charId: string, state: State, date: number): string {
   const along = daysAlong(state, charId, date)
   const kids = kidsOf(charId, state)
   const family = state.families[charId]
-  const kept = info.memories.filter(({ desc }) => !behindDoors.test(desc)).slice(-12)
+  const kept = info.memories.filter(({ desc }) => !behindDoors.test(desc)).slice(-8)
   const sex = along === undefined ? undefined : knownSex(charId, state)
   return [
     `${npc.firstName.toUpperCase()} ${npc.lastName}: ${[npc.personality, npc.backstory].map(clean).filter(Boolean).join(' ')}`,

@@ -6,3 +6,9 @@ export function keepSceneOpen(user: string): string {
   const end = user.indexOf('\nSUMMARY\n', start + 1)
   return start < 0 || end < 0 ? user : user.slice(0, start) + user.slice(end)
 }
+
+// Only the quoted conversation, never the instructions that follow it.
+export function visibleText(user: string, header: 'RECENT MESSAGES' | 'SCENE SO FAR'): string {
+  const block = user.split(header + "\n'''\n")[1]
+  return block?.split("\n'''")[0] ?? ''
+}

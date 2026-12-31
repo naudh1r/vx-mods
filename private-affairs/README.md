@@ -143,8 +143,8 @@ rules out Prefer without. Vague wording such as "you sleep together" counts as
 vaginal intercourse only when the setting decides, and never where the model calls every act of theirs something else. It decides only between male
 and female characters. The contact tab marks such a result **Your default**.
 
-Intimate scenes and scenes with an involved partner get one private line naming the
-default. The player's action and the partner's wishes come first, and the partner may
+Ordinary scenes with a cast get a short stock count. Physical cues such as kissing,
+getting into bed or undressing bring in the default and any break instruction. The player's action and the partner's wishes come first, and the partner may
 refuse. DMs never get it.
 
 ## Phase 3A.0 · Cycle tracker
@@ -530,7 +530,7 @@ No model call is added. It needs the game's `leaveCampus`.
   six weeks, and is then met on Saturdays as before.
 - **Its looks.** The colour of its hair and eyes is settled at birth and kept: each is its mother's or one of a few common ones, as the game never says how the player looks.
 - **Photos.** With Photo Feature on, a mother can send one of the baby when the talk comes to it, with her in it or of the baby alone. It is always an everyday one, drawn again or not, and the baby looks the same in each.
-  The first comes by itself: at the landing right after the birth for a player who was there, with the news for one who missed it, and with her first text back after a break.
+  The detailed photo instructions follow recent talk of the child or photos. The first comes by itself: at the landing right after the birth for a player who was there, with the news for one who missed it, and with her first text back after a break.
   Nothing with the baby goes on the feed, and a day at the hospital leaves no photo behind.
 - **After-scene posts** (`src/feed.ts`). One made of a scene a pregnancy or a baby came up in stays off the feed, unless the pregnancy is registered and still going on. There, a post
   whose words or replies give it away, her own already by talk of names or a congratulation, is an announcement: word is out on campus, whoever answered knows, and one in three of the player's other lovers has read it.
@@ -562,7 +562,7 @@ A man and a woman on the roster who are dating can have a pregnancy the player i
 - She tells the player that it could be either. Her boyfriend takes it for his until he learns otherwise, in a chat, in a scene or from campus. He holds it against the player.
 - **Who gets the blame.** Campus takes it for her boyfriend's. The player is named beside him (`doubt.named`) only once somebody lets it out: her closest friend, who has heard both names from her about one time in three and whose word goes round with the rest,
   her boyfriend two days after he learns of it, or a post of hers that names the player.
-- From week 8 the two can go for a DNA test, once both have agreed to it, on any morning she is free but that of a hearing of the player's. That costs the player $100, and nothing where the Dean has asked for it. The result comes a week later in a text of hers or face to face.
+- From week 8 the two can go for a DNA test, once both have agreed to it, on any morning she is free but that of a hearing of the player's. That costs the player $100, and nothing where the Dean has asked for it. Agreement is checked against the visible chat or scene transcript. The result comes a week later in a text of hers or face to face.
 - **The Dean.** With the player named, the office writes to them as a possible father, whether she ever told them or not, and calls the two in: the hearing of Phase 4C, which `src/named.ts` shows it through `asDean`. Not knowing is an honest answer there. Both agreeing to a test, or having given samples by themselves already, puts it off,
   with the letter, the three mornings and the week's wait as for any other. A result that clears the player, or bears out what they never flatly denied, comes in a last letter and ends it; one that proves a flat denial wrong calls the second hearing. Her boyfriend then answers for his alone, off screen, and goes one time in two.
 - With only her boyfriend named, the two are heard without the player. Asked for the father, she names the player 25% of the time where she is close to them, 85% where she cannot stand them and else 50%. Nothing is decided then, and the Dean asks the player for a sample by letter. Giving none calls them in.
@@ -618,7 +618,7 @@ of the player's own gender kissed or slept with the player themselves, and which
 `src/home.ts` and `src/HomePanel.tsx`. On the evening of the goodbyes that ends any semester, a player with a family of their own is asked where home is, in a window that comes up by itself once and stays behind a button among the landing's tools.
 
 - **Who counts:** whoever has the player's child, or is having it and has told them, where the player has promised to be there, nothing is ending between them, and the two are a couple or she likes them at least well enough to be friendly. Two or more only where each of them has agreed to an open relationship.
-- **The ending** is written then, by the one model call the mod makes itself: tonight's tram up the line, and one ordinary day three years on. It is kept on the save (`home`), with every other one written that evening, so only a pick that is new costs a call. A pick that no longer holds is not played. A call that fails leaves everything as it was and can be tried again.
+- **The ending** is written then, by the one model call the mod makes itself: tonight's tram up the line, and one ordinary day three years on. The writer gets up to eight filtered memories per mother. It is kept on the save (`home`), with every other one written that evening, so only a pick that is new costs a call. A pick that no longer holds is not played. A call that fails leaves everything as it was and can be tried again.
 - **"Go home"** on the game's own menu then plays it in place of the flight home. The picture, the last window and Continue are the game's, and a semester continued into knows nothing of it.
 
 ## Part 2B · Saturdays, and what leaving her costs

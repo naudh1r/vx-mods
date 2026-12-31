@@ -398,8 +398,10 @@ export function babyLines(npc: Character, date: number, time: number, where: 'sc
     ? [`${name} keeps this private and deflects without confirming or denying anything.`] : []
   if (baby.adopted) return baby.knows ? [`${name} had a baby with the reader, which has grown up with another family since soon after its birth. The two both know it. She does not bring it up, and does not regret it.`] : []
   if (!baby.knows) return [`${name} had a baby ${old(date - baby.on)}, and the reader is the father, which the reader does not know. She keeps it to herself unless they ask her directly.`]
+  const pictures = /\b(?:photos?|pics?|pictures?|selfies?|snapshots?|images?|videos?|show me|let me see)\b/i.test(text)
+    || babyWords.test(text) || childWords.test(text) || (!!baby.name && text.toLowerCase().includes(baby.name.toLowerCase()))
   return [`${name} has ${asBaby(baby, date - baby.on)} with the reader, born ${old(date - baby.on)} and ${inWard(baby, date) ? `with her in the maternity ward of ${hospital}, where the two stay another night at most` : 'living with her'}. It has ${small(baby, date) ? looks(lookOf(npc.charId, state)) : (({ hair, eyes }) => `${hair} hair and ${eyes} eyes`)(lookOf(npc.charId, state))}.${baby.name || baby.came === 'away' ? '' : ` It has no name yet: that is the reader's to give, and ${name} never makes one up or says it has one, unless the reader has just named it.`} ${stood[baby.came]} ${where === 'group' ? 'Nobody here brings it up unless they plainly know of it already. ' : ''}${growth(npc.charId, baby, date)}${bond(baby, date)} It is looked after somewhere else, and not mentioned, whenever anything intimate is about to happen or does.`,
-    ...(where === 'dm' && modIsOn('photo-feature') && small(baby, date) ? [...(inWard(baby, date) ? [wardRule(name)] : []), pictureRule(name)] : [])]
+    ...(where === 'dm' && modIsOn('photo-feature') && small(baby, date) ? [...(inWard(baby, date) ? [wardRule(name)] : []), pictures ? pictureRule(name) : 'No picture of the baby.'] : [])]
 }
 
 /** Words that put a baby in a picture, and the ones that only sound like it. */

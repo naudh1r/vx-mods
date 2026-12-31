@@ -414,7 +414,7 @@ const testField = 'privateAffairsDnaTest'
 const heField = 'privateAffairsHeKnows'
 const testTopic = /\b(?:dna|paternity|tests?|swabs?|father|dad|whose|yours|mine)\b/i
 /** Asks whether one of the two let the reader know, or settled it in front of them, and what has been said of the father. */
-export function askCouple(request: StructuredRequest, npc: Character | undefined, date: number, dm: boolean): StructuredRequest {
+export function askCouple(request: StructuredRequest, npc: Character | undefined, date: number, dm: boolean, visible = ''): StructuredRequest {
   const at = npc && sharedBy(npc.charId, date)
   const { properties, required } = request.schema.schema
   if (!at || at.own.over || !properties || typeof properties !== 'object' || field in properties || !Array.isArray(required)) return request
@@ -432,7 +432,7 @@ export function askCouple(request: StructuredRequest, npc: Character | undefined
     asks[field] = { type: 'string', enum: ['none', 'told', ...(own.what || due ? [] : ['register', 'hide', 'end'])] }
     rules.push(`For ${field}, go by ${where}: ${own.what || due ? '' : `"register", "hide" or "end" where ${name} says in plain words that this is what they will do about ${several ? `${nameOf(her)}'s` : 'the'} pregnancy, a maybe not counting, `}"told" where ${name} has ${own.what || due ? '' : 'only '}let the reader know of ${what}, and otherwise "none".`)
   }
-  if (own.doubt && npc.charId === her && !own.doubt.agreed && testTopic.test(request.user.slice(-6000))) {
+  if (own.doubt && npc.charId === her && !own.doubt.agreed && testTopic.test(visible)) {
     asks[testField] = { type: 'boolean' }
     rules.push(`For ${testField}, return true only if, in ${dm ? `RECENT MESSAGES and ${where}` : where}, the reader and ${name} have both agreed to a DNA test. Otherwise return false.`)
   }

@@ -16,8 +16,7 @@ type Brand = typeof brands[number]
 
 export function supply(counts: Readonly<Record<string, number>> = {}) {
   const stock = brands.map(b => b + ' ' + (3 * (counts['mod:' + id + ':' + b] ?? 0) + relationships.read()[b]))
-  return 'Reader condoms at scene start: ' + stock.join(', ') +
-    '. Respect available quantities. Only if actually used, make the supplier and type clear in narration. An offer is not consent or use. Do not assume anyone has supplies.'
+  return `Reader's condoms: ${stock.join(', ')}. If used, show supplier and type. Never assume supplies or consent.`
 }
 
 // About one scene in ten, settled by the save, so a retry of the scene repeats it.

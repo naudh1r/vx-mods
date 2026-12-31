@@ -1,3 +1,4 @@
+import { visibleText } from './prompt'
 import { askCheckUp, checkUpBlock, checkUpBooked, checkUpIn, checkUpLines, checkUpNote, checkUpRow, keepCheckUps, noteCheckUp } from './checkups'
 import { examRoom, hospitalLines, waitingRoom } from './hospital'
 import { items, offerLine, showsLetter, clearOffer, cutOffer, sendOffer } from './Items'
@@ -60,6 +61,9 @@ const preferences: Record<Preference, string> = {
   unprotected: 'prefers no protection',
   flexible: 'is flexible about protection'
 }
+
+// Early cues matter: the break must be part of the narration, never inferred afterwards.
+const physical = /\b(?:kiss\w*|mak(?:e|ing) out|beds?|bedrooms?|sheets|undress\w*|unbutton\w*|unzip\w*|strip\w*|naked|clothes off|caress\w*|straddl\w*|rubbers?|latex|foreplay|intima\w*|sleep\w* together|slept together|spend the night|hook\w* up|moan\w*|thrust\w*|penetrat\w*|inside (?:her|you|me)|fuck\w*|orgasm\w*|oral|anal|threesome|foursome|lube|lubricant)\b/i
 
 // What the reader types is only what they try.
 const bareLine = ({ firstName: name }: Character) =>
@@ -144,8 +148,21 @@ registerHooks(id, {
   hangoutCheck,
   gameModals: { [noticePanel]: NoticePanel, [letterPanel]: LetterPanel, [mailPanel]: MailPanel, [hearingPanel]: HearingPanel, [proofPanel]: ProofPanel, [goodbyePanel]: GoodbyePanel, [namePanel]: NamePanel, [homePanel]: HomePanel },
   landingStatus: BodyStatus,
-  requests: { dm: (request, ctx) => askCouple(tellCouple(askPlace(noteCheckUp(askFallout(dmRequest(request, ctx), ctx.character, true), ctx.character.charId, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.state.time, ctx.newMessage), ctx.character, ctx.state.date, ctx.newMessage), ctx.character, ctx.state.date, true),
-    ledger: (request, ctx) => askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false), aloneWith(), false)))))), scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(dinnerRequest(sceneRequest(request, ctx), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
+  requests: {
+    dm: (request, ctx) => {
+      const { character, newMessage, state: { date, time } } = ctx
+      const visible = visibleText(request.user, 'RECENT MESSAGES').split('\n').slice(-12).join('\n') + '\n' + newMessage
+      const reply = askFallout(dmRequest(request, ctx), character, true)
+      const checked = noteCheckUp(reply, character.charId, date, time, newMessage)
+      const placed = askPlace(checked, character, date, time, newMessage)
+      return askCouple(tellCouple(placed, character, date, newMessage), character, date, true, visible)
+    },
+    ledger: (request, ctx) => {
+      const visible = visibleText(request.user, 'SCENE SO FAR')
+      const couple = askCouple(ledgerRequest(request, ctx), theirSpeaker(scene(), ctx.state.date), ctx.state.date, false, visible)
+      return askBills(askBirth(askCheckUp(settleVisit(askNow(askFallout(couple, aloneWith(), false))))))
+    },
+    scene: (request, ctx) => ctx.state.createdScene ? sceneRequest(request, ctx) : staysIll(goesOn(dinnerRequest(sceneRequest(request, ctx), ctx.state.date), ctx.cast.map(one => one.charId), ctx.state.date)), 'slot-intro': introRequest },
   afterDmReply,
   reachOut,
   textWhileBusy,
@@ -175,8 +192,8 @@ registerHooks(id, {
         else if (!state.createdScene) lines.push(...checkUpLines(cast.map(one => one.charId), state.date, state.time, query))
         if (cast.length === 1 && !state.createdScene && checkUpIn([cast[0].charId], state.date, state.time, query) === undefined) lines.push(...checkUpNote(cast[0].charId, state.date, 1, query))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
-        if (cast.length && !atDoctor() && (lines.length || intimate.test(query))) {
-          lines.push(supply(state.itemCounts))
+        if (cast.length) lines.push(supply(state.itemCounts))
+        if (cast.length && (intimate.test(query) || physical.test(query))) {
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)
           const breaks = breakLine(cast, state.readerPronouns, state.date, state.time)
@@ -206,7 +223,7 @@ registerHooks(id, {
     'slot-reach-outs': reachOutPrompt,
     'text-ledger': { lines: ({ charKeys }) => [...planLines(charKeys), ...noPlan(charKeys)] },
     'slot-poster': { lines: ({ character, date }) => [...awayNote(character, date), ...posterNote(character, date), ...couplePosterNote(character, date)] },
-    dm: { lines: ({ character, info, state }) => [...partnerLines(character), ...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...babyLines(character, state.date, state.time, 'dm'), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
+    dm: { lines: ({ character, info, state }) => [...partnerLines(character), ...protectionLines(character, info, '', state.date, state.readerPronouns), ...(involved(info) ? turnLine(character, info, state.date) : []), ...awayLines(character, state.date), ...falloutLines(character, true), ...tripNote(character, state.date, state.time)] }
   },
   shopVendor: velvet,
   editorField: preferenceField,

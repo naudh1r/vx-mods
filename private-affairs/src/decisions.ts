@@ -1,5 +1,6 @@
+import { visibleText } from './prompt'
 import { settleAway } from './away'
-import { settleBirths } from './birth'
+import { babyLines, settleBirths } from './birth'
 import { settleCheckUps } from './checkups'
 import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
@@ -117,11 +118,13 @@ function askPills(request: StructuredRequest, npc: Character, source: string) {
 export function dmRequest(request: StructuredRequest, { character, info, newMessage, state }: RequestSpots['dm']) {
   const slot = { slot: slotOf(state.date, state.time) }
   // Only the visible thread in this request, including on a regenerated turn.
-  const history = request.user.split("RECENT MESSAGES\n'''\n")[1]?.split("\n'''")[0] ?? ''
+  const history = visibleText(request.user, 'RECENT MESSAGES')
   const texts = history.split('\n').filter(line => line && !line.startsWith('[') && !line.startsWith('SYSTEM:'))
     .map(line => line.replace(/^[^:]+: /, ''))
   const recent = texts.slice(-6).join('\n')
   const lately = `${texts.slice(-12).join('\n')}\n${newMessage}`
+  const baby = babyLines(character, state.date, state.time, 'dm', lately)
+  if (baby.length) request = { ...request, user: [request.user, ...baby].join('\n') }
   const own = readerLines(character, state.date, lately, 'dm')
   if (own.length) request = { ...request, user: [request.user, ...own].join('\n') }
   const heard = heardLines(character, [], state.date, lately, 'dm')
@@ -152,7 +155,7 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   if (!view || view.created || view.replay || atHearing()) return request
   request = classify(request, charKeys)
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
-  const transcript = request.user.split("SCENE SO FAR\n'''\n")[1]?.split("\n'''")[0]
+  const transcript = visibleText(request.user, 'SCENE SO FAR')
   if (!transcript) return request
   const cast = view.cast.flatMap(charId => character(charId) ?? [])
   if (charKeys.length > 1) return askPartners(askRumors(askGroup(request, cast, transcript), cast, transcript), cast, transcript)
