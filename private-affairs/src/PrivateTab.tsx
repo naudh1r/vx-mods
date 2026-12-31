@@ -3,7 +3,7 @@ import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { Expecting } from './ExpectingCard'
 import { shownCycle } from './expecting'
-import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
+import { Card, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
 import { shownOnPage } from './couples'
 import { ageOf, unnamed } from './birth'
@@ -44,7 +44,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
         key: [gift.term, gift.slot, gift.item].join('/')
       }
     }).reverse(),
-    { date: last ? dayOf(last, now) : undefined, when: last ? writtenOut(last, now) : 'Date unknown',
+    { date: last ? dayOf(last, now) : undefined, when: last ? writtenOut(last, now) : info?.flags.hadSex ? 'Date unknown' : 'Not yet',
       title: 'Last time together', note: last && state.outcomes[charId] ? lastTime(state.outcomes[charId]) : '' },
     ...(pregnancy ? [{ date: dayOf(pregnancy.told, now), when: writtenOut(pregnancy.told, now), title: 'Told you about the pregnancy' }] : []),
     ...(over ? [{ date: dayOf(over.date, now), when: writtenOut(over.date, now), title: 'Pregnancy ended' }] : []),
@@ -106,6 +106,6 @@ function PrivatePanel({ charId }: ContactTabProps) {
 export const privateTab: ContactTab = {
   id,
   label: 'Private Affairs',
-  shown: ({ charId }) => characterInfo(charId)?.flags.hadSex === true,
+  shown: () => true,
   Panel: PrivatePanel
 }

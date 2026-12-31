@@ -283,11 +283,11 @@ it('uses the existing one-on-one scene ledger and checks the speaker before savi
   expect(baseline(npc)).toBe('condoms')
 })
 
-it('gates the tab on the encounter milestone alone, including strangers and former partners', () => {
+it('shows the tab before and after the encounter milestone, including strangers and former partners', () => {
   const { info, npc } = discussion()
   const tabs = (isContact: boolean) => contactTabs({ charId: npc.charId, isContact }).map(row => row.tab.id)
   info.flags.isLover = true
-  expect(tabs(true)).toEqual([])
+  expect(tabs(true)).toEqual([id])
   info.flags.isLover = info.flags.hasCrush = false
   info.flags.hadSex = true
   expect(tabs(false)).toEqual([id])
@@ -298,7 +298,7 @@ it('gates the tab on the encounter milestone alone, including strangers and form
   on = true
   expect(tabs(false)).toEqual([id])
   info.flags.hadSex = false
-  expect(tabs(true)).toEqual([])
+  expect(tabs(true)).toEqual([id])
 })
 
 it('keeps a default private until disclosed and persists knowledge without an override', () => {
@@ -321,12 +321,13 @@ it('keeps a default private until disclosed and persists knowledge without an ov
   expect(knownPreference(npc)).toBeUndefined()
 })
 
-it('supplies first-encounter context without unlocking early, then accepts a first-scene disclosure', () => {
+it('supplies first-encounter context without revealing the preference early, then accepts a first-scene disclosure', () => {
   const { npc, info, ledger, state } = discussion(false)
   const scene = (text: string) => buildScenePrompt([npc], text, state, 'SETTING', 'READER').user
   expect(scene('Say hi')).not.toContain('requires condoms')
   expect(scene('What about protection?')).toContain('requires condoms')
-  expect(contactTabs({ charId: npc.charId, isContact: false })).toEqual([])
+  expect(contactTabs({ charId: npc.charId, isContact: false })).toHaveLength(1)
+  expect(knownPreference(npc)).toBeUndefined()
   expect(ledger().user).toContain(field)
   const before = game()
   const after = { ...info, flags: { ...info.flags, hadSex: true } }

@@ -94,10 +94,9 @@ takes back what the previous reply let on: a pregnancy, a decision, pills, a cyc
 
 ## Phase 2D · Private Affairs contact tab
 
-Open an NPC's profile after the game records the sex milestone. The tab
-uses the game's hadSex flag, even for strangers without a phone number.
-It stays available through a breakup. Editing the milestone off hides
-the tab again. Enabling the mod mid-game honors existing milestones.
+Every NPC profile has the tab, including strangers without a phone number
+and former partners. Opening it reveals no private facts. Pill use and
+cycle timing stay **Not shared** until disclosed.
 
 A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. Accepted accessories appear with their gift dates. Other history is reconstructed from existing records.
 
@@ -109,8 +108,9 @@ default, and an edit to a different default hides the old disclosure.
 
 Last recorded encounter shows the game date (month/day) from the latest
 scene ledger naming that NPC in a sex act while the mod was enabled.
-Group encounters can record dates for multiple participants. Older saves
-without a recorded date show **Date unknown**. The mod does not scan old
+Group encounters can record dates for multiple participants. **Last time together**
+shows **Not yet** before a first encounter and **Date unknown** for an older
+save with the milestone but no recorded date. The mod does not scan old
 messages or infer pregnancy.
 
 ## Student Health
