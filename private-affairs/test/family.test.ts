@@ -7,6 +7,8 @@ import { dinnerBooked, dinnerRequest, dinnerRow } from '../src/family'
 import { applyVow, kinFieldOf, kinNews, lifeOf } from '../src/kin'
 import { waiting } from '../src/saturdays'
 import { stage } from '../src/stage'
+import { ledgerRequest } from '../src/decisions'
+import { field as encounters } from '../src/encounters'
 import { id } from '../src/mod'
 import { relationships, type Away, type Baby } from '../src/preferences'
 import '../src/renderer'
@@ -203,4 +205,26 @@ it('keeps what her family is like through a reply written again, and takes back 
   reply({ privateAffairsNoDinner: false }, 'p1')
   expect(state().families.ann).toMatchObject({ kind: 'strict', on: 12 })
   expect(state().families.ann.no).toBeUndefined()
+})
+
+it('skips encounter evidence only for fixed events, retaining it on open-ended medical visits', () => {
+  start()
+  playing.cast = ['ann']
+  const asks = (event: Partial<ReturnType<typeof stage.read>>) => {
+    stage.set({ item: null, ...event })
+    const request = { user: '', system: '', schema: { name: 'ledger', schema: { properties: {}, required: [] } } }
+    const result = ledgerRequest(request, { charKeys: ['ann_vale'], state: game() } as never)
+    return result.schema.schema.required
+  }
+  try {
+    expect(asks({ dinner: { who: 'ann', notes: [] } })).not.toContain(encounters)
+    expect(asks({ birth: 'ann' })).not.toContain(encounters)
+    expect(asks({ dna: 'ann' })).not.toContain(encounters)
+    expect(asks({ checkup: 'ann' })).toContain(encounters)
+    expect(asks({ sick: true })).toContain(encounters)
+    expect(asks({})).toContain(encounters)
+  } finally {
+    stage.set({ item: null })
+    playing.cast = []
+  }
 })

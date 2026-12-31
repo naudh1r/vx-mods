@@ -6,7 +6,7 @@ import { confronted, settleFallout, settleTalk, talkedOut } from './fallout'
 import { settleHearings } from './hearing'
 import { settleSexes } from './sex'
 import { keepSaturday } from './saturdays'
-import { atHearing } from './stage'
+import { atHearing, stage } from './stage'
 import { settleVisit } from './clinic'
 import { settleHonest } from './proof'
 import { settleSample } from './sample'
@@ -153,7 +153,8 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
 export function ledgerRequest(request: StructuredRequest, { charKeys, state }: RequestSpots['ledger']) {
   const view = scene()
   if (!view || view.created || view.replay || atHearing()) return request
-  request = classify(request, charKeys)
+  const { dinner, birth, dna } = stage.read()
+  if (!dinner && !birth && !dna) request = classify(request, charKeys)
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = visibleText(request.user, 'SCENE SO FAR')
   if (!transcript) return request

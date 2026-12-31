@@ -237,7 +237,7 @@ spent per scene. The blindfold and vibrator are reusable.
 
 ## Phase 3C · Encounter ledger
 
-The existing scene ledger asks for evidence per partner. Only the final
+The existing scene ledger asks for evidence per partner outside hearings, family dinners, births and DNA tests. Check-ups and doctor visits still count because the scene may continue elsewhere. Only the final
 transcript matters. The mod requires a sex act in the game ledger for that
 participant and the game's milestone, even for strangers. It checks narration
 or partner lines, ignores reader claims and repeated evidence, and guards
