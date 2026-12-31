@@ -101,7 +101,7 @@ cycle fields. No other sections appear. Adding the contact reveals previously
 recorded history and disclosures, even before a first encounter. Pill use and
 cycle timing stay **Not shared** until disclosed.
 
-A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. Accepted accessories appear with their gift dates. Other history is reconstructed from existing records.
+The cycle tracker spans the top of the tab in all three states (locked, not shared and shared). A disclosed pregnancy takes its place. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. Accepted accessories appear with their gift dates. Other history is reconstructed from existing records.
 
 Protection preference starts as **Unknown**. A disclosure in an
 eligible DM or one-on-one scene can reveal the current preference without

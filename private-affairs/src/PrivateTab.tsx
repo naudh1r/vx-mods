@@ -26,19 +26,29 @@ function LockedField({ label }: { label: string }) {
   )
 }
 
+function CyclePlaceholder({ locked }: { locked: boolean }) {
+  return (
+    <section className="pa-cycle" aria-label="Cycle tracker">
+      <div className="vu-bb-section">Cycle tracker</div>
+      {locked ? <Locked>??? — Unlocked after adding</Locked> : <strong>Not shared</strong>}
+    </section>
+  )
+}
+
 function LockedFields({ charId }: ContactTabProps) {
   const npc = useCharacter(charId)
+  const female = npc && genderOf(npc) === 'female'
   return (
-    <div className="pa-columns">
-      <section>
-        <LockedField label="Protection preference" />
-        {npc && genderOf(npc) === 'female' && <>
-          <LockedField label="Birth control pills" />
-          <LockedField label="Cycle tracker" />
-        </>}
-      </section>
-      <section><LockedField label="Your history" /></section>
-    </div>
+    <>
+      {female && <CyclePlaceholder locked />}
+      <div className="pa-columns">
+        <section>
+          <LockedField label="Protection preference" />
+          {female && <LockedField label="Birth control pills" />}
+        </section>
+        <section><LockedField label="Your history" /></section>
+      </div>
+    </>
   )
 }
 
@@ -78,7 +88,9 @@ function ContactDetails({ charId }: ContactTabProps) {
   return (
     <>
       {pregnancy && now && <Expecting charId={charId} {...pregnancy} now={now} state={state} />}
-      {!pregnancy && !theirs && cycle && state.sharedCycles[charId] === true && <CycleTracker cycle={cycle} />}
+      {!pregnancy && !theirs && cycle && (state.sharedCycles[charId] === true
+        ? <CycleTracker cycle={cycle} />
+        : <CyclePlaceholder locked={false} />)}
       {baby && now && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">{now.date - baby.on >= 365 ? 'Your child' : 'Your baby'}</h4>
         <strong>{baby.name ?? 'No name yet'}</strong>
@@ -109,8 +121,6 @@ function ContactDetails({ charId }: ContactTabProps) {
             <strong>{state.away[charId].moved ? 'Moved out' : 'Expelled'}</strong>
             <span>{away}</span>
           </div>}
-          {!pregnancy && !theirs && cycle && !state.sharedCycles[charId] &&
-            <div className="vu-contact-field"><h4 className="vu-contact-sub">Cycle tracker</h4><strong>Not shared</strong></div>}
         </section>
         <section>
           {now && <BookingList rows={bookings} now={now} />}
