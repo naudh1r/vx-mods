@@ -432,3 +432,19 @@ div.pa-seat .vu-arch { background: var(--vu-recessed); }
   font: 26px var(--font-display, var(--font-body));
 }
 .pa-choice .pa-tip { max-width: calc(100% - 20px); overflow-wrap: anywhere; }
+
+.pa-offering {
+  display: grid;
+  gap: 3px;
+  width: 104px;
+  color: var(--vu-text);
+  font: 700 17px/1.1 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pa-offering small {
+  font: 700 13px/1.1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--vu-accent);
+}

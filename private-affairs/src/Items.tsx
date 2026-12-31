@@ -1,3 +1,4 @@
+import { isAccessory } from './accessories'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { scene, submitAction, takeTurnFromReply, useClock, useModalShell, useScene, type ScenePlay } from '@vx/modkit/renderer'
@@ -19,7 +20,12 @@ export function clearOffer() {
 /** As a turn goes out: a condom offered with it stays on the scene, so "Prefer without" cannot overrule it. */
 export function sendOffer() {
   const { item, condom, ...rest } = offer.read()
-  if (isCondom(item) && condom === undefined) offer.set({ ...rest, item, condom: Math.max(0, (scene()?.lines?.length ?? 0) - 1) })
+  if (!isAccessory(item) && !isCondom(item)) return
+  const at = Math.max(0, (scene()?.lines?.length ?? 0) - 1)
+  if (isCondom(item) && condom === undefined) offer.set({ ...rest, item, condom: at })
+  if (isAccessory(item) && !rest.offers?.some(o => o.at === at && o.item === item)) {
+    offer.set({ ...offer.read(), offers: [...rest.offers ?? [], { at, item }] })
+  }
 }
 /** Shows the letter with what is said, as a turn of its own. */
 function showLetter(said: string, to: string, present: readonly string[], which: string) {
@@ -34,6 +40,8 @@ export function cutOffer({ length }: { length: number }) {
   clearOffer()
   const { condom, ...kept } = offer.read()
   if (typeof condom === 'number' && condom >= length) offer.set(kept)
+  const marks = offer.read().offers
+  if (marks?.some(o => o.at >= length)) offer.set({ ...offer.read(), offers: marks.filter(o => o.at < length) })
   const { shown, ...rest } = offer.read()
   if (shown?.some(({ at }) => at >= length)) offer.set({ ...rest, shown: shown.filter(({ at }) => at < length) })
 }
@@ -61,13 +69,13 @@ export const items: ScenePlay = {
   Seat({ Seat, open, visible }) {
     const view = useScene(s => s)
     const { item } = offer.use()
-    const selected = item === letter ? null : item
+    const selected = products.find(product => product.id === item)
     const shown = visible && view?.active && view.present.length && !view.created && !view.replay &&
       !view.quiz && !view.scripted && !view.activity && !atHearing() && !view.ending && !view.resolved
-    return <Seat label="Items" state={!shown ? 'gone' : view.atTurn ? 'shown' : 'dim'} onClick={open} badge={selected ? 1 : undefined}>
-      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    return <Seat label={selected ? `Offering ${selected.name} next turn. Change or cancel offer` : 'Items'} state={!shown ? 'gone' : view.atTurn ? 'shown' : 'dim'} onClick={open}>
+      {selected ? <span className="pa-offering" aria-live="polite"><small>Offering</small>{selected.name}</span> : <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M4 8h16l1 13H3L4 8ZM8 11V6a4 4 0 0 1 8 0v5" />
-      </svg>
+      </svg>}
     </Seat>
   },
   Panel({ theme, onClose, itemCount }) {

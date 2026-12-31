@@ -1,3 +1,4 @@
+import { askTransfers, settleTransfers } from './transfers'
 import { visibleText } from './prompt'
 import { settleAway } from './away'
 import { babyLines, settleBirths } from './birth'
@@ -158,6 +159,7 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   // Check the transcript actually sent, excluding lore, schedules and other prompt text.
   const transcript = visibleText(request.user, 'SCENE SO FAR')
   if (!transcript) return request
+  if (!dinner && !birth && !dna) request = askTransfers(request, charKeys, state.itemCounts, transcript)
   const cast = view.cast.flatMap(charId => character(charId) ?? [])
   if (charKeys.length > 1) return askPartners(askRumors(askGroup(request, cast, transcript), cast, transcript), cast, transcript)
   if (charKeys.length !== 1 || view.cast.length !== 1) return request
@@ -392,6 +394,7 @@ function settleSlot(ctx: SlotSettled) {
   checkIn(before.date, before.time)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
+  settleTransfers(ctx)
   const participants = partnersIn(ledger)
   if (participants.size || 'privateAffairsItems' in ledger) settle(ctx, participants)
   if (participants.size) {

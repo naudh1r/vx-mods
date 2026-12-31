@@ -257,3 +257,21 @@ it('takes the model at its word where it answers none and quotes the bare finish
     expect(play([{ condom: 'none', act, bare }], { log: [on, act, bare] }).outcomes.ann.percent).not.toBe(30)
   }
 })
+
+it('previews partner supply without spending it and charges each partner per distinct round', () => {
+  const bag = { classic: 2, premium: 0, lubricant: 0, oil: 0, blindfold: 0, vibrator: 0 }
+  const stock = { term: 0, day: 2, bag, total: bag }
+  const options = { cast: ['Ann', 'Bea'], state: { stock: { ann: stock, bea: stock } } }
+  const rows = [
+    { who: 'Ann', condom: 'partner', line: 'You put on Ann’s condom.', act: 'You have sex with Ann.' },
+    { who: 'Ann', condom: 'partner', line: 'You put on another condom from Ann.', act: 'You have sex with Ann again.' },
+    { who: 'Bea', condom: 'partner', line: 'You put on Bea’s condom.', act: 'You have sex with Bea.' }
+  ]
+  const preview = play(rows, { ...options, settle: false })
+  expect(relationships.read().stock).toEqual(options.state.stock)
+  const result = play(rows, options)
+  expect(preview.seen.map(one => one.outcome)).toEqual([result.outcomes.ann, result.outcomes.bea])
+  expect(result.left.classic).toBe(3)
+  expect(relationships.read().stock.ann.total.classic).toBe(0)
+  expect(relationships.read().stock.bea.total.classic).toBe(1)
+})

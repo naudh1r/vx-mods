@@ -99,7 +99,7 @@ uses the game's hadSex flag, even for strangers without a phone number.
 It stays available through a breakup. Editing the milestone off hides
 the tab again. Enabling the mod mid-game honors existing milestones.
 
-A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. It does not keep a separate log.
+A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. Accepted accessories appear with their gift dates. Other history is reconstructed from existing records.
 
 Protection preference starts as **Unknown**. A disclosure in an
 eligible DM or one-on-one scene can reveal the current preference without
@@ -223,7 +223,7 @@ A family dinner reserves Saturday evening. She offers no other time for that vis
 ## Phase 3B · Scene items
 
 On a story turn with a partner, choose **Items** on the scene rail. Choose
-an owned product to offer with the next action. Reopen and select the same
+an owned product to offer with the next action. The rail shows **Offering** and the product name. Reopen and select the same
 item to cancel. A landed reply or transcript cut clears the pending choice.
 Free-text use can also count. No selection, offer or refusal by itself spends
 anything. The picker shows starting stock until settlement.
@@ -231,9 +231,32 @@ anything. The picker shows starting stock until settlement.
 Each classic or premium pack yields three units. The first confirmed use opens
 the pack. Further uses spend loose units before opening another of that type.
 For unspecified reader stock the mod prefers an open pack, then classic.
-A partner can supply a condom independently. No NPC inventory is simulated.
-One confirmed personal bottle of each of massage oil and lubricant can be
-spent per scene. The blindfold and vibrator are reusable.
+Each supplier can spend one confirmed bottle of massage oil and one of lubricant per scene. Blindfolds and vibrators are reusable.
+
+### NPC supplies
+
+Each character starts with a preparation habit drawn independently of their protection preference. The four habits are equally likely. The same save always gives the same starting stock, weekly purchases and daily bag.
+
+| Preparation | Initial classic condoms | Restock when combined count is | Weekly chance |
+| --- | --- | --- | --- |
+| Usually prepared | 2–3 | 2 or fewer | 85% |
+| Sometimes | 0–2 | 1 or fewer | 45% |
+| Rarely | 0–1 | Empty | 15% |
+| Never | 0 | Never | 0% |
+
+A purchase adds one pack of three, with a one-in-four chance of premium when there are none left of that type. Empty lubricant and oil each get one weekly check at half and a quarter of the listed chance respectively. Reusables are assigned once or received as gifts. Pills, tests and menstrual products stay separate. Existing saves start on their first active day. Stock carries across semesters, with one new weekly check on return.
+
+Characters have access to their whole supply on their own room background. Elsewhere they have only what they brought that day, up to two condoms and a subset of other items. Items used from the bag also leave the total. For an off-screen couple in a room, only the host can reach stored supplies. If either insists on condoms and neither can provide one, the mod skips that encounter.
+
+Only relevant turns give the model private supply information. Characters must reveal their own supplies in the scene before others know about them. The existing ledger identifies the supplier. A partner's unavailable condom leaves protection unconfirmed, without spending the player's stock. An unknown supplier costs nobody a unit. NPC pairs in group scenes need a supplier and evidence of use for a deduction. The encounter report previews deductions without saving them. Settlement applies them once.
+
+### Giving a reusable accessory
+
+The reader can give a purchased blindfold or vibrator to someone in an ordinary scene, even without sex. Using it together leaves ownership alone. To give it away, name the item and make the offer clear. A recent mention or an Items selection sent with a turn can also identify “keep it”. Cutting the turn removes the selection from consideration.
+
+The existing scene ledger asks about transfers only with eligible stock and a sent offer, relevant item reference or possible gift language. The engine checks a reader line and a later acceptance by the recipient or named in narration. Unclear evidence, loans, conflicting recipients and returns can prevent a transfer. English evidence checks are conservative and can miss paraphrases. There is no extra model call.
+
+At settlement at most one copy of each kind changes hands. A successful deduction records the recipient, item, semester and slot together. Gifts survive breaks and show on the recipient’s Private Affairs tab when unlocked. In later one-on-one scenes, relevant item talk can remind the model who owns it, without assuming it is on hand. There is no automatic return or reverse gift into My Stuff.
 
 ## Phase 3C · Encounter ledger
 

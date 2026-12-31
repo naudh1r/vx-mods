@@ -1,3 +1,4 @@
+import { isAccessory, type Accessory } from './accessories'
 import { sceneField } from '@vx/modkit/renderer'
 import { id } from './mod'
 
@@ -45,7 +46,7 @@ export type Choice = typeof choices[number]
 export type Goodbye = { who: string; choice: Choice }
 
 /** `sick` is that the reader went to see the doctor themselves, `checkup` whose check-up the reader went to in it, `dna` with whom they went for a DNA test, and `birth` whom they went to the hospital for. `condom` is that the reader has offered one, and the line of the scene that did; saves from before the line hold only the first. */
-export type Stage = { item: string | null; condom?: true | number; shown?: Shown[]; sick?: true; checkup?: string; dna?: string; birth?: string; hearing?: Hearing; goodbye?: Goodbye; dinner?: Dinner }
+export type Stage = { offers?: { at: number; item: Accessory }[]; item: string | null; condom?: true | number; shown?: Shown[]; sick?: true; checkup?: string; dna?: string; birth?: string; hearing?: Hearing; goodbye?: Goodbye; dinner?: Dinner }
 
 const one = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 
@@ -73,12 +74,13 @@ export const stage = sceneField<Stage>(id, {
   empty: { item: null },
   // Saves from before the condom mark hold the item alone.
   normalize(value) {
-    const { item, condom, shown, sick, checkup, dna, birth, hearing, goodbye, dinner } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
+    const { item, offers, condom, shown, sick, checkup, dna, birth, hearing, goodbye, dinner } = (value && typeof value === 'object' ? value : { item: value }) as Record<string, unknown>
     const held = hearingOf(hearing)
     const table = dinnerOf(dinner)
     const { who, choice } = (goodbye && typeof goodbye === 'object' ? goodbye : {}) as Partial<Goodbye>
     return {
       item: typeof item === 'string' ? item : null,
+      ...(Array.isArray(offers) && offers.every(o => isAccessory(o?.item) && Number.isSafeInteger(o.at) && o.at >= 0) ? { offers } : {}),
       ...(condom === true || (typeof condom === 'number' && Number.isSafeInteger(condom)) ? { condom } : {}),
       ...(Array.isArray(shown) && shown.every(s => typeof s?.who === 'string' && typeof s.which === 'string' && Number.isSafeInteger(s.at)) ? { shown } : {}),
       ...(sick === true ? { sick } : {}),

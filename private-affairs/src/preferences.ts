@@ -1,3 +1,5 @@
+import { validStock, type Stock } from './stock'
+import { giftsOf, type Gift } from './accessories'
 import { indexOf, playerOffset } from './cycle'
 import { readerGenderOf, seededRand, type Character } from '@vx/modkit/shared'
 import { gameFacts, recordField, saveField } from '@vx/modkit/renderer'
@@ -210,6 +212,9 @@ export type State = {
   habit: Habit
   classic: number
   premium: number
+  stock: Record<string, Stock>
+  nightSlot?: string
+  gifts: Gift[]
   outcomes: Record<string, Outcome>
   slot?: string
   until?: number
@@ -530,7 +535,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, families: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, families: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, stock: {}, gifts: [], outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -590,6 +595,9 @@ export const relationships = saveField<State>(id, {
       habit: isHabit(data.habit) ? data.habit : 'ask',
       classic: data.classic === 1 || data.classic === 2 ? data.classic : 0,
       premium: data.premium === 1 || data.premium === 2 ? data.premium : 0,
+      stock: entries(data.stock, validStock),
+      nightSlot: typeof data.nightSlot === 'string' ? data.nightSlot : undefined,
+      gifts: giftsOf(data.gifts),
       outcomes: entries(data.outcomes, outcome),
       slot: typeof data.slot === 'string' ? data.slot : undefined,
       until: Number.isSafeInteger(data.until) ? data.until : undefined,
@@ -651,6 +659,7 @@ export const relationships = saveField<State>(id, {
     seenOn: undefined,
     cold: undefined,
     slot: undefined,
+    nightSlot: undefined,
     until: state.until !== undefined && state.until > back ? state.until - back : undefined,
     reminded: undefined,
     pillsFrom: Object.fromEntries(Object.entries(state.pillsFrom).map(([key, on]) => [key, on - back])),

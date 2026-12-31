@@ -117,3 +117,19 @@ it('has either of two men be the father, and leaves it open only where both coul
   expect(his).toBeGreaterThan(25)
   expect(his).toBeLessThan(65)
 })
+
+it('charges the named supplier for a confirmed NPC pair only once and ignores offers', () => {
+  start(4)
+  const bag = { classic: 2, premium: 0, lubricant: 0, oil: 0, blindfold: 0, vibrator: 0 }
+  const stock = { term: 0, day: 44, bag, total: bag }
+  relationships.set({ ...state(), stock: { bob: stock, lina: stock } })
+  const proof = 'Bob uses Lina’s condom.'
+  const offer = 'Bob offers a condom.'
+  playing.lines = [offer, proof, line]
+  const row = { man: 'bob_ray', woman: 'lina_moss', condom: 'worn', finish: 'unclear', line, supplier: 'lina_moss', proof }
+  const ledger = { acts: [act], privateAffairsOthers: [{ ...row, supplier: 'bob_ray', proof: offer }, row, row] } as never
+  const before = { ...game(), cast: ['bob', 'lina'], sceneLog: playing.lines.map(text => ({ speaker: '', text })), pendingLines: [], npcOverlay: null }
+  for (let i = 0; i < 2; i++) slotSettled({ before, ledger, closingCast: [bob, lina] }, spendPackage)
+  expect(state().stock.bob.total.classic).toBe(2)
+  expect(state().stock.lina.total.classic).toBe(1)
+})

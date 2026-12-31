@@ -1,3 +1,5 @@
+import { supplies, validStock } from '../src/stock'
+import { Inventory } from '../src/PlayerTab'
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { bunnybotSays } from '@vx/modkit/renderer'
 import { npcCovered, npcPills, pillField, readerCovered, remaining } from '../src/pills'
@@ -33,13 +35,13 @@ vi.mock('@vx/modkit/renderer', async () => {
   const { sceneField } = await import("@game/packages/modkit/src/renderer/sceneField")
   const character = (key: string) => game().characters[key]
   const characterInfo = (key: string) => game().charInfo[key]
-  const scene = () => ({ cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
+  const scene = () => ({ lines: game().sceneLog, cast: game().cast, created: !!game().createdScene, replay: !!game().replaying })
   const { formatNumericGameDate } = await import('@game/src/renderer/prompts/gameDate')
   const gameFacts = () => ({ playthroughId: game().playthroughId, readerPronouns: game().playerPronouns })
   const useClock = () => ({ date: game().date })
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
   const conversation = (key: string) => game().bunnyboard.conversations[key]
-  return { clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
+  return { clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useRosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
@@ -348,20 +350,18 @@ it.each(['he', 'she', 'they'] as const)('shows live Velvet package counts on the
   const products = shopCatalog([{ modId: id, vendor: velvet }]).shelves.get('mod:' + id)!
   const ids = products.map(item => item.id)
   const seen: string[] = []
-  const html = renderToStaticMarkup(createElement(entry.tab.Panel, {
-    theme: 'day',
-    itemCount: (key: string) => {
-      seen.push(key)
-      return key === ids[0] ? 7 : 0
-    }
-  }))
-  expect(seen.slice(0,ids.length)).toEqual(ids)
+  const itemCount = (key: string) => key === ids[0] ? 7 : 0
+  const html = renderToStaticMarkup(createElement(entry.tab.Panel, { theme: 'day', itemCount }))
   expect(html.includes('Cycle tracker')).toBe(playerPronouns === 'she')
   expect(html).not.toContain('%')
-  expect(html).toContain('Classic Condoms')
-  expect(html).toContain('>×7</span>')
-  // Only what the player owns.
-  expect(html).not.toContain('>×0</span>')
+  const inventory = renderToStaticMarkup(createElement(Inventory, {
+    itemCount: (key: string) => { seen.push(key); return itemCount(key) }
+  }))
+  expect(seen).toEqual(ids)
+  expect(inventory).toContain('Classic Condoms')
+  expect(inventory).toContain('×21')
+  expect(inventory).toContain('7 sealed')
+  expect(inventory).not.toContain('×0')
 })
 
 it('matches every native mood index over two cycles and all game balance bands', () => {
@@ -561,6 +561,8 @@ function encounter(player: 'he' | 'she' | 'they' = 'she', male = true) {
   const inventory = [{ itemId: 'mod:private-affairs:classic', count: 1 }]
   useGameStore.setState({ chars: [npc.charId], characters: { partner: npc }, charInfo: state.charInfo, inventory })
   gameEntered()
+  const bag = { classic: 1, premium: 0, oil: 0, lubricant: 0, blindfold: 0, vibrator: 0 }
+  relationships.set({ ...relationships.read(), stock: { partner: { term: 0, day: 2, total: { ...bag }, bag } } })
   const run = (condom: string, text: string, kind = 'vaginal', speaker = '', date = 2, sex = true) => {
     const row = { partner: key, kind, condom, actLine: text, condomLine: text }
     const ledger = { privateAffairsEncounters: [row, row], acts: sex ? [{ kind: 'sex' as const, chars: [key], inPublic: false }] : [] }
@@ -646,10 +648,12 @@ it('keeps the riskiest encounter of a scene and distrusts a label the scene cont
 it('keeps NPC supplies independent and distinguishes other encounters from exposure', () => {
   const { run } = encounter()
   expect(run('partner', 'They used the partner’s own condom.').percent).toBe(0)
+  expect(relationships.read().stock.partner.total.classic).toBe(0)
+  expect(run('partner', 'They used the partner’s own condom.', 'vaginal', '', 3).percent).toBeNull()
   expect(game().inventory[0].count).toBe(1)
-  expect(run('none', bare, 'nonpenetrative', '', 3).percent).toBe(0)
-  expect(run('none', bare, 'other', '', 4).percent).toBe(0)
-  expect(run('none', bare, 'unclear', '', 5).percent).toBeNull()
+  expect(run('none', bare, 'nonpenetrative', '', 4).percent).toBe(0)
+  expect(run('none', bare, 'other', '', 5).percent).toBe(0)
+  expect(run('none', bare, 'unclear', '', 6).percent).toBeNull()
 })
 
 it('puts only an unprotected encounter up for conception, for whoever could conceive', () => {
@@ -857,4 +861,149 @@ it('has a girl the reader sleeps with start or stop the pill with one new cycle 
   told(true)
   expect([npcPills(girls[at]), npcCovered(girls[at], day), npcCovered(girls[at], day + 3)]).toEqual([!was, was, !was])
   expect(cycleTurn(girls[at], info, day)).toBeUndefined()
+})
+
+const transferField = 'privateAffairsTransfers'
+const mask = 'mod:' + id + ':blindfold'
+
+it('only asks the scene ledger about available gifts, retaining a sent offer until its turn is cut', () => {
+  game().reset()
+  const { npc, state, ledger } = discussion()
+  const named = [{ speaker: READER_SPEAKER, text: 'Here is the blindfold.' }]
+  expect(ledger([npc], named).schema.schema.required).not.toContain(transferField)
+  Object.assign(state, { itemCounts: { [mask]: 1 } })
+  expect(ledger().schema.schema.required).not.toContain(transferField)
+  expect(ledger([npc], named).schema.schema.required).toContain(transferField)
+  expect(ledger([npc], [{ speaker: READER_SPEAKER, text: 'You can keep it.' }]).schema.schema.required).toContain(transferField)
+  useGameStore.setState({ sceneMods: { [id]: { item: 'blindfold' } } })
+  sceneCallTags({} as never)
+  sceneReplyLanded({ at: 0, reply: {}, modReply: {} } as never)
+  expect(ledger().schema.schema.required).toContain(transferField)
+  sceneCut({ length: 0 })
+  expect(ledger().schema.schema.required).not.toContain(transferField)
+})
+
+it('moves one purchased copy only once on a confirmed gift without a sex act, even across reload and semester carry', () => {
+  game().reset()
+  const { npc } = discussion()
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const row = { item: 'blindfold', recipient: key, offer: 'You can keep it. We will use it later.', acceptance: "Thanks, I'll keep it!" }
+  const sceneLog = [{ speaker: '', text: 'You put your blindfold away.' }, { speaker: READER_SPEAKER, text: row.offer }, { speaker: key, text: row.acceptance }]
+  useGameStore.setState({ inventory: [{ itemId: mask, count: 2 }], sceneLog, date: 2, time: 1 })
+  const ctx = { before: game(), closingCast: [npc], ledger: { acts: [], [transferField]: [row, row] } }
+  slotSettled(ctx, spendPackage)
+  const gift = { item: 'blindfold', to: npc.charId, term: 0, slot: 5, season: ctx.before.calendar.season }
+  expect(relationships.read().gifts).toEqual([gift])
+  expect(game().inventory[0].count).toBe(1)
+  const saved = JSON.parse(JSON.stringify(game().toGameSave()))
+  game().loadSave(saved, playthroughRecord({ chars: [npc.charId] }), { [npc.charId]: npc })
+  slotSettled(ctx, spendPackage)
+  expect(game().inventory[0].count).toBe(1)
+  expect(relationships.read().gifts).toEqual([gift])
+  const ex = carryModSlices({}, { [id]: saved.ex[id].data }, { term: 0, back: 150, characters: { [npc.charId]: npc } })
+  game().loadSave({ ...saved, ex }, playthroughRecord(), {})
+  expect(relationships.read().gifts).toEqual([gift])
+  const inventory = supplies(relationships.read(), 0)
+  expect(inventory.take(npc.charId, true, 'blindfold')).toBe(true)
+  expect(inventory.get(npc.charId).total.blindfold).toBe(1)
+  expect(relationships.read().term).toBe(1)
+})
+
+it('keeps stock when a transfer lacks evidence, has competing recipients, is temporary or is reversed', () => {
+  game().reset()
+  const { npc } = discussion()
+  const key = charKeyOf(npc.firstName, npc.lastName)
+  const other = character({ charId: 'bea', firstName: 'Bea' })
+  const second = charKeyOf(other.firstName, other.lastName)
+  const row = { item: 'blindfold', recipient: key, offer: 'You can keep my blindfold.', acceptance: 'Thank you!' }
+  const offer = { speaker: READER_SPEAKER, text: row.offer }
+  const yes = { speaker: key, text: row.acceptance }
+  useGameStore.setState({ inventory: [{ itemId: mask, count: 1 }] })
+  const tryGift = (sceneLog: typeof yes[], rows: unknown) => {
+    const before = { ...game(), sceneLog }
+    slotSettled({ before, closingCast: [npc, other], ledger: { acts: [], ...{ [transferField]: rows } } }, spendPackage)
+    expect(game().inventory[0].count).toBe(1)
+    expect(relationships.read().gifts).toEqual([])
+  }
+  tryGift([offer, yes], [null, {}, { ...row, offer: 1 }])
+  tryGift([offer], [row])
+  tryGift([yes, offer], [row])
+  tryGift([offer, { ...yes, speaker: second }], [row])
+  tryGift([offer, yes], [row, { ...row, recipient: second }])
+  tryGift([offer, yes, { speaker: '', text: 'She hands it back to you.' }], [row])
+  tryGift([offer, { ...yes, text: 'No thanks.' }], [{ ...row, acceptance: 'No thanks.' }])
+  tryGift([{ ...offer, text: 'Borrow my blindfold.' }, yes], [{ ...row, offer: 'Borrow my blindfold.' }])
+  tryGift([{ ...offer, text: 'Keep the blindfold on.' }, yes], [{ ...row, offer: 'Keep the blindfold on.' }])
+  tryGift([offer, yes], [{ ...row, item: 'vibrator' }])
+  useGameStore.setState({ inventory: [] })
+  slotSettled({ before: { ...game(), sceneLog: [offer, yes] }, closingCast: [npc], ledger: { acts: [], ...{ [transferField]: [row] } } }, spendPackage)
+  expect(relationships.read().gifts).toEqual([])
+})
+
+it('keeps the accepted accessory with the correct group member, excluding replay and created scenes', () => {
+  game().reset()
+  const { npc } = discussion()
+  const other = character({ charId: 'bea', firstName: 'Bea' })
+  const recipient = charKeyOf(other.firstName, other.lastName)
+  const row = { item: 'vibrator', recipient, offer: 'Bea, the vibrator is yours.', acceptance: 'Bea accepts the gift.' }
+  const sceneLog = [{ speaker: READER_SPEAKER, text: row.offer }, { speaker: '', text: row.acceptance }]
+  useGameStore.setState({ inventory: [{ itemId: 'mod:' + id + ':vibrator', count: 1 }], sceneLog })
+  const ctx = { before: game(), closingCast: [npc, other], ledger: { acts: [], [transferField]: [row] } }
+  slotSettled({ ...ctx, before: { ...ctx.before, replaying: {} as never } }, spendPackage)
+  slotSettled({ ...ctx, before: { ...ctx.before, createdScene: {} as never } }, spendPackage)
+  expect(game().inventory[0].count).toBe(1)
+  slotSettled(ctx, spendPackage)
+  expect(game().inventory).toEqual([])
+  expect(relationships.read().gifts).toMatchObject([{ item: 'vibrator', to: 'bea' }])
+})
+
+it('keeps the daily bag inside the same finite supply through saves, weeks and semester changes', () => {
+  const { record } = encounter()
+  const s = structuredClone(relationships.read())
+  s.stock.partner.total.classic = 3
+  const preview = supplies(s, 2)
+  expect(preview.take('partner', false)).toBe(true)
+  expect(preview.take('partner', false)).toBe(false)
+  expect(preview.take('partner', true)).toBe(true)
+  expect(s.stock.partner.total.classic).toBe(3)
+  relationships.set({ ...s, stock: preview.stock })
+  game().loadSave(JSON.parse(JSON.stringify(game().toGameSave())), record, {})
+  const saved = relationships.read()
+  expect(saved.stock.partner).toEqual(preview.stock.partner)
+  expect(supplies(saved, 2).take('partner', false)).toBe(false)
+  expect(validStock({ ...saved.stock.partner, bag: { ...saved.stock.partner.bag, classic: 2 } })).toBe(false)
+  const many = supplies(saved, 6)
+  const ids = Array.from({ length: 80 }, (_, i) => 'person' + i)
+  for (const who of ids) many.get(who)
+  const next = supplies({ ...saved, stock: many.stock }, 7)
+  let bought = 0
+  for (const who of ids) {
+    const prior = many.get(who).total
+    const now = next.get(who).total
+    const diff = now.classic + now.premium - prior.classic - prior.premium
+    expect([0, 3]).toContain(diff)
+    if (diff) bought++
+    expect(validStock(next.get(who))).toBe(true)
+    expect(supplies({ ...saved, stock: next.stock }, 12).get(who).total).toEqual(now)
+    expect(supplies({ ...saved, stock: many.stock }, 7).get(who)).toEqual(next.get(who))
+  }
+  expect(bought).toBeGreaterThan(0)
+  expect(bought).toBeLessThan(ids.length)
+  const ex = carryModSlices({}, { [id]: saved }, { term: 0, back: 90, characters: {} })
+  expect(ex[id].data).toMatchObject({ stock: saved.stock, term: 1 })
+})
+
+it('takes only the named owner’s bottle in their room, even on duplicate marks and retries', () => {
+  const { npc } = encounter()
+  const owner = charKeyOf(npc.firstName, npc.lastName)
+  const s = relationships.read()
+  const partner = s.stock.partner
+  relationships.set({ ...s, stock: { partner: { ...partner, total: { ...partner.total, oil: 1 } } } })
+  const quote = `They applied ${npc.firstName}’s massage oil.`
+  const row = { owner, quote, item: 'oil' }
+  const ledger = { acts: [], privateAffairsItems: [row, row] }
+  const before = { ...game(), date: 2, sceneLog: [{ speaker: '', text: quote, bg: owner + '_room' }], pendingLines: [] }
+  for (let i = 0; i < 2; i++) slotSettled({ before, closingCast: [npc], ledger }, spendPackage)
+  expect(relationships.read().stock.partner.total.oil).toBe(0)
+  expect(game().inventory[0].count).toBe(1)
 })

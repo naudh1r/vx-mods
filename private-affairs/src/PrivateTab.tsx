@@ -35,6 +35,15 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   const history = [
+    ...state.gifts.filter(gift => gift.to === charId).map(gift => {
+      const date = Math.floor(gift.slot / 2)
+      return {
+        date: gift.term === state.term ? date : undefined,
+        when: longDate(date, gift.season) + (gift.term === state.term ? '' : ' · Semester ' + (gift.term + 1)),
+        title: gift.item === 'blindfold' ? 'Accepted your blindfold' : 'Accepted your vibrator',
+        key: [gift.term, gift.slot, gift.item].join('/')
+      }
+    }).reverse(),
     { date: last ? dayOf(last, now) : undefined, when: last ? writtenOut(last, now) : 'Date unknown',
       title: 'Last time together', note: last && state.outcomes[charId] ? lastTime(state.outcomes[charId]) : '' },
     ...(pregnancy ? [{ date: dayOf(pregnancy.told, now), when: writtenOut(pregnancy.told, now), title: 'Told you about the pregnancy' }] : []),
@@ -82,7 +91,7 @@ function PrivatePanel({ charId }: ContactTabProps) {
           {now && <BookingList rows={bookings} now={now} />}
           <h4 className="vu-contact-sub">Your history</h4>
           <ol className="pa-history">
-            {history.map(entry => <li key={entry.title}>
+            {history.map(entry => <li key={'key' in entry ? entry.key : entry.title}>
               <b>{entry.when}</b>
               <div>{entry.title}</div>
               {'note' in entry && entry.note && <span>{entry.note}</span>}

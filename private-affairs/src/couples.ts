@@ -1,3 +1,5 @@
+import { confirmedUse } from './encounters'
+import { atHome, supplies } from './stock'
 import { character, characterInfo, clock, gameFacts, leaveCampus, npcRelationships, rosterIds, scene, type SceneView, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { affectionFor, charKeyOf, dispositionOf, genderOf, npcPairOf, PRONOUNS, seededRand, type Character, type Season, type StructuredRequest } from '@vx/modkit/shared'
 import { pulledOut, reader, scale as oneNight, slotOf } from './conception'
@@ -88,19 +90,22 @@ function put(her: string, more: Partial<Couple>) {
 }
 
 /** A half-day two who are dating have kept to one of their rooms, rolled there and then. */
-function nightIn({ before }: Pick<SlotSettled, 'before'>) {
+function nightIn({ before }: Pick<SlotSettled, 'before'>, inventory: ReturnType<typeof supplies>) {
   const { date, time, npcOverlay: overlay, npcRelationships: pairs } = before
   const run = gameFacts().playthroughId
   if (!run || !overlay || overlay.date !== date || overlay.time !== time) return
   const roster = rosterIds()
-  for (const { location, members } of overlay.groups) {
+  for (const { location, members, host } of overlay.groups) {
     if (location !== 'room' || members.length !== 2 || members.some(one => before.cast.includes(one) || !roster.includes(one))) continue
     const her = members.find(one => genderOf(character(one)!) === 'female')
     const him = members.find(one => genderOf(character(one)!) === 'male')
     if (!her || !him || npcPairOf(pairs, her, him)?.dating === undefined) continue
     const npc = character(her)!
     const covered = npcCovered(npc, date)
-    const careful = [npc, character(him)!].some(one => currentPreference(one) === 'condoms')
+    const pair = [npc, character(him)!]
+    const careful = pair.some(one => currentPreference(one) === 'condoms')
+    if (careful && !pair.sort((a, b) => Number(currentPreference(b) === 'condoms') - Number(currentPreference(a) === 'condoms'))
+      .some(one => inventory.take(one.charId, one.charId === host))) continue
     const percent = cycleAt(date, characterInfo(her)?.moodCycleOffset ?? 0).percent * scale * (covered ? onPill : 1) * (careful ? withCondoms : 1)
     maybe(her, him, date, time, percent, !covered && !careful)
   }
@@ -120,14 +125,28 @@ function maybe(her: string, him: string, date: number, time: number, percent: nu
 }
 
 /** What two of the cast did in a scene, at the odds the reader has. */
-function sceneNights({ before: { date, time }, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>) {
+function sceneNights({ before, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>, inventory: ReturnType<typeof supplies>) {
+  const { date, time } = before
+  const used = new Set<string>()
   if (!ledger || !gameFacts().playthroughId) return
   const by = (key: string) => closingCast.find(npc => charKeyOf(npc.firstName, npc.lastName) === key)
   // Whose turn comes first is the save's to say, not the order they were told in.
   const turn = ({ man, woman }: { man: string; woman: string }) => roll('turn', { mark: `${date}:${time}:${man}` }, woman)
-  for (const { man, woman, condom, finish } of othersIn(ledger).sort((a, b) => turn(a) - turn(b))) {
+  for (const { man, woman, condom, finish, supplier, proof } of othersIn(ledger).sort((a, b) => turn(a) - turn(b))) {
     const [him, her] = [by(man), by(woman)]
-    if (!him || !her || (condom === 'unclear' && finish === 'unclear') || condom === 'worn' || npcCovered(her, date)) continue
+    if (!him || !her) continue
+    if (condom === 'worn') {
+      const owner = supplier === man ? him : supplier === woman ? her : undefined
+      if (!owner || typeof proof !== 'string' || !confirmedUse(proof) || used.has(proof.trim())) continue
+      const lines = [...before.sceneLog, ...before.pendingLines].filter(l => !l.status)
+      if (!lines.some(l => (!l.speaker || l.speaker === supplier) && l.text.trim() === proof.trim())) continue
+      const other = owner === him ? her : him
+      if (proof.toLowerCase().replaceAll('’', "'").includes(other.firstName.toLowerCase() + "'s")) continue
+      used.add(proof.trim())
+      inventory.take(owner.charId, atHome(owner, lines, proof), /\bpremium\b/i.test(proof) ? 'premium' : /\bclassic\b/i.test(proof) ? 'classic' : undefined)
+      continue
+    }
+    if ((condom === 'unclear' && finish === 'unclear') || npcCovered(her, date)) continue
     if (condom === 'unclear' && [him, her].some(one => currentPreference(one) === 'condoms')) continue
     const { percent } = cycleAt(date, characterInfo(her.charId)?.moodCycleOffset ?? 0)
     maybe(her.charId, him.charId, date, time, percent * oneNight(percent) * (finish === 'outside' ? pulledOut : 1), true, `:${him.charId}`)
@@ -281,8 +300,14 @@ export function settleCouples({ before, ledger, closingCast }: Pick<SlotSettled,
       relationships.set({ ...state, couples })
     } else evening(her, before.date, before.calendar.season)
   }
-  sceneNights({ before, ledger, closingCast })
-  nightIn({ before })
+  const nightSlot = before.date + '/' + before.time
+  if (relationships.read().nightSlot !== nightSlot) {
+    const inventory = supplies(relationships.read(), before.date)
+    for (const who of rosterIds()) inventory.get(who)
+    sceneNights({ before, ledger, closingCast }, inventory)
+    nightIn({ before }, inventory)
+    relationships.set({ ...relationships.read(), stock: inventory.stock, nightSlot })
+  }
   raiseDoubts(before.date, foundOn)
 }
 

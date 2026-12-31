@@ -341,3 +341,16 @@ it('leaves the reader out of it until somebody names them', () => {
   }
   expect(seen).toEqual(new Set(['named', 'kept']))
 })
+
+it('uses room stock only for the host and respects a guest’s empty bag on retry', () => {
+  start(1)
+  const empty = { classic: 0, premium: 0, oil: 0, lubricant: 0, blindfold: 0, vibrator: 0 }
+  const one = { term: 0, day: 31, total: { ...empty, classic: 2 }, bag: empty }
+  relationships.set({ ...state(), overrides: { bob: 'condoms', ann: 'flexible' }, stock: { ann: one, bob: one } })
+  slot(31, 0)
+  slot(31, 0)
+  expect(state().stock.ann.total.classic).toBe(1)
+  expect(state().stock.bob.total.classic).toBe(2)
+  slot(31, 1)
+  expect(state().stock.ann.total.classic).toBe(0)
+})

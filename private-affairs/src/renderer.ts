@@ -1,3 +1,5 @@
+import { stockLine } from './stock'
+import { giftLine } from './transfers'
 import { visibleText } from './prompt'
 import { askCheckUp, checkUpBlock, checkUpBooked, checkUpIn, checkUpLines, checkUpNote, checkUpRow, keepCheckUps, noteCheckUp } from './checkups'
 import { examRoom, hospitalLines, waitingRoom } from './hospital'
@@ -52,7 +54,7 @@ import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
 import { velvet } from './velvet'
 import { preferenceField } from './PreferenceField'
-import { currentPreference, initializeCycle, draw, type Preference, writeBaseline } from './preferences'
+import { relationships, currentPreference, initializeCycle, draw, type Preference, writeBaseline } from './preferences'
 import './velvet.css'
 
 const preferences: Record<Preference, string> = {
@@ -185,6 +187,10 @@ registerHooks(id, {
         if (cast.length === 1 && !state.createdScene && involved(state.charInfo[cast[0].charId])) lines.push(...turnLine(cast[0], state.charInfo[cast[0].charId], state.date))
         const offer = offerLine(state.itemCounts)
         if (cast.length && offer) lines.push(offer)
+        if (cast.length === 1 && !state.createdScene) {
+          const gift = giftLine(cast[0], query)
+          if (gift) lines.push(gift)
+        }
         lines.push(...goodbyeLines())
         const away = !state.createdScene && isTrip(cast.map(one => one.charId), state.date)
         if (away) lines.push(...tripLines(cast.map(one => one.charId), state.date, state.time))
@@ -193,6 +199,10 @@ registerHooks(id, {
         if (cast.length === 1 && !state.createdScene && checkUpIn([cast[0].charId], state.date, state.time, query) === undefined) lines.push(...checkUpNote(cast[0].charId, state.date, 1, query))
         if (cast.length === 1 && !state.createdScene) lines.push(...falloutLines(cast[0], false))
         if (cast.length) lines.push(supply(state.itemCounts))
+        if (cast.length && !state.createdScene && (offer || intimate.test(query) || physical.test(query) ||
+          /\b(?:condoms?|rubbers?|lube|lubricant|massage oil|blindfold|vibrator|toys?)\b/i.test(query))) {
+          lines.push(stockLine(relationships.read(), cast, state.date, state.bg, state.itemCounts))
+        }
         if (cast.length && (intimate.test(query) || physical.test(query))) {
           const habit = habitLine(cast, state.readerPronouns, state.itemCounts)
           if (habit) lines.push(habit)
