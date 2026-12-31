@@ -1,10 +1,9 @@
-import { useClock, useGameFacts, useModOption, type ScreenSlotProps } from '@vx/modkit/renderer'
+import { useClock, useGameFacts, type ScreenSlotProps } from '@vx/modkit/renderer'
 import { readerGenderOf } from '@vx/modkit/shared'
 import { reader } from './conception'
 import { LetterStatus } from './LetterPanel'
 import { checkupDue, resting } from './decide'
 import { ownCycle } from './cycle'
-import { id } from './mod'
 import { relationships } from './preferences'
 import { queasy } from './sickness'
 
@@ -24,10 +23,9 @@ function QueasyStatus({ Status, date }: Props) {
 }
 
 export function PeriodStatus({ Status, date }: Props) {
-  const shown = useModOption(id, 'landing-period')
   const { playthroughId, readerPronouns } = useGameFacts()
   const state = relationships.use()
-  if (!shown || !playthroughId || readerGenderOf(readerPronouns) !== 'female') return null
+  if (!playthroughId || readerGenderOf(readerPronouns) !== 'female') return null
   if (state.known) return <><Status>Pregnant</Status>{checkupDue(state, date) && <Status>Check-up due</Status>}</>
   const { late, phase } = ownCycle(date, playthroughId, state)
   if (late) return <Status>Late period</Status>

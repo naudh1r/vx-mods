@@ -188,9 +188,11 @@ model can misjudge a statement. Discovery is independent of protection preferenc
 | 17–23 | Post-ovulation | Very low |
 | 24–30 | PMS | Very low |
 
-On days 1–4 the landing adds **ON PERIOD** to the line under the date, after any
-cold. It follows the date shown there and only ever covers the player's own
-cycle. Switch off **Show period on the landing** in the mod's options to hide it.
+For a female player, the landing automatically shows **On period** or **Late period**
+under the date when applicable. Once she knows she is pregnant, it shows
+**Pregnant** and adds **Check-up due** when needed. These labels follow the
+date on the landing and cover only the player. Private Affairs has no options
+in the mod manager.
 
 These are game balance indicators only. They change no moods, stats, affection
 or schedules. See Pregnancy for periods that come late.

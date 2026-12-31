@@ -42,11 +42,10 @@ vi.mock('@vx/modkit/renderer', async () => {
   const clock = () => ({ date: game().date, time: game().time, season: 'spring' })
   const conversation = (key: string) => game().bunnyboard.conversations[key]
   const Card = ({ children }: { children: unknown }) => children
-  return { Card, Locked: Card, clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), useModOption: () => landingOption, sceneField, rosterIds: () => game().chars, useRosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, formatShortGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
+  return { Card, Locked: Card, clock, conversation, charCommitment: () => null, readerCommitment: () => null, currentRun: () => ({}), saveChanges: async () => ({ ok: true, data: null }), sceneField, rosterIds: () => game().chars, useRosterIds: () => game().chars, useSceneActive: () => false, botSays: () => true, bunnybotSays: vi.fn(() => true), gameFacts, useGameFacts: gameFacts, useClock, registerHooks, saveField, recordField, character, characterInfo, scene, formatNumericGameDate, formatShortGameDate, useProfileImageUrl: () => undefined, useCharacter: character, useCharacterInfo: characterInfo }
 })
 
 let on = true
-let landingOption = true
 const game = useGameStore.getState
 const photo = { 'photo-feature': { v: '1', data: { build: 'toned' } } }
 beforeEach(() => {
@@ -774,9 +773,6 @@ it('labels only the player’s own period, on the date the landing shows', () =>
   freshRun('she')
   relationships.set({ ...relationships.read(), offset: 0 })
   expect([29, 30, 33, 34].map(date => label(date) !== '')).toEqual([false, true, true, false])
-  landingOption = false
-  expect(label(30)).toBe('')
-  landingOption = true
   for (const pronouns of ['he', 'they'] as const) {
     freshRun(pronouns)
     expect(Array.from({ length: 30 }, (_, date) => label(date)).join('')).toBe('')
