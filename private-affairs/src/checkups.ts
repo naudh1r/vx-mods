@@ -97,6 +97,11 @@ export function keepCheckUps(date: number, time: number) {
   for (const charId of Object.keys(relationships.read().decisions)) {
     const state = relationships.read()
     if (!registered(charId, date, state)) continue
+    // The two have settled that the reader is no part of it.
+    if (state.partings[charId]) {
+      if (has(state.checks, charId)) relationships.set({ ...state, checks: Object.fromEntries(Object.entries(state.checks).filter(([one]) => one !== charId)) })
+      continue
+    }
     const along = daysAlong(state, charId, date)!
     const checks = own(charId, state)
     if (checks.over !== undefined) {

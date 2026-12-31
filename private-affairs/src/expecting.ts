@@ -8,6 +8,7 @@ import { daysAlong, slotOf } from './conception'
 import { cycleLength, cycleSeen, cycleTopic, indexOf, npcCycle, npcDelayOf, type OwnCycle } from './cycle'
 import { applyDecisions, decisionLine, endingLine, hasNews, newsField, newsOf, quietLine, pregnantTopic as topic, settledOn } from './decide'
 import { confronted, confrontsOver } from './fallout'
+import { goesOnWithout, kinFieldOf, kinNews, kinSaid, lifeRule, lifeSchema, open as isOpen, type KinTopic } from './kin'
 import { carriesAnothers, coupleText, knowsOfTheirs, toldByText } from './couples'
 import { asksFor, asksOut, askedOut } from './saturdays'
 import { id } from './mod'
@@ -207,7 +208,7 @@ export function applyExpecting(charId: string, { told, check }: Pick<Effects, 't
 
 // A text of hers that left it unsaid is let stand for two days.
 const quietSlots = 4
-let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills' | 'couple'; carrier?: string } | undefined
+let texting: { charId: string; kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills' | 'couple' | 'kin'; carrier?: string; topic?: KinTopic } | undefined
 /** Who asks to meet in the opening being written: for Saturday. */
 let asking: readonly string[] = []
 /** Who texts about a check-up in it. */
@@ -245,7 +246,7 @@ const lastField = 'privateAffairsLastWord'
 const pillsField = 'privateAffairsPillNews'
 const coupleField = 'privateAffairsCoupleNews'
 const sexField = 'privateAffairsSaidWhich'
-const fieldOf = (kind: 'told' | 'news' | 'heard' | 'blames' | 'last' | 'pills' | 'couple') => kind === 'couple' ? coupleField : kind === 'pills' ? pillsField : kind === 'last' ? lastField : kind === 'told' ? toldField : kind === 'news' ? newsField : kind === 'blames' ? blamesField : heardField
+const fieldOf = (kind: NonNullable<typeof texting>['kind']) => kind === 'couple' ? coupleField : kind === 'pills' ? pillsField : kind === 'last' ? lastField : kind === 'told' ? toldField : kind === 'news' ? newsField : kind === 'blames' ? blamesField : heardField
 /** Which pregnancy a text was about rides in the field's name, as she may have another to bring up by the time it lands. */
 const heardOver = (charId: string, carrier: string) => `${ownField(charId, heardField)}_about_${carrier.replace(/\W/g, '')}`
 
@@ -327,6 +328,12 @@ function saysFirst({ date, time, ledger, canText }: Parameters<NonNullable<ModHo
     if (state.away[charId].word !== undefined) texting = { charId, kind: 'last' }
     return { charId, about }
   }
+  for (const charId of new Set([...Object.keys(state.away), ...Object.keys(state.pregnancies), ...Object.keys(state.babies)])) {
+    const news = kinNews(charId, date, state)
+    if (!news || !canText(charId) || scene()?.cast?.includes(charId) || (Object.hasOwn(state.texted, charId) && slotOf(date, time) - state.texted[charId] < 2)) continue
+    texting = { charId, kind: 'kin', topic: news.topic }
+    return { charId, about: news.about }
+  }
   for (const charId of rosterIds()) {
     const about = confrontsOver(charId, state)
     // Seen this very slot, she had her chance to say it to the reader's face.
@@ -354,6 +361,7 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     const state = relationships.read()
     relationships.set({ ...state, texted: { ...state.texted, [charId]: slotOf(now.date, now.time) } })
   }
+  if (kinSaid(charId, reply, now.date)) return wait()
   const over = Object.keys(relationships.read().rumors).find(carrier => heardOver(charId, carrier) in reply)
   if (over) {
     if (reply[heardOver(charId, over)] === true) markSeen(charId, over)
@@ -379,7 +387,10 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
     return wait()
   }
   if (typeof reply[ownField(charId, lastField)] === 'boolean') {
-    if (reply[ownField(charId, lastField)] === true) finishWith(charId)
+    if (reply[ownField(charId, lastField)] === true) {
+      finishWith(charId)
+      goesOnWithout(charId, reply, now.date)
+    }
     return wait()
   }
   if (askedOut(charId, now.date, now.time)) return wait()
@@ -395,19 +406,25 @@ export const afterReachOut: ModHooks['afterReachOut'] = ({ charId, reply }) => {
   wait()
 }
 
-const textingField = () => texting && (texting.carrier ? heardOver(texting.charId, texting.carrier) : ownField(texting.charId, fieldOf(texting.kind)))
+const textingField = () => texting && (texting.topic ? kinFieldOf(texting.charId, texting.topic) : texting.carrier ? heardOver(texting.charId, texting.carrier) : ownField(texting.charId, fieldOf(texting.kind)))
+
+/** Whether whoever texts says what becomes of her without the reader. */
+const ownsLife = () => texting?.topic === 'leaves' || (texting?.kind === 'last' && isOpen(texting.charId))
+const ownLife = (): Record<string, object> => texting && ownsLife() ? lifeSchema(texting.charId, clock()?.date ?? 0) : {}
 
 export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-reach-outs']> = {
   lines({ character: npc, info, date }) {
     const birth = births.find(({ charId }) => charId === npc.charId)
     if (birth) return birthRules(birth)
+    if (npc.charId === texting?.charId && (texting.kind === 'kin' || texting.kind === 'last')) return [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false. No photo comes with them, and she names no day for a visit.`,
+      ...(ownsLife() ? [lifeRule(npc.charId, date)] : [])]
     // Where she lives now, and why, is what she is writing about.
     if (npc.charId !== texting?.charId && relationships.read().away[npc.charId]?.moved && about.some(({ charId }) => charId === npc.charId)) return [`  ${npc.firstName} names no day for a visit in these texts.`]
     if (npc.charId !== texting?.charId && Object.hasOwn(relationships.read().away, npc.charId)) return [...awayNote(npc, date),
       ...(asking.includes(npc.charId) ? [`  Unlike anybody else texting, ${npc.firstName} does ask the reader to meet, for tomorrow, and her last text leaves the choice of morning or evening to them. She sends it as three separate texts in "texts", not one or two: one short sentence in each, never two sentences in one. Nothing is settled yet.`]
         : [`  ${npc.firstName} says nothing of when the reader is coming to see her next.`])]
     if (npc.charId === texting?.charId && (texting.kind === 'pills' || texting.kind === 'couple')) return [`  For ${textingField()}, return true only if, in her texts, ${npc.firstName} has told the reader that. Otherwise return false.`]
-    if (npc.charId === texting?.charId) return texting.kind === 'blames' || texting.kind === 'last' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
+    if (npc.charId === texting?.charId) return texting.kind === 'blames' ? [`  For ${textingField()}, return true only if ${npc.firstName} has brought that up in these texts. Otherwise return false.`] : texting.kind === 'heard' ? [`  For ${textingField()}, return true only if, in these texts, ${npc.firstName} has let the reader know what ${npc.firstName} heard. Otherwise return false.`] : texting.kind === 'news' ? [`  ${newsRule(npc)}`] : [`  ${rules[toldField](npc.firstName, 'her texts').replace(toldField, ownField(npc.charId))}`, `  Only ${npc.firstName}'s own texts say this. Nothing else in this reply mentions or hints at it.`]
     if (about.some(({ charId }) => charId === npc.charId)) return [`  The reader knows ${npc.firstName} is pregnant and has the check-ups on their calendar. Their time is not hers to move, and she makes no other plan in these texts.`]
     // Anybody else texting is told where she stands, so she neither gives it away nor denies it.
     const stage = expecting(npc.charId, date)?.stage
@@ -418,8 +435,8 @@ export const reachOutPrompt: NonNullable<NonNullable<ModHooks['prompts']>['slot-
   },
   fields: () => ({ ...(births.some(({ names }) => names) ? birthFields : {}),
     ...Object.fromEntries(sexes.map(charId => [ownField(charId, sexField), { type: 'boolean', description: `true only in ${character(charId)?.firstName}'s own entry, where her texts tell the reader whether the baby is a boy or a girl.` }])),
-    ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}) }),
-  required: () => [...(births.some(({ names }) => names) ? Object.keys(birthFields) : []), ...sexes.map(charId => ownField(charId, sexField)), ...(texting ? [textingField()!] : [])]
+    ...(texting ? { [textingField()!]: { type: 'boolean', description: 'false for anybody whose entry has no rule for it.' } } : {}), ...ownLife() }),
+  required: () => [...(births.some(({ names }) => names) ? Object.keys(birthFields) : []), ...sexes.map(charId => ownField(charId, sexField)), ...(texting ? [textingField()!] : []), ...Object.keys(ownLife())]
 }
 
 /** Her period days pass without one while she is pregnant, or while it keeps her waiting. */

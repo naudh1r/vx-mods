@@ -36,13 +36,13 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
   // A baby the reader has only heard of is hers to tell of first.
   const child = babyOf(charId, state)
-  const baby = now && child?.knows && (child.said || child.came === 'there' || child.came === 'late') ? child : undefined
+  const baby = now && child?.knows && !child.adopted && (child.said || child.came === 'there' || child.came === 'late') ? child : undefined
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
       {pregnant && now && <Expecting charId={charId} along={pregnant.along} told={state.told[charId]} what={decision?.known ? decision.what : decision?.was} now={now} state={state} />}
       {baby && now && <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Your baby</h4>
+        <h4 className="vu-contact-sub">{now.date - baby.on >= 365 ? 'Your child' : 'Your baby'}</h4>
         <strong>{baby.name ?? 'No name yet'}</strong>
         <span>{[baby.sex && (baby.sex === 'boy' ? 'Boy' : 'Girl'), ageOf(baby.on, now.date), baby.on >= 0 && `born ${longDate(baby.on, now.season)}`].filter(Boolean).join(' · ')}</span>
         {unnamed(state).includes(charId) && <button type="button" className="vu-btn vu-btn--quiet pa-name-it" onClick={event => { setNaming(event.currentTarget.closest<HTMLElement>('[data-theme]')?.dataset.theme === 'night' ? 'night' : 'day') }}>{baby.name ? 'Change the name' : 'Name your baby'}</button>}

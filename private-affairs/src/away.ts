@@ -5,6 +5,7 @@ import { expecting } from './expecting'
 import { longDate } from './letters'
 import { id } from './mod'
 import { goingWith } from './endings'
+import { lifeNow } from './kin'
 import { relationships, type Away, type State } from './preferences'
 import { missedNews, settleSaturday } from './saturdays'
 import { atGoodbye, stage, type Choice } from './stage'
@@ -40,13 +41,17 @@ export const greetings = (date: number, state: State): { charId: string; about: 
 function greeting(charId: string, date: number, state: State): string {
   const at = expecting(charId, date, state)
   const why = `she ${state.away[charId].moved === 'graduated' ? 'graduated and moved' : 'gave up campus over the break and moved'} to a small town up the tram line${at ? ` to have the baby, and is in week ${at.week}` : ''}`
+  if (state.away[charId].stand === 'parted') return `letting the reader know, this once, how her life goes on after what the two settled: over the break she left campus, and she is ${state.partings[charId]?.now ?? 'doing fine'}. There are no hard feelings, and she wants nothing from them`
   return state.away[charId].stand === 'over' ? `letting the reader know, this once, that ${why}. She is doing fine and wants nothing from them`
-    : `how the break was and how she is doing: ${why}. She would like to see the reader there some Saturday`
+    : `how the break was and how she is doing: ${why}. She would like to see the reader there some Saturday${has(state.vows, charId) ? ', and is counting on what they promised her' : at ? ', and asks them plainly what they mean to be to her and the baby' : ''}`
 }
 /** She wanted that said and nothing more. */
 export function greeted(charId: string, date: number) {
   const state = relationships.read()
-  if (justMoved(charId, date, state) && state.away[charId].stand === 'over') change(charId, { quiet: true })
+  if (!justMoved(charId, date, state)) return
+  const { stand } = state.away[charId]
+  if (stand === 'over' || stand === 'parted') change(charId, { quiet: true })
+  else relationships.set({ ...state, asks: { ...state.asks, [charId]: state.term } })
 }
 
 /** Whether they still write to the reader, and would have them come out. */
@@ -214,7 +219,8 @@ const standsAs: Record<NonNullable<Away['stand']>, string> = {
   heart: 'The reader has promised to be there for her.',
   over: 'The reader has let her go, and she expects nothing of them.',
   seen: 'She spent her last evening with the reader. Nothing was promised, and she would like to stay in touch.',
-  missed: 'The reader never came to say goodbye, and she has not forgotten it.'
+  missed: 'The reader never came to say goodbye, and she has not forgotten it.',
+  parted: 'The two have settled that they go separate ways, and nobody is to blame.'
 }
 
 /** The same for whoever moved out to have the baby. */
@@ -222,7 +228,7 @@ function movedLine(npc: Character, { stand, moved }: Away, state: State, group: 
   const name = npc.firstName
   const why = knew(npc.charId, state) ? group ? `${name} moved away over the pregnancy, which nobody here says aloud unless it is already known to everybody.` : 'She moved there to have the baby, and the reader knows it.'
     : group ? 'She has not told the reader or anybody else here why she moved. If asked, she says she needed some quiet.' : 'She moved there over the pregnancy. Until she has told the reader of it herself, she says only that she needed some quiet.'
-  return `${name} lives in a small town up the tram line since the break${moved === 'graduated' ? ', having graduated' : ', and finishes her degree from home. Nobody made her leave, and she does not come back to live or take classes on campus'}. ${why} ${stand === 'over' ? 'It is over between the two, and she expects nothing of the reader.' : stand === 'heart' ? standsAs.heart : 'Nothing is promised between the two, and she would like the reader to come out and see her.'} She knows best what her days are like now, has made her own mind up about this and is never helpless or pitiful.`
+  return `${name} lives in a small town up the tram line since the break${moved === 'graduated' ? ', having graduated' : ', and finishes her degree from home. Nobody made her leave, and she does not come back to live or take classes on campus'}. ${why} ${stand === 'parted' ? standsAs.parted : stand === 'over' ? 'It is over between the two, and she expects nothing of the reader.' : stand === 'heart' ? standsAs.heart : 'Nothing is promised between the two, and she would like the reader to come out and see her.'} She knows best what her days are like now, has made her own mind up about this and is never helpless or pitiful.`
 }
 
 /** What a scene or a text of theirs is told of it, or undefined for anybody who has nothing to leave. */
@@ -281,13 +287,14 @@ export function awayStanding(charId: string, date: number, state: State): string
   const away = awayOf(charId, state)
   const now = clock()
   if (!away || !now) return undefined
+  if (away.stand === 'parted') return lifeNow(charId, state) ?? 'You went separate ways'
   if (away.moved) return movedAs[away.stand === 'heart' ? 'heart' : away.stand === 'over' ? 'over' : 'seen']
   const day = away.last < 0 ? 'last semester' : `on ${longDate(away.last, now.season)}`
   return date <= away.last && !away.stand ? `Leaves ${day}` : `Left ${day}${away.stand ? ` · ${standing[away.stand]}` : ''}`
 }
 const movedAs = { heart: 'You promised her your Saturdays', over: 'She’s doing this without you', seen: 'Up the tram line · You haven’t visited yet' }
 const standing: Record<NonNullable<Away['stand']>, string> = {
-  heart: 'You promised her your Saturdays', over: 'You let her go', seen: 'You were with her until her tram', missed: 'You never said goodbye'
+  heart: 'You promised her your Saturdays', over: 'You let her go', seen: 'You were with her until her tram', missed: 'You never said goodbye', parted: 'You went separate ways'
 }
 
 /** Leaving with somebody ends the reader's time at the university as well. */

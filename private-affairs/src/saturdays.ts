@@ -1,6 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, readerCommitment, scene, type ModHooks, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type StructuredRequest } from '@vx/modkit/shared'
 import { atHospital, hospitalStay } from './birth'
+import { birthdayAsk, kidTrip } from './kin'
 import { checkUpNote } from './checkups'
 import { expecting } from './expecting'
 import { examRoom, hospital, hospitalLines, waitingRoom } from './hospital'
@@ -78,7 +79,7 @@ export function asksFor(charId: string, date: number): string {
   const what = checkUps(date + 1, state).includes(charId)
     ? 'begging the reader to keep tomorrow, Saturday, free: she has a check-up for the baby at ' + hospital + ', up the tram line near where she lives now, and does not want to sit there alone'
     : 'asking the reader to keep tomorrow, Saturday, free and take the tram out to see her where she lives now, with something small of her own in mind for the two of them'
-  return `${what}; whether it is the morning or the evening is up to the reader${misses > 1 ? ', and she is getting tired of asking' : misses ? ', after nothing came of last Saturday' : ''}`
+  return `${what}${birthdayAsk(charId, date + 1)}; whether it is the morning or the evening is up to the reader${misses > 1 ? ', and she is getting tired of asking' : misses ? ', after nothing came of last Saturday' : ''}`
 }
 
 /** Files that she has asked, once her text has landed; whether it was that text. */
@@ -198,7 +199,7 @@ export function tripLines(cast: readonly string[], date: number, time: number): 
   // What comes after the hospital waits until they have been there.
   if (checked.length && early()) return [where, ...checked]
   const meets = checked.length || turnsIn() ? [] : [`The scene opens with the reader getting off the tram and ${names} there to meet them.`]
-  return [where, ...meets, ...checked, time === 0
+  return [where, ...meets, ...checked, ...kidTrip(who, date), time === 0
     ? `${many ? 'They have' : 'The two have'} the ${checks.length ? 'rest of the ' : ''}morning together: ${names} ${many ? 'show' : 'shows'} the reader what ${many ? 'their' : 'her'} days are like now, the good of it and the dull${checks.length ? '' : ', and they do something she has looked forward to'}.`
     : `It is Saturday evening. The reader has come out for it${many ? `, and it goes on at one of their places: ${names} each have a room of their own, and whoever asks the others over has them in hers. Whether the others come along is up to each of them. Show it on the background of the room of whoever it is` : `, and ${checks.length ? 'from the hospital they go on to' : 'spends it at'} ${name}'s place, in her room: show it on the background of her own room`}, if there is one. What happens is up to them, and it may be nothing but a quiet evening.`, ends]
 }
@@ -336,7 +337,7 @@ export function settleSaturday({ before }: Pick<SlotSettled, 'before'>) {
     // Nobody waits for a Saturday they never got to ask about.
     if (!stood && asked !== date) continue
     const next = misses + 1
-    if (stand === 'heart' && next >= givesUp && !wrote(charId, date - silence)) {
+    if (stand === 'heart' && next >= givesUp && !wrote(charId, date - silence) && !relationships.read().partings[charId]) {
       // Her last word follows by text, and only then is she gone.
       put(charId, { stand: 'over', misses: next, left: date, word: date + 4 })
       addMemory(id, charId, { date, type: 'hated', desc: 'the reader stopped coming and stopped writing, after promising to be there' })

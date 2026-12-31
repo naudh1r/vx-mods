@@ -2,6 +2,7 @@ import { character, characterInfo, clock, leaveCampus, type ModHooks } from '@vx
 import { reader, rollLeft } from './conception'
 import { finish } from './decide'
 import { settleDoubts } from './doubt'
+import { settledBefore } from './kin'
 import { id } from './mod'
 import { relationships, type Away, type State } from './preferences'
 
@@ -35,12 +36,14 @@ export const moveOut: NonNullable<ModHooks['semesterEnds']> = ({ graduating }) =
       continue
     }
     const moved = characterInfo(charId)?.pursuing !== undefined || graduating.includes(charId) ? 'graduated' : 'out'
-    const done = leaveCampus(id, charId, { how: how[moved], now: `${now[moved]} ${life}` })
+    const settled = settledBefore(charId, state)
+    const done = leaveCampus(id, charId, { how: how[moved], now: settled?.now ?? `${now[moved]} ${life}`, ...(settled?.stand === 'parted' ? { parted: true as const } : {}) })
     if (!done.ok) {
       console.warn('[private-affairs] moving out failed:', done.error.message)
       continue
     }
     const { [charId]: _checks, ...checks } = state.checks
-    relationships.set({ ...state, checks, away: { ...state.away, [charId]: { last: today.date, stand: standing(charId, state), moved } } })
+    relationships.set({ ...state, checks, away: { ...state.away, [charId]: { last: today.date, stand: settled?.stand ?? standing(charId, state), moved } },
+      ...(settled?.stand === 'parted' ? { partings: { ...state.partings, [charId]: { ...state.partings[charId], until: undefined, done: true as const } } } : {}) })
   }
 }

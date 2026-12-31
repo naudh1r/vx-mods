@@ -42,6 +42,7 @@ import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotP
 import { askCouple, coupleLines, couplePosterNote, tellCouple, theirSpeaker } from './couples'
 import { testLines, testRow } from './doubt'
 import { askBills } from './bills'
+import { vowLines } from './kin'
 import { actWithReader, editMilestones, partnerLines } from './partners'
 import { fileFeedPost, posterNote } from './feed'
 import { id } from './mod'
@@ -189,6 +190,7 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(partnerLines))
+        if (cast.length === 1 && !state.createdScene) lines.push(...vowLines(cast[0], state.date, query))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))
         if (!cast.length && !state.createdScene) lines.push(...sampleLines(query, state.date, state.time))
