@@ -133,3 +133,23 @@ it('charges the named supplier for a confirmed NPC pair only once and ignores of
   expect(state().stock.bob.total.classic).toBe(2)
   expect(state().stock.lina.total.classic).toBe(1)
 })
+
+it('keeps both chances on a shared line only when the reader also participated', () => {
+  for (const [quote, shared] of [
+    ['You and Bob each had unprotected vaginal sex with Lina.', true],
+    ['Lina had unprotected vaginal sex with both Bob and you.', true],
+    ['You and Bob had sex with Eva. Bob alone had unprotected vaginal sex with Lina.', false],
+    ['You watched Bob have unprotected vaginal sex with Lina.', false],
+    ['You and Bob talked before Bob had unprotected vaginal sex with Lina.', false]
+  ] as const) {
+    start(0)
+    playing.lines = [quote]
+    const ledger = { acts: [act], privateAffairsWithReader: [{ who: 'bob_ray', sex: 'no' }],
+      privateAffairsOthers: [{ man: 'bob_ray', woman: 'lina_moss', condom: 'none', finish: 'unclear', line: quote }],
+      privateAffairsEncounters: [{ partner: 'lina_moss', kind: 'vaginal', condom: 'none', actLine: quote, condomLine: quote }] } as never
+    const before = { ...game(), cast: ['bob', 'lina'], sceneLog: [{ speaker: '', text: quote }], pendingLines: [], npcOverlay: null }
+    slotSettled({ before, ledger, closingCast: [bob, lina] }, spendPackage)
+    expect(state().near.lina.with).toBe('bob')
+    expect(state().chances.map(c => [c.carrier, c.by, c.percent])).toEqual(shared ? [['lina', '@reader', 30]] : [])
+  }
+})

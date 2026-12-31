@@ -354,3 +354,21 @@ it('uses room stock only for the host and respects a guest’s empty bag on retr
   slot(31, 1)
   expect(state().stock.ann.total.classic).toBe(0)
 })
+
+it('keeps a private DNA result out of group context and ignores a group disclosure mark', () => {
+  const prompts = [false, true].map(mine => {
+    both(mine)
+    applyCouple('ann', { couple: 'told', dna: true }, 75)
+    const ann = state().couples.ann
+    relationships.set({ ...state(), couples: { ann: { ...ann, doubt: { ...ann.doubt, test: 95 } } } })
+    const groups = [['ann', 'bob'], ['ann', 'bob', 'cara']].map(ids =>
+      cast.flatMap(npc => coupleLines(npc, 102, '', 'group', ids)))
+    const before = { ...game(), date: 102, time: 0 as const, cast: ['ann', 'bob'], sceneLog: [], pendingLines: [], npcOverlay: null }
+    slotSettled({ before, ledger: { acts: [], privateAffairsCouple: 'told' } as never, closingCast: cast }, spendPackage)
+    expect(state().couples.ann.doubt?.test).toBe(95)
+    expect(state().pregnancies.ann).toBeUndefined()
+    return { groups, private: coupleLines(cast[0], 102, '', 'scene') }
+  })
+  expect(prompts[0].groups).toEqual(prompts[1].groups)
+  expect(prompts[0].private).not.toEqual(prompts[1].private)
+})

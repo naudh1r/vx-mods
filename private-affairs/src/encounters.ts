@@ -315,6 +315,23 @@ export function sceneLines(before: SlotSettled['before']) {
   return [...before.sceneLog, ...before.pendingLines].filter(line => !line.status)
 }
 
+// A single narration line may be the ledger's evidence for both pairs. Merely
+// watching, being addressed or being mentioned in that line is not participation.
+function sharedAct(text: string, rival: Character, partner: Character): boolean {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const name = words(rival.firstName)
+  const target = ' ' + words(partner.firstName) + ' '
+  if (!name) return false
+  const named = (' ' + words(text) + ' ').includes(target)
+  return text.split(/[.!?;]|\b(?:while|whereas|but)\b/i).some(part => {
+    const clause = ' ' + words(part) + ' '
+    if (named && !clause.includes(target)) return false
+    const line = clause.replaceAll(' ' + name + ' ', ' # ')
+    return /(?: you and # | # and you )(?:both |each |take turns |took turns )?(?:had |have |having |are having |were having )?(?:(?:unprotected |protected |vaginal |penetrative )*(?:sex|intercourse)|slept together|made love|penetrat(?:e|ed|ing)|finish(?:ed|ing)? inside)\b/.test(line)
+      || /\b(?:sex|intercourse|slept|made love) with (?:both )?(?:you and # |# and you )/.test(line)
+  })
+}
+
 /** What each partner's encounter came to, for settling it and for the report ahead of that. */
 function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, Outcome> {
   const { before, ledger, closingCast } = ctx
@@ -327,8 +344,16 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
   // A line on what she did with somebody else in the room is not the reader's.
   const others = othersIn(ledger)
   const rivals = closingCast.filter(npc => genderOf(npc) === readerGenderOf(before.playerPronouns))
-  const readers = (line: string, partner: string) => !others.some(one => (one.man === partner || one.woman === partner) && line.includes(plain(one.line)))
-    && (/\b(?:you|your|yours|yourself)\b/i.test(line) || !rivals.some(({ firstName, lastName }) => charKeyOf(firstName, lastName) !== partner && line.includes(firstName)))
+  const readers = (line: string, partner: string) => {
+    for (const other of others) {
+      if ((other.man !== partner && other.woman !== partner) || !line.includes(plain(other.line))) continue
+      const key = other.man === partner ? other.woman : other.man
+      const rival = rivals.find(one => charKeyOf(one.firstName, one.lastName) === key)
+      const target = closingCast.find(one => charKeyOf(one.firstName, one.lastName) === partner)
+      if (!rival || !target || !sharedAct(line, rival, target)) return false
+    }
+    return /\b(?:you|your|yours|yourself)\b/i.test(line) || !rivals.some(({ firstName, lastName }) => charKeyOf(firstName, lastName) !== partner && line.includes(firstName))
+  }
   const claims = (Array.isArray(rows) ? rows : []).flatMap(row => {
     // Narration or the partner's own words. The reader's lines prove nothing. A quote may be part
     // of a line, and the whole line is what gets checked.

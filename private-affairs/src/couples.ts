@@ -358,6 +358,8 @@ export function coupleReport({ before, ledger, closingCast }: Pick<SlotReport, '
 function speakerOf(cast: readonly Character[], date: number): Character | undefined {
   if (cast.length < 2) return cast[0]
   const at = cast.length === 2 ? allShared(cast[0].charId, date).find(({ her, own }) => cast.every(({ charId }) => charId === her || charId === own.with)) : undefined
+  // A private result cannot be announced by the group report or filed as told.
+  if (at?.own.doubt && resultIn(at.own, date)) return undefined
   return at && cast.find(({ charId }) => charId === at.her)
 }
 export function theirSpeaker(view: SceneView | null, date: number): Character | undefined {
@@ -410,6 +412,12 @@ export function coupleLines(npc: Character, date: number, text: string, where: '
   const season = clock()?.season ?? 'spring'
   const name = npc.firstName
   const theirs = allShared(npc.charId, date, state).flatMap(({ her, own }) => {
+    // Even the two possible fathers together are not a private conversation.
+    // Neither participant's context may supply the result or invite disclosure.
+    if (where === 'group' && own.doubt && resultIn(own, date) && !own.over) {
+      if ((!own.told && own.out === undefined) || (npc.charId !== her && cast.includes(her))) return []
+      return [`${nameOf(her)} is pregnant. Keep paternity and test results private here.`]
+    }
     // With nobody but the two there, it is told once and as if to one of them.
     if (cast.length === 2 && cast.includes(her) && cast.includes(own.with)) { if (npc.charId !== her) return []; where = 'scene' }
     const known = !!own.told || own.out !== undefined
