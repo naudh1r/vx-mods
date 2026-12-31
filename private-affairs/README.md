@@ -162,8 +162,11 @@ the game's calendar shift. No daily inventory or AI action is needed.
 Female NPCs follow the game's mood cycle using their own `moodCycleOffset`.
 During an active period, relevant story scenes and DM replies can give her a short private reminder, even before a first encounter. English cues include intimacy, overnight plans, cramps and period talk. Scenes also check physical cues such as kissing. In groups the reminder asks her to keep it private. A delayed period waits until it starts, and pregnancy suppresses the reminder. Existing cycle questions take precedence. The reminder makes no extra model call, spends no products and grants no tracker access by itself.
 
-An eligible contact's tab reads **Not shared** until a one-on-one scene or
-DM shares cycle timing. When English cycle keywords appear in the new message,
+Her tab reads **Not shared** until a one-on-one scene or
+DM shares cycle timing. This works before a first encounter, including with
+strangers. On a cycle question she gets her timing and can share it or decline.
+“Safe day”, “safe today” and “dangerous day” count, but “safe” alone does not.
+When English cycle keywords appear in the new message,
 the last twelve lines of the chat or the scene, the existing reply or scene ledger
 also returns whether she has shared it. The model decides that, so a plain yes
 counts, and a true answer unlocks ongoing estimates in this playthrough. Nothing

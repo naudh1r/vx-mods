@@ -408,37 +408,65 @@ it('seeds old saves once, respects disabling and carries the offset across a 155
   expect(relationships.read().offset).toBe((offset + 155) % 30)
 })
 
-it('asks whether a cycle was shared only once it comes up, and keeps it separate from preferences', () => {
+it('saves a stranger’s DM cycle disclosure without accepting pill or preference fields', () => {
   const { npc, state } = setup()
   const info = charInfo({ moodCycleOffset: 14 })
   const charId = npc.charId
   useGameStore.setState({ charInfo: { [charId]: info }, characters: { [charId]: npc } })
   const dm = (text: string) => buildTextingPrompt(npc, info, undefined, text, state, 'READER')
   const ask = 'What day of your cycle is it?'
-  expect(dm(ask).user).not.toContain(cycleField)
-  info.flags.hadSex = true
+  expect(dm('Get home safe').schema.schema.required).not.toContain(cycleField)
+  for (const cue of ['safe day', 'safe today', 'dangerous day']) {
+    const required = dm(cue).schema.schema.required
+    expect(required).toContain(cycleField)
+    expect(required).not.toContain(field)
+    expect(required).not.toContain(pillField)
+  }
   expect(dm('Hi').user).not.toContain(cycleField)
   expect(dm(ask).user).toContain('day 15 of a 30-day cycle')
   expect(dm(ask).schema.schema.required).toContain(cycleField)
   const reply = (shared: unknown) =>
-    afterDmReply({ character: npc, charId, reply: { messages: ['yes, minato'], ...{ [cycleField]: shared } } })
+    afterDmReply({ character: npc, charId, reply: { messages: ['yes, minato'], ...{ [cycleField]: shared, [pillField]: { action: 'told' }, [field]: { choice: 'condoms' } } } })
   reply(false)
   reply('true')
   expect(relationships.read().sharedCycles[charId]).toBeUndefined()
   reply(true)
   expect(relationships.read().sharedCycles[charId]).toBe(true)
   expect(knownPreference(npc)).toBeUndefined()
+  expect(relationships.read().sharedPills[charId]).toBeUndefined()
   expect(dm(ask).user).not.toContain(cycleField)
 })
 
-it('checks the NPC speaker at scene settlement before sharing a cycle', () => {
-  const info = charInfo({ moodCycleOffset: 0 })
-  info.flags.hadSex = true
+it('supplies one cycle context and keeps an undisclosed overdue pregnancy out of a stranger’s requests', () => {
+  const info = charInfo({ moodCycleOffset: 3 })
+  const { npc, state } = setup(info)
+  useGameStore.setState({ playthroughId: 'cycle', characters: { partner: npc }, charInfo: state.charInfo })
+  relationships.set({ ...relationships.read(), term: 0, sharedCycles: {} })
+  const requests = (date: number) => {
+    const ask = 'When is your period?'
+    const now = { ...state, date }
+    return [buildScenePrompt([npc], ask, now, 'SETTING', 'READER').user,
+      buildTextingPrompt(npc, info, undefined, ask, now, 'READER').user]
+  }
+  for (const user of requests(0)) {
+    expect(user.match(/day 4 of a 30-day cycle/g)).toHaveLength(1)
+    expect(user).not.toContain("she's on her period today")
+  }
+  relationships.set({ ...relationships.read(), couples: { partner: { with: 'bob', on: 11, mark: 'm' } } })
+  for (const user of requests(29)) {
+    expect(user).not.toMatch(/days late|on her period today|of a 30-day cycle|is pregnant|privateAffairsCycleShared/)
+  }
+  relationships.set({ ...relationships.read(), couples: {} })
+})
+
+it.each([false, true])('saves a stranger’s cycle from her own lines, first encounter %s', first => {
+  const info = charInfo({ moodCycleOffset: 3 })
   const { state } = setup(info)
-  const npc = character({ charId: 'scene-cycle' })
+  const npc = character({ charId: first ? 'first-cycle' : 'scene-cycle' })
   const key = charKeyOf(npc.firstName, npc.lastName)
   const quote = 'I started my period today.'
   const lines = [{ speaker: READER_SPEAKER, text: 'Can we talk about your cycle?' }, { speaker: key, text: quote }]
+  if (first) lines.push({ speaker: READER_SPEAKER, text: 'We make love.' })
   const charInfoById = { [npc.charId]: info }
   useGameStore.setState({
     playthroughId: 'scene', characters: { [npc.charId]: npc }, charInfo: charInfoById,
@@ -450,10 +478,13 @@ it('checks the NPC speaker at scene settlement before sharing a cycle', () => {
   })
   expect(request.schema.schema.required).toContain(cycleField)
   expect(request.schema.schema.required).not.toContain(field)
-  const ctx = { closingCast: [npc], ledger: { memories: [], [cycleField]: true } }
+  const ctx = { closingCast: [npc], ledger: { memories: [], [cycleField]: true,
+    acts: first ? [{ kind: 'sex' as const, chars: [key], inPublic: false }] : [] } }
   slotSettled({ ...ctx, before: { ...game(), sceneLog: [{ speaker: READER_SPEAKER, text: quote }] } })
   expect(relationships.read().sharedCycles[npc.charId]).toBeUndefined()
-  slotSettled({ ...ctx, before: game() })
+  const before = game()
+  if (first) useGameStore.setState({ charInfo: { [npc.charId]: { ...info, flags: { ...info.flags, hadSex: true } } } })
+  slotSettled({ ...ctx, before })
   expect(relationships.read().sharedCycles[npc.charId]).toBe(true)
   const saved = { ...JSON.parse(JSON.stringify(game().toGameSave())), playthroughId: 'scene' }
   game().loadSave(saved, playthroughRecord(), { [npc.charId]: npc })

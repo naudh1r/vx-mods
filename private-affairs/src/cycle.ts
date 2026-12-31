@@ -69,7 +69,7 @@ export function npcCycle(npc: Character, info: CharInfo | undefined, date: numbe
   return cycleAt(date, info.moodCycleOffset ?? 0)
 }
 
-export const cycleTopic = /\b(?:periods?|menstrua\w*|ovulat\w*|cycles?|pms|fertil\w*|trackers?|time of the month)\b/i
+export const cycleTopic = /\b(?:periods?|menstrua\w*|ovulat\w*|cycles?|pms|fertil\w*|trackers?|safe (?:days?|today)|dangerous days?|time of the month)\b/i
 export const cycleField = 'privateAffairsCycleShared'
 
 export function cycleContext(npc: Character, cycle: OwnCycle): string {

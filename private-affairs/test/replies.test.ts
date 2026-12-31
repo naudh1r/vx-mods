@@ -80,6 +80,19 @@ const text = async (words: string, answer: Record<string, unknown>) => {
 const at = (date: number, time: 0 | 1) => useGameStore.setState({ date, time, chatShownThrough: { date, time } } as never)
 const texts = () => game().bunnyboard.conversations.ann.messages.map(m => m.text)
 
+it('holds a new contact’s cycle disclosure until her text is delivered', async () => {
+  const info = charInfo({ nameKnown: true, moodCycleOffset: 12 })
+  info.flags.gaveContactInfo = true
+  useGameStore.setState({ charInfo: { ...game().charInfo, ann: info } })
+  at(30, 0); away = true
+  await text('What cycle day is it?', { messages: ['Day thirteen.'], privateAffairsCycleShared: true })
+  expect(relationships.read().held.ann.effects.cycle).toBe(true)
+  expect(relationships.read().sharedCycles.ann).toBeUndefined()
+  settle(30, 0); at(30, 1); releaseHeldReplies()
+  expect(game().bunnyboard.conversations.ann.heldReply).toBeUndefined()
+  expect(relationships.read().sharedCycles.ann).toBe(true)
+})
+
 it('files nothing from a held reply before it can be read', async () => {
   const date = 30; at(date, 0); away = true
   await text('When is your period? Are you on the pill? What about condoms?', { messages: ['Only with condoms.'],

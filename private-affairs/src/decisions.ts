@@ -59,10 +59,17 @@ export function periodLine(npc: Character, info: CharInfo | undefined, date: num
 const temporary = /\b(?:just (?:for )?(?:tonight|today|this time|this once)|(?:tonight|today|this time) only|one[- ]time|for now|maybe|not sure)\b/i
 const field = 'privateAffairsPreferenceChange'
 
-function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | undefined, date: number, dm: boolean) {
+/** A new inquiry must not expose an unshared overdue period. */
+export function cycleForQuestion(npc: Character, info: CharInfo | undefined, date: number) {
   const cycle = shownCycle(npc, info, date)
+  if (cycle?.late !== undefined && !info?.flags.hadSex && !relationships.read().sharedCycles[npc.charId]) return
+  return cycle
+}
+
+function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | undefined, date: number, dm: boolean) {
+  const cycle = cycleForQuestion(npc, info, date)
   const stage = expecting(npc.charId, date)?.stage
-  if (!cycle || !info?.flags.hadSex || stage === 'knows' || stage === 'told') return request
+  if (!cycle || stage === 'knows' || stage === 'told') return request
   const shared = relationships.read().sharedCycles[npc.charId] === true
   // Her worry has a line of its own, which says how late she is.
   const context = dm && stage !== 'worried'
@@ -84,7 +91,7 @@ function askCycle(request: StructuredRequest, npc: Character, info: CharInfo | u
 
 function cycleSaid(npc: Character, response: object, lines: readonly string[]): boolean {
   return cycleField in response && response[cycleField] === true && lines.length > 0
-    && !!characterInfo(npc.charId)?.flags.hadSex && !!npcCycle(npc, characterInfo(npc.charId), 0)
+    && !!npcCycle(npc, characterInfo(npc.charId), 0)
 }
 
 function ask(request: StructuredRequest, npc: Character, source: string): StructuredRequest {
@@ -149,17 +156,13 @@ export function dmRequest(request: StructuredRequest, { character, info, newMess
   request = askFamily(request, character, state.date, lately, true)
   const vow = [...vowLines(character, state.date, lately), ...familyLines(character, state.date, lately)]
   if (vow.length) request = { ...request, user: [request.user, ...vow].join('\n') }
-  const discussingCycle = cycleTopic.test(lately)
-  // An eligible cycle question already supplies the full context below.
-  if (!discussingCycle || !info?.flags.hadSex) {
+  if (cycleTopic.test(lately)) {
+    request = askCycle(request, character, info, state.date, true)
+  } else {
     const period = periodLine(character, info, state.date, recent + '\n' + newMessage)
     if (period) request = { ...request, user: request.user + '\n' + period }
   }
   if (!involved(info)) return request
-  // Further back than the rest, as one reply can run to several bubbles.
-  if (discussingCycle) {
-    request = askCycle(request, character, info, state.date, true)
-  }
   // Regeneration builds the request before rolling back the previous decision.
   const saved = relationships.read()
   const undo = saved.rewrites[character.charId]
@@ -188,8 +191,9 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
   request = askRumors(askDecisions(askExpecting(request, npc, state.charInfo[npc.charId], state.date, transcript), npc, state.date, transcript), [npc], transcript)
   request = askFamily(askVow(request, npc, state.date, transcript, false), npc, state.date, transcript, false)
-  if ((!topic.test(transcript) && !cycleTopic.test(transcript)) || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
-  if (cycleTopic.test(transcript)) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
+  const discussingCycle = cycleTopic.test(transcript)
+  if (discussingCycle) request = askCycle(request, npc, state.charInfo[npc.charId], state.date, false)
+  if ((!topic.test(transcript) && !discussingCycle) || (!involved(state.charInfo[npc.charId]) && !intimate.test(transcript))) return request
   if (pillTopic.test(transcript)) request = askPills(request, npc, 'SCENE SO FAR')
   return topic.test(transcript) ? ask(request, npc, 'SCENE SO FAR') : request
 }
@@ -205,9 +209,9 @@ function choiceSaid(npc: Character, response: object, lines: readonly string[]):
   return value.choice
 }
 
-/** What the reader told of their own, which anybody may hear. */
-const own = ({ readerTold, readerOver, others, how, fathers, talked, couple, dna, he, of }: Effects): Effects =>
-  ({ ...(of ? { of } : {}), ...(dna ? { dna } : {}), ...(he ? { he } : {}), ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
+/** Disclosures allowed without involvement, including her own shared cycle. */
+const own = ({ cycle, readerTold, readerOver, others, how, fathers, talked, couple, dna, he, of }: Effects): Effects =>
+  ({ ...(cycle ? { cycle } : {}), ...(of ? { of } : {}), ...(dna ? { dna } : {}), ...(he ? { he } : {}), ...(couple ? { couple } : {}), ...(talked ? { talked } : {}), ...(readerTold ? { readerTold } : {}), ...(readerOver ? { readerOver } : {}), ...(others ? { others } : {}), ...(how ? { how } : {}), ...(fathers ? { fathers } : {}) })
 
 /** Everything a reply of hers let the reader know, filed nowhere yet. */
 function said(npc: Character, response: object, lines: readonly string[], date: number): Effects {
@@ -220,10 +224,10 @@ function said(npc: Character, response: object, lines: readonly string[], date: 
   const of = theirs || about.dna || about.he ? coupleOf(npc.charId, date) : undefined
   const talked = talkedOut(response) ? { talked: true as const } : {}
   const settled = { ...decisionSaid(npc, response, date, told === true), ...rumorsSaid(npc, response), ...(theirs ? { couple: theirs } : {}), ...about, ...(of ? { of } : {}), ...vowSaid(npc, response, date), ...familySaid(npc, response) }
-  // Anybody may be told of the reader's own pregnancy.
-  if (!involved(characterInfo(npc.charId))) return { ...own(settled), ...talked }
+  const cycle = cycleSaid(npc, response, lines) ? { cycle: true as const } : {}
+  if (!involved(characterInfo(npc.charId))) return own({ ...settled, ...cycle, ...talked })
   return {
-    ...(cycleSaid(npc, response, lines) ? { cycle: true } : {}), ...(pills === undefined ? {} : { pills }), ...(why ? { pillsWhy: why } : {}),
+    ...cycle, ...(pills === undefined ? {} : { pills }), ...(why ? { pillsWhy: why } : {}),
     ...(choice ? { choice } : {}), ...(told ? { told } : {}), ...(check === undefined ? {} : { check }), ...talked, ...settled
   }
 }

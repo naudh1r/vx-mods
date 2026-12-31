@@ -15,7 +15,7 @@ import { acceptsWithout, habitLine } from './habit'
 import { initializePills, inventoryAction, pillContext, pillTopic } from './pills'
 import { turnLine, whyLine } from './pillReasons'
 import { cycleContext, cycleTopic } from './cycle'
-import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, shownCycle, textWhileBusy } from './expecting'
+import { afterReachOut, asksNow, expecting, expectingLines, forgetTexting, noPeriod, reachOut, reachOutPrompt, textWhileBusy } from './expecting'
 import { letterBlock, letterLine, letterPanel, mailPanel, shownLetter } from './letters'
 import { LetterOpener, LetterPanel, MailPanel, MailTool } from './LetterPanel'
 import { farewellRequest, gameOverWords } from './endings'
@@ -39,7 +39,7 @@ import { BodyStatus } from './LandingStatus'
 import { studentHealth } from './StudentHealth'
 import { playerTab } from './PlayerTab'
 import { privateTab } from './PrivateTab'
-import { afterDmReply, dmRequest, intimate, involved, ledgerRequest, periodLine, slotSettled, withCast } from './decisions'
+import { afterDmReply, cycleForQuestion, dmRequest, intimate, involved, ledgerRequest, periodLine, slotSettled, withCast } from './decisions'
 import { genderOf, readerGenderOf, type Character, type CharInfo, type ReaderPronouns } from '@vx/modkit/shared'
 import { createElement, Fragment } from 'react'
 import { character, clock, registerHooks, scene, type ModHooks, type ScreenSlotProps } from '@vx/modkit/renderer'
@@ -72,15 +72,16 @@ const bareLine = ({ firstName: name }: Character) =>
   `If sex is about to go on without a condom, or one is taken off partway, ${name} notices before it goes any further and answers it in their own way: stopping, asking for one, or knowingly going on. The reader's action does not settle it for them.`
 
 function protectionLines(character: Character, info: CharInfo | undefined, query: string, date: number, pronouns: ReaderPronouns): string[] {
-  if (!involved(info) && !intimate.test(query)) return []
+  const cycle = cycleTopic.test(query) && ['unaware', undefined].includes(expecting(character.charId, date)?.stage)
+    && cycleForQuestion(character, info, date)
+  const timing = cycle ? [cycleContext(character, cycle)] : []
+  if (!involved(info) && !intimate.test(query)) return timing
   const genders = new Set([genderOf(character), readerGenderOf(pronouns)])
   const pair = genders.has('male') && genders.has('female')
-  const quiet = ['unaware', undefined].includes(expecting(character.charId, date)?.stage)
-  const cycle = info?.flags.hadSex && quiet && cycleTopic.test(query) && shownCycle(character, info, date)
   return [
     pillContext(character, date, pronouns),
     ...(pillTopic.test(query) ? whyLine(character) : []),
-    ...(cycle ? [cycleContext(character, cycle)] : []),
+    ...timing,
     `Private context: ${character.firstName} ${preferences[currentPreference(character)]}. Only mention this if relevant. Never infer consent or actual contraceptive use from a preference.`,
     ...(intimate.test(query) && pair && !acceptsWithout(character, date, pronouns) ? [bareLine(character)] : [])
   ]
@@ -186,7 +187,7 @@ registerHooks(id, {
           : []
         if (!state.createdScene) for (const npc of cast) {
           const info = state.charInfo[npc.charId]
-          if (cast.length === 1 && info?.flags.hadSex && cycleTopic.test(query)) continue
+          if (cast.length === 1 && cycleTopic.test(query)) continue
           const period = periodLine(npc, info, state.date, query, cast.length > 1, physical.test(query))
           if (period) lines.push(period)
         }
