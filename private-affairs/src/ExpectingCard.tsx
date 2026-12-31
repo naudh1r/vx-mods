@@ -1,6 +1,6 @@
 import { formatShortGameDate } from '@vx/modkit/renderer'
 import type { Season } from '@vx/modkit/shared'
-import { term } from './birth'
+import { Progress } from './ProfileDetails'
 import { nextCheckUp } from './checkups'
 import { writtenOut } from './dates'
 import { Face } from './Face'
@@ -50,14 +50,10 @@ export function Expecting({ charId, along, told, what, now, state }: {
       <h4 className="vu-contact-sub">Pregnancy</h4>
       <div className="pa-expecting-top">
         <strong>Week {week}</strong>
-        <span>{week <= 13 ? 'First' : week <= 26 ? 'Second' : 'Third'} trimester</span>
         {!away && <em>{what ? tags[what] : 'Undecided'}</em>}
         {state.rumors[charId]?.aired && <em>Everyone’s talking</em>}
       </div>
-      <div className="pa-term" role="img" aria-label={`Week ${week} of ${term / 7}`}>
-        <span style={{ width: `${Math.min(100, along / term * 100)}%` }} /><i style={{ left: `${13 / 38 * 100}%` }} /><i style={{ left: `${26 / 38 * 100}%` }} />
-      </div>
-      <p className="pa-due">Due around {formatShortGameDate(now.date - along + term, now.season)}</p>
+      <Progress along={along} now={now} />
       <dl>
         <dt>Told you</dt><dd>{writtenOut(told, now)}</dd>
         {sex && <><dt>Baby</dt><dd>It’s a {sex}</dd></>}

@@ -27,13 +27,11 @@ These supplies have no automatic use, cycle effects or contraceptive effects.
 ## Player profile
 
 Open **Bunnyboard → Profile → Private Affairs**. All players can see the
-tab immediately. The original portrait and name stay above the panel.
-Switch back to Profile to see Bio and Stats.
+tab immediately. Switch back to Profile to see Bio and Stats.
 
-Only what the player owns is listed. Each tile reads the number of packages owned from the game inventory.
-Each condom pack contains three. Buying a pill pack does
-not activate birth control. The mod saves loose units left in open packs separately. The encounter section uses the same latest recorded dates
-as the NPC tabs, with names hidden until known.
+- **Overview** shows your cycle or confirmed pregnancy when applicable, reservations for the next 14 days, known family, protection settings and supplies. The schedule uses the same hearings, dinners and check-ups as the calendar and includes planned Saturday visits off campus.
+- **Relationships** includes partners with the encounter milestone, including those who left campus. Upcoming commitments come first, then the latest recorded encounters. Names stay hidden until known. Dates missing from older saves stay unknown.
+- **Inventory** groups owned Velvet items by use. Condom totals combine three per sealed pack with the loose units in opened packs. Buying a pill pack does not activate birth control. Use items through My Stuff as before.
 
 ## Protection preference
 
@@ -100,6 +98,8 @@ Open an NPC's profile after the game records the sex milestone. The tab
 uses the game's hadSex flag, even for strangers without a phone number.
 It stays available through a breakup. Editing the milestone off hides
 the tab again. Enabling the mod mid-game honors existing milestones.
+
+A shared cycle or disclosed pregnancy spans the top of the tab. Below it, protection and living arrangements sit alongside upcoming commitments and a short history. History uses available dates for the last encounter, pregnancy disclosure, a known ending or a child's birth. It does not keep a separate log.
 
 Protection preference starts as **Unknown**. A disclosure in an
 eligible DM or one-on-one scene can reveal the current preference without

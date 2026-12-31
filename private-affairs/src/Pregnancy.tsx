@@ -1,3 +1,4 @@
+import { Progress } from './ProfileDetails'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { openPanel, useClock, useGameFacts, useModalShell, type GameModalProps, type ScreenSlotProps } from '@vx/modkit/renderer'
@@ -65,9 +66,10 @@ export function PregnancyStatus() {
   }
   if (along === undefined && !facts.length) return null
   return (
-    <section className="pa-pills">
+    <section className={along === undefined ? "pa-pills" : "pa-pills pa-pregnant"}>
       <div>
         <div className="vu-bb-section">{along === undefined ? 'Tests and care' : `Pregnant · Week ${Math.floor(along / 7) + 1}${registered ? ' · Registered' : ''}`}</div>
+        {along !== undefined && <Progress along={along} now={now} />}
         <p>{facts.join(' · ')}</p>
       </div>
     </section>

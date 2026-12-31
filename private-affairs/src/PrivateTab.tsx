@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { Expecting } from './ExpectingCard'
-import { expecting, shownCycle } from './expecting'
+import { shownCycle } from './expecting'
 import { Card, characterInfo, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
 import { shownOnPage } from './couples'
-import { ageOf, babyOf, unnamed } from './birth'
+import { ageOf, unnamed } from './birth'
 import { NamePanel } from './NamePanel'
-import { writtenOut } from './dates'
+import { BookingList, sharedFamily, upcoming } from './ProfileDetails'
+import { dayOf, writtenOut } from './dates'
 import { id } from './mod'
 import { npcCovered } from './pills'
 import { reasonLabel } from './pillReasons'
@@ -24,23 +25,26 @@ function PrivatePanel({ charId }: ContactTabProps) {
   const info = useCharacterInfo(charId)
   const cycle = npc && now && shownCycle(npc, info, now.date, state)
   const choice = npc && knownPreference(npc, state)
-  const pregnant = now && !state.endings[charId] && Object.hasOwn(state.told, charId) ? expecting(charId, now.date, state) : undefined
+  const { pregnancy, baby } = now ? sharedFamily(charId, now.date, state) : {}
+  const bookings = now ? upcoming(now, state).filter(row => row.people.includes(charId)) : []
   const theirs = now ? shownOnPage(charId, now.date, state) : undefined
-  const decision = state.decisions[charId]
   const away = now ? awayStanding(charId, now.date, state) : undefined
   const ending = state.endings[charId]
   const over = ending?.how === 'ended' && ending.knew && ending.known ? ending : undefined
-  // Hers to say: until she has, the tab stands as it did.
-  const before = ending?.knew && !ending.known ? ending.before : undefined
   const pills = npc && now && state.sharedPills[charId] === true ? { taking: state.pills[charId] === true, covered: npcCovered(npc, now.date, state), why: reasonLabel(state.pillsWhy[charId]) } : undefined
   const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
-  // A baby the reader has only heard of is hers to tell of first.
-  const child = babyOf(charId, state)
-  const baby = now && child?.knows && !child.adopted && (child.said || child.came === 'there' || child.came === 'late') ? child : undefined
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
+  const history = [
+    { date: last ? dayOf(last, now) : undefined, when: last ? writtenOut(last, now) : 'Date unknown',
+      title: 'Last time together', note: last && state.outcomes[charId] ? lastTime(state.outcomes[charId]) : '' },
+    ...(pregnancy ? [{ date: dayOf(pregnancy.told, now), when: writtenOut(pregnancy.told, now), title: 'Told you about the pregnancy' }] : []),
+    ...(over ? [{ date: dayOf(over.date, now), when: writtenOut(over.date, now), title: 'Pregnancy ended' }] : []),
+    ...(baby && now && baby.on >= 0 ? [{ date: baby.on, when: longDate(baby.on, now.season), title: baby.name ? baby.name + ' was born' : 'Your baby was born' }] : [])
+  ].sort((a, b) => (b.date ?? -1) - (a.date ?? -1))
   return (
     <Card label="Private Affairs" className="vu-contact-card--profile pa-contact">
-      {pregnant && now && <Expecting charId={charId} along={pregnant.along} told={state.told[charId]} what={decision?.known ? decision.what : decision?.was} now={now} state={state} />}
+      {pregnancy && now && <Expecting charId={charId} {...pregnancy} now={now} state={state} />}
+      {!pregnancy && !theirs && cycle && state.sharedCycles[charId] === true && <CycleTracker cycle={cycle} />}
       {baby && now && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">{now.date - baby.on >= 365 ? 'Your child' : 'Your baby'}</h4>
         <strong>{baby.name ?? 'No name yet'}</strong>
@@ -48,41 +52,44 @@ function PrivatePanel({ charId }: ContactTabProps) {
         {unnamed(state).includes(charId) && <button type="button" className="vu-btn vu-btn--quiet pa-name-it" onClick={event => { setNaming(event.currentTarget.closest<HTMLElement>('[data-theme]')?.dataset.theme === 'night' ? 'night' : 'day') }}>{baby.name ? 'Change the name' : 'Name your baby'}</button>}
         {naming && <NamePanel theme={naming} arg={charId} onClose={() => { setNaming(undefined) }} />}
       </div>}
-      {before && now && <Expecting charId={charId} along={Math.max(0, now.date - before.since - before.paused)} told={before.told} what={before.what} now={now} state={state} />}
-      <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Protection preference</h4>
-        <strong>{choice ? labels[choice] : 'Unknown'}</strong>
-        <span>{choice ? 'A preference alone doesn’t confirm protection was used.'
-          : 'You haven’t learned their preference yet. Try asking about protection.'}</span>
-      </div>
-      <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Last time together</h4>
-        <strong>{last ? writtenOut(last, now) : 'Date unknown'}</strong>
-        {last && state.outcomes[charId] && <span>{lastTime(state.outcomes[charId])}</span>}
-      </div>
-      {npc && genderOf(npc) === "female" && <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Birth control pills</h4>
-        <strong>{!pills ? 'Not shared' : pills.covered === pills.taking ? pills.taking ? 'Active' : 'Inactive' : pills.taking ? 'Just started' : 'Just stopped'}</strong>
-        {pillNote && <span>{pillNote}</span>}
-      </div>}
-      {away && <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">{state.away[charId].moved ? 'Where she lives' : 'Leaving VU'}</h4>
-        <strong>{state.away[charId].moved ? 'Moved out' : 'Expelled'}</strong>
-        <span>{away}</span>
-      </div>}
-      {over && <div className="vu-contact-field">
-        <h4 className="vu-contact-sub">Pregnancy</h4>
-        <strong>Ended</strong>
-        <span>{writtenOut(over.date, now)}</span>
-      </div>}
       {theirs && <div className="vu-contact-field">
         <h4 className="vu-contact-sub">Pregnancy</h4>
         <strong>{theirs.him ? `${theirs.him} is the father` : 'Father not known yet'}</strong>
         <span>{[`Week ${theirs.week}`, theirs.result !== undefined && `DNA result around ${longDate(theirs.result, now!.season)}`].filter(Boolean).join(' · ')}</span>
       </div>}
-      {!pregnant && !before && !theirs && cycle && (state.sharedCycles[charId] === true
-        ? <CycleTracker cycle={cycle} />
-        : <div className="vu-contact-field"><h4 className="vu-contact-sub">Cycle tracker</h4><strong>Not shared</strong></div>)}
+      <div className="pa-columns">
+        <section>
+          <div className="vu-contact-field">
+            <h4 className="vu-contact-sub">Protection preference</h4>
+            <strong>{choice ? labels[choice] : 'Unknown'}</strong>
+            <span>{choice ? 'A preference alone doesn’t confirm protection was used.'
+              : 'You haven’t learned their preference yet. Try asking about protection.'}</span>
+          </div>
+          {npc && genderOf(npc) === "female" && <div className="vu-contact-field">
+            <h4 className="vu-contact-sub">Birth control pills</h4>
+            <strong>{!pills ? 'Not shared' : pills.covered === pills.taking ? pills.taking ? 'Active' : 'Inactive' : pills.taking ? 'Just started' : 'Just stopped'}</strong>
+            {pillNote && <span>{pillNote}</span>}
+          </div>}
+          {away && <div className="vu-contact-field">
+            <h4 className="vu-contact-sub">{state.away[charId].moved ? 'Where she lives' : 'Leaving VU'}</h4>
+            <strong>{state.away[charId].moved ? 'Moved out' : 'Expelled'}</strong>
+            <span>{away}</span>
+          </div>}
+          {!pregnancy && !theirs && cycle && !state.sharedCycles[charId] &&
+            <div className="vu-contact-field"><h4 className="vu-contact-sub">Cycle tracker</h4><strong>Not shared</strong></div>}
+        </section>
+        <section>
+          {now && <BookingList rows={bookings} now={now} />}
+          <h4 className="vu-contact-sub">Your history</h4>
+          <ol className="pa-history">
+            {history.map(entry => <li key={entry.title}>
+              <b>{entry.when}</b>
+              <div>{entry.title}</div>
+              {'note' in entry && entry.note && <span>{entry.note}</span>}
+            </li>)}
+          </ol>
+        </section>
+      </div>
     </Card>
   )
 }
