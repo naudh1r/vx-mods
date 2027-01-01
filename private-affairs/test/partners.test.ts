@@ -74,6 +74,9 @@ it('counts a night only for who was with the reader, and goes by who they like w
   expect(['women', 'both', 'men'].map(one => ask(one, 'no'))).toEqual([false, false, false])
   expect([ask('women', 'yes', 'Bob pulls you into a kiss.'), ask('women', 'yes', 'Something nobody wrote.')]).toEqual([true, false])
   expect(actWithReader({ charId: 'lina', kind: 'sex', charIds: ['bob', 'lina'], ledger: {} as never })).toBe(true)
+  useGameStore.setState({ characters: { lina: { ...lina, attractedTo: { female: true, male: true } }, bob } })
+  const open = { privateAffairsWithReader: [{ who: 'lina_moss', kissed: 'no', sex: 'unclear', line: '' }] }
+  expect(actWithReader({ charId: 'lina', kind: 'sex', charIds: ['bob', 'lina'], ledger: open as never })).toBe(true)
 })
 
 it('keeps the shared night on his milestones, where a box takes it off again', () => {

@@ -174,7 +174,7 @@ function born(charId: string, baby: Baby) {
   const came = baby.came === 'there' || baby.came === 'break'
   const parting = state.partings[charId]
   const target = adoptionTarget(charId, baby.on, state)
-  const chosen = parting?.how === 'adoption' && typeof target === 'string' && (parting.target ?? target) === target
+  const chosen = parting?.how === 'adoption' && typeof target === 'string' && (state.pregnancies[charId]?.mark === undefined || (parting.target ?? target) === target)
   relationships.set({
     ...state, pregnancies: drop(state.pregnancies, charId), told: drop(state.told, charId), toldAt: drop(state.toldAt, charId), decisions: drop(state.decisions, charId),
     checkups: drop(state.checkups, charId), visits: drop(state.visits, charId), checks: drop(state.checks, charId), fresh: drop(state.fresh, charId), rumors: drop(state.rumors, charId), endings: drop(state.endings, charId),

@@ -73,6 +73,8 @@ function wasWithReader(npc: Character, kind: 'kiss' | 'sex', ledger: object | nu
   const said = !row ? 'unclear' : kind === 'kiss' && row.sex !== 'yes' ? row.kissed : row.sex
   if (said === 'no') return false
   if (said === 'yes' && shown(row?.line)) return true
+  // Nobody the reader could be there for is taken out of it by an open answer.
+  if (!peer(npc)) return true
   // Left open, somebody who could have been there for another was. Anybody else came for the reader.
   const { female, male } = likes(npc)
   return readerGender() === 'male' ? !female : !male
