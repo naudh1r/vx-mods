@@ -1,16 +1,12 @@
 import { charKeyOf, READER_SPEAKER, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import type { SlotSettled } from '@vx/modkit/renderer'
-import { accessories, type Accessory } from './accessories'
+import { accessoryNames as names, accessories, type Accessory } from './accessories'
 import { id } from './mod'
 import { relationships } from './preferences'
 import { stage } from './stage'
 
 const named = (line: string, name: string) => !!name && line.toLowerCase().split(/[^\p{L}\p{N}'-]+/u).includes(name.toLowerCase())
 const field = 'privateAffairsTransfers'
-const names = {
-  blindfold: /\b(?:blind[ -]?folds?|eye[ -]?masks?|sleep masks?)\b/i,
-  vibrator: /\b(?:vibrators?|vibes?|vibrating wands?|wand massagers?|buzzing toys?)\b/i
-}
 const giving = /\b(?:keep (?:it|this|that|the|my)|(?:it's|it is|that's|that is|all) yours|gift(?:ed|ing)?|as a present|give .{0,25}(?:to you|as a gift)|take .{0,30}home|leave .{0,30}with|you can have (?:it|this|that)|hold on to)\b/i
 const permanent = /\b(?:keep (?:it|this|that|the|my)|(?:it's|it is|that's|that is|is|all) yours|(?:as )?a (?:gift|present)|gift(?:ed|ing)? (?:you|her|him|them|it|the|my)|you can have|for you to keep|take .{0,30}home)\b/i
 const accepted = /\b(?:yes|yeah|sure|thank\w*|okay|ok|gladly|love to|glad to|would love|i'd love|accept\w*|mine|i'll (?:keep|take|treasure|hold|save)|i will (?:keep|take)|keep(?:s|ing)? (?:it|this|that|the)|tuck\w*|pocket\w*|pack\w*|stow\w*)\b/i
@@ -54,6 +50,8 @@ function supported(lines: readonly SceneLine[], item: Accessory, recipient: Char
   const end = lines.findIndex((line, i) => i > start && plain(line.text) === acceptance &&
     (line.speaker === key || (line.speaker === '' && named(line.text, recipient.firstName))))
   if (end < 0 || lines.slice(start + 1, end).some(line => line.speaker === READER_SPEAKER)) return false
+  if (lines.slice(start + 1).some(line => line.speaker === key &&
+    /\b(?:you (?:can )?keep it|keep yours|it(?:'s| is) yours\W+keep it)\b/i.test(plain(line.text)))) return false
   const evidence = offer + ' ' + acceptance
   if (accessories.some(other => other !== item && names[other].test(evidence))) return false
   if (!names[item].test(evidence)) {

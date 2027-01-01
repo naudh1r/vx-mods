@@ -257,14 +257,12 @@ export type Baby = { on: number; came: 'there' | 'break' | 'late' | 'missed' | '
 export type First = 'smile' | 'crawl' | 'step' | 'word'
 /** The colours of the baby's hair and eyes, in words. */
 export type BabyLook = { hair: string; eyes: string }
-function babiesOf(v: unknown): v is Baby[] {
-  return Array.isArray(v) && v.length > 0 && v.every(one => {
-    const { on, came, name, sex, open, ill, knows, said, kept, look, firsts, visits, seen, adopted } = (one ?? {}) as Baby
-    return Number.isSafeInteger(on) && ['there', 'break', 'late', 'missed', 'never', 'away'].includes(came) && (name === undefined || typeof name === 'string')
-      && (sex === undefined || sex === 'boy' || sex === 'girl') && [open, visits, seen].every(optional) && [ill, knows, said, kept, adopted].every(flag)
-      && (firsts === undefined || (!!firsts && typeof firsts === 'object' && Object.values(firsts).every(how => how === 'seen' || how === 'told')))
-      && (look === undefined || (typeof look?.hair === 'string' && typeof look.eyes === 'string'))
-  })
+function validBaby(one: unknown): one is Baby {
+  const { on, came, name, sex, open, ill, knows, said, kept, look, firsts, visits, seen, adopted } = (one ?? {}) as Baby
+  return Number.isSafeInteger(on) && ['there', 'break', 'late', 'missed', 'never', 'away'].includes(came) && (name === undefined || typeof name === 'string')
+    && (sex === undefined || sex === 'boy' || sex === 'girl') && [open, visits, seen].every(optional) && [ill, knows, said, kept, adopted].every(flag)
+    && (firsts === undefined || (!!firsts && typeof firsts === 'object' && Object.values(firsts).every(how => how === 'seen' || how === 'told')))
+    && (look === undefined || (typeof look?.hair === 'string' && typeof look.eyes === 'string'))
 }
 
 export type What = 'register' | 'hide' | 'end'
@@ -542,7 +540,12 @@ export const relationships = saveField<State>(id, {
     const carries = Object.hasOwn(pregnancies, '@reader')
     // What is known of a pregnancy means nothing without it.
     const ofPregnant = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => Object.hasOwn(pregnancies, key)))
-    const ofChild = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.babies, babiesOf), key)))
+    const babies: Record<string, Baby[]> = {}
+    for (const [key, children] of Object.entries(entries(data.babies, Array.isArray))) {
+      const valid = children.filter(validBaby)
+      if (valid.length) babies[key] = valid
+    }
+    const ofChild = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([key]) => Object.hasOwn(pregnancies, key) || Object.hasOwn(babies, key)))
     return {
       term: Number.isSafeInteger(data.term) ? data.term! : 0,
       chances: Array.isArray(data.chances) ? data.chances.filter(chance) : [],
@@ -570,7 +573,7 @@ export const relationships = saveField<State>(id, {
       asks: entries(data.asks, (v): v is number => Number.isSafeInteger(v)),
       partners: entries(data.partners, (v): v is true => v === true),
       fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
-      babies: entries(data.babies, babiesOf),
+      babies,
       record: entries(data.record, (v): v is true => v === true),
       away: Object.fromEntries(Object.entries(entries(data.away, awayFrom)).map(([key, one]) => [key, sinceSaturdays(one)])),
       blamed: entries(data.blamed, blames),
@@ -629,7 +632,7 @@ export const relationships = saveField<State>(id, {
     // A new semester brings new mornings, and what was missed stands.
     checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
     babies: Object.fromEntries(Object.entries(state.babies).map(([key, all]) => [key, all.map(({ open: _open, ...one }) => ({ ...one, on: one.on - back, ...(one.seen === undefined ? {} : { seen: one.seen - back }) }))])),
-    partings: Object.fromEntries(Object.entries(state.partings).map(([key, { until, ...one }]) => [key, { ...one, ...(typeof one.target === 'number' ? { target: one.target - back } : {}), on: one.on - back, ...(until === undefined ? {} : { until: until - back }) }])),
+    partings: Object.fromEntries(Object.entries(state.partings).map(([key, { until, ...one }]) => [key, { ...one, ...(typeof one.target === 'number' ? { target: one.target - back } : {}), on: one.on - back, ...(until === undefined ? {} : { until: one.done ? until - back : Math.max(10, until - back) }) }])),
     // A dinner nobody got to have is asked for again.
     families: Object.fromEntries(Object.entries(state.families).map(([key, { on, no: _no, ...one }]) => [key, { ...one, since: one.since - back, ...(on === undefined || !one.result ? {} : { on: on - back }) }])),
     // Theirs goes on through the break, and what comes of it there is done with by the first day.

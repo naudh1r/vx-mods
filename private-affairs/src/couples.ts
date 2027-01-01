@@ -127,6 +127,9 @@ function maybe(her: string, him: string, date: number, time: number, percent: nu
   relationships.set({ ...relationships.read(), couples: { ...state.couples, [her]: { with: him, on: date, mark, ...(fling ? { fling: true } : {}) } } })
 }
 
+// A quoted kiss alone cannot establish a pregnancy. Keep indirect accounts of the night.
+const beyondKissing = /\b(?:sex|intercourse|made love|slept together|hooked up|spent the night|went further|one thing led to another|fade\w* to black|lights? (?:out|went out)|went to bed together|between the sheets|(?:finish\w*|came|deep) inside|thrust\w*|penetrat\w*|undress\w*|afterglow|next morning)\b/i
+
 /** What two of the cast did in a scene, at the odds the reader has. */
 function sceneNights({ before, ledger, closingCast }: Pick<SlotSettled, 'before' | 'ledger' | 'closingCast'>, inventory: ReturnType<typeof supplies>) {
   const { date, time } = before
@@ -135,9 +138,20 @@ function sceneNights({ before, ledger, closingCast }: Pick<SlotSettled, 'before'
   const by = (key: string) => closingCast.find(npc => charKeyOf(npc.firstName, npc.lastName) === key)
   // Whose turn comes first is the save's to say, not the order they were told in.
   const turn = ({ man, woman }: { man: string; woman: string }) => roll('turn', { mark: `${date}:${time}:${man}` }, woman)
-  for (const { man, woman, condom, finish, supplier, proof } of othersIn(ledger).sort((a, b) => turn(a) - turn(b))) {
+  for (const { man, woman, condom, finish, supplier, proof, line } of othersIn(ledger).sort((a, b) => turn(a) - turn(b))) {
     const [him, her] = [by(man), by(woman)]
     if (!him || !her) continue
+    if (/\bkiss\w*\b/i.test(line) && !beyondKissing.test(line)) {
+      const together = ledger.acts?.some(act => act.kind === 'sex' && act.chars.includes(man) && act.chars.includes(woman))
+      const more = [...before.sceneLog, ...before.pendingLines].some(({ status, speaker, text }) => {
+        if (status || !beyondKissing.test(text) || (speaker && speaker !== man && speaker !== woman)) return false
+        const names = text.toLowerCase()
+        const both = [him, her].every(npc => names.includes(npc.firstName.toLowerCase()))
+        return both || (!/\b(?:you|your|reader)\b/i.test(text) &&
+          !closingCast.some(npc => npc !== him && npc !== her && names.includes(npc.firstName.toLowerCase())))
+      })
+      if (!together && !more) continue
+    }
     if (condom === 'worn') {
       const owner = supplier === man ? him : supplier === woman ? her : undefined
       if (!owner || typeof proof !== 'string' || !confirmedUse(proof) || used.has(proof.trim())) continue

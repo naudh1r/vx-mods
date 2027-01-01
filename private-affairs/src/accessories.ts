@@ -1,3 +1,8 @@
+export const accessoryNames = {
+  blindfold: /\b(?:blind[ -]?folds?|eye[ -]?masks?|sleep masks?)\b/i,
+  vibrator: /\b(?:vibrators?|vibes?|vibrating wands?|wand massagers?|buzzing toys?)\b/i
+}
+
 export const accessories = ['blindfold', 'vibrator'] as const
 export type Accessory = typeof accessories[number]
 export const isAccessory = (value: unknown): value is Accessory => value === 'blindfold' || value === 'vibrator'

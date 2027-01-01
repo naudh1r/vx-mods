@@ -1054,3 +1054,28 @@ it('takes only the named owner’s bottle in their room, even on duplicate marks
   expect(relationships.read().stock.partner.total.oil).toBe(0)
   expect(game().inventory[0].count).toBe(1)
 })
+
+it('keeps valid siblings in order and retains the linked vow after a damaged save', () => {
+  relationships.set({ ...relationships.read(), vows: { a: true }, babies: { a: [
+    { on: -400, came: 'there' }, { on: 12, came: 'break' }
+  ] } })
+  const saved = JSON.parse(JSON.stringify(game().toGameSave()))
+  saved.ex[id].data.babies.a.splice(1, 0, null, { came: 'there' })
+  game().loadSave(saved, playthroughRecord({}), {})
+  expect(relationships.read().babies.a.map(kid => kid.on)).toEqual([-400, 12])
+  expect(relationships.read().vows.a).toBe(true)
+})
+
+it('leaves ten playable days on a warning without pausing the pregnancy or reopening a parting', () => {
+  const warning = { how: 'family', on: 117, until: 127, now: 'living with her family' }
+  const pregnancy = { since: 100, paused: 0, by: '@reader' }
+  const next = carryModSlices({}, { [id]: { ...relationships.read(),
+    pregnancies: { a: pregnancy, b: pregnancy },
+    partings: { a: warning, b: { ...warning, done: true } }
+  } }, { term: 0, back: 155, characters: {} })
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), ex: next }, playthroughRecord({}), {})
+  const state = relationships.read()
+  expect(state.partings.a.until).toBe(10)
+  expect(state.partings.b).toMatchObject({ done: true, until: -28 })
+  expect(state.pregnancies.a.since).toBe(-55)
+})

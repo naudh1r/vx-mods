@@ -6,7 +6,7 @@ import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
 import { useGameStore } from '@game/src/renderer/stores/gameStore'
 import { packageOffer, spendPackage } from '@game/src/renderer/stores/inventoryActions'
-import { daysAlong, expose, reader } from '../src/conception'
+import { daysAlong, expose, reader, rollLeft } from '../src/conception'
 import { delayOf, ownCycle } from '../src/cycle'
 import { PeriodStatus } from '../src/LandingStatus'
 import { id } from '../src/mod'
@@ -211,4 +211,18 @@ it('mends a pregnancy an earlier version counted a break into, and forgets a kno
   relationships.set({ ...relationships.read(), pregnancies: {}, known: true })
   reload()
   expect(relationships.read().known).toBeUndefined()
+})
+
+it('resolves different half-days in order and preserves the same-slot tie across reloads', () => {
+  function first(slot: number, mark: string) {
+    relationships.set({ ...relationships.read(), chances: [{ carrier: 'ann', by: reader, percent: 100, slot }],
+      couples: { ann: { on: 5, with: 'bob', mark } } })
+    reload()
+    rollLeft('spring')
+    return relationships.read().couples.ann.doubt?.mine === true
+  }
+  expect(first(10, '0:11')).toBe(true)
+  expect(first(11, '0:10')).toBe(false)
+  expect(first(10, '0:10')).toBe(first(10, 'legacy'))
+  expect(first(11, '0:11')).toBe(first(11, 'legacy'))
 })

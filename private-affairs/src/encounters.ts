@@ -375,6 +375,7 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
   const silent = quiet && !(wears && lines.some(l => withdrawal.test(l.text)))
   // Which of the scene's condoms have been taken off the reader's packs, whoever they were worn with.
   const gone = new Set<number>()
+  const readerUses = new Map<string, Outcome['condom']>()
   const own = (source: unknown) => source === 'reader' || source === 'classic' || source === 'premium'
   // A break the scene does not show, or takes back, was none. In company the line does not say whose condom held.
   const wearers = new Set(claims.filter(c => own(c.source) || c.source === 'partner' || c.source === 'unknown_source').map(c => c.partner))
@@ -412,7 +413,10 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
       const proof = line || act
       const nth = own(claim.source) || claim.source === 'partner' ? wornThrough(scene, line)[scene.indexOf(proof)]?.count ?? 0 : 0
       const same = nth ? worn.get(nth) : undefined
+      const single = own(claim.source) && !!proof && !/\b(?:each|apiece|another|fresh|new|second|one more)\b/i.test(proof)
+        && scene.indexOf(proof) === scene.lastIndexOf(proof)
       const again = claim.source === 'none' ? undefined : settled.get(proof)
+        ?? (single ? readerUses.get(proof) : undefined)
         ?? (same && (claim.source === 'reader' || claim.source === same || !scene.some(l => l.toLowerCase().includes(String(claim.source)))) ? same : undefined)
       const { bare: finish } = claim
       const cited = own(claim.source) || claim.source === 'partner' || claim.source === 'unknown_source' ? line : undefined
@@ -429,6 +433,7 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
           : spends ? ctx.spend(own(claim.source) && scene.some(l => l.toLowerCase().includes(String(claim.source))) ? String(claim.source) : 'reader') : undefined
         used.add(quote)
         if (spent && spent !== 'unclear' && bare.line) {
+          if (single && spent !== 'partner') readerUses.set(proof, spent)
           gone.add(bare.count)
           worn.set(bare.count, spent)
           settled.set(bare.line, spent)
@@ -443,6 +448,7 @@ function judge(ctx: Judged, participants: ReadonlySet<string>): Record<string, O
       const condom = broke && (found === 'none' || found === 'unclear') ? 'unknown_source' : found
       used.add(quote)
       if (found === 'partner' || found === 'classic' || found === 'premium') {
+        if (single && found !== 'partner') readerUses.set(proof, found)
         settled.set(proof, found)
         if (nth) worn.set(nth, found)
       } else if (line && claim.source !== 'none') settled.set(line, found)

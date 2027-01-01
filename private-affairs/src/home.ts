@@ -1,8 +1,9 @@
 import { character, characterInfo, clock, completeStructured, currentRun, isGraduationSlot, objectSchema, readerPromptText, runStale, saveChanges } from '@vx/modkit/renderer'
 import { affectionFor, dispositionOf, type AppError, type StructuredRequest } from '@vx/modkit/shared'
+import { accessoryNames } from './accessories'
 import { daysAlong } from './conception'
 import { promised, taken } from './family'
-import { childAs, open } from './kin'
+import { childAs } from './kin'
 import { id } from './mod'
 import { relationships, type State, type Told } from './preferences'
 import { knownSex } from './sex'
@@ -27,7 +28,7 @@ export function families(state: State = relationships.read()): string[] {
   return [...new Set([...Object.keys(state.babies), ...Object.keys(state.pregnancies)])].filter(charId => {
     const info = characterInfo(charId)
     const npc = character(charId)
-    return !!info?.nameKnown && !!npc && !info.flags.blocked && open(charId, state) && promised(charId, state) && !state.partings[charId] && !taken(charId, state)
+    return !!info?.nameKnown && !!npc && !info.flags.blocked && (expecting(charId, state) || kidsOf(charId, state).length > 0) && promised(charId, state) && !state.partings[charId] && !taken(charId, state)
       && (info.flags.isLover || ['friendly', 'trusted', 'devoted'].includes(dispositionOf(affectionFor(info, date, npc))))
   })
 }
@@ -40,29 +41,33 @@ export const goingHome = (state: State = relationships.read()): string[] => {
   return now && isGraduationSlot(now.date, now.time) ? families(state) : []
 }
 
-const kidsOf = (charId: string, state: State) => (has(state.babies, charId) ? state.babies[charId] : []).filter(one => !one.adopted)
+const expecting = (charId: string, state: State) =>
+  has(state.pregnancies, charId) && has(state.told, charId) && state.decisions[charId]?.what !== 'end'
+const kidsOf = (charId: string, state: State) => (has(state.babies, charId) ? state.babies[charId] : []).filter(one => one.knows && !one.adopted)
 /** What stands beside her name in the window. */
 export function familyNote(charId: string, state: State, date: number): string {
   const kids = kidsOf(charId, state)
-  return [...kids.map(({ name, on }) => `${name ?? 'Your baby'}, ${date - on < year ? 'still tiny' : `${Math.floor((date - on) / year)}`}`), ...(has(state.pregnancies, charId) ? [kids.length ? 'and another on the way' : 'Baby on the way'] : [])].join(', ')
+  return [...kids.map(({ name, on }) => `${name ?? 'Your baby'}, ${date - on < year ? 'still tiny' : `${Math.floor((date - on) / year)}`}`), ...(expecting(charId, state) ? [kids.length ? 'and another on the way' : 'Baby on the way'] : [])].join(', ')
 }
 
 const familyWords = { won: 'Her family has come to like the reader.', lost: 'Her family never took to the reader.', never: 'Her family never took to the reader, who once left them waiting at dinner.', cut: 'She chose the reader over her family, who have cut her off.', took: '' } as const
 
 /** Children are in this ending, so nothing of what went on in bed is told to its writer. */
-const behindDoors = /\b(?:\w*sex\w*|pervert\w*|lust\w*|seduc\w*|promiscu\w*|fetish\w*|masturbat\w*|porn\w*|fuck\w*|bre(?:d|eding)|naked|nude\w*|topless|virgin\w*|strip\w*|orgasm\w*|cum\w*|came inside|climax\w*|release|releas\w+ inside|blow(?:job|s|n)?|blew|oral|anal|threesome|foursome|orgy|kink\w*|spank\w*|thrust\w*|moan\w*|condoms?|pills?|raw|bare(?:back)?|filled her|inside (?:of )?her|from behind|ate (?:her|\w+(?: \w+)?) out|eat (?:her|\w+(?: \w+)?) out|go(?:es)? down on|went down on|suck\w*|lick\w*|swallow\w*|breasts?|ass|made love|love to her|slept with|sleep with|in bed|(?:the reader's|her|his|their) bed|intima\w+|claimed her|took (?:complete )?control|took charge|surrender\w*|submi\w+|dominat\w+|held her down|roughly|sore|lingerie|undress\w*|shower\w*|teas\w+ her (?:body|chest)|photos? from bed|stayed? the night|spend the night|shared a night|explicit\w*|erotic\w*|horny|arous\w*|hook(?:ed|ing)?[- ]?up)\b/i
+const intimate = /\b(?:\w*sex\w*|pervert\w*|lust\w*|seduc\w*|promiscu\w*|fetish\w*|masturbat\w*|porn\w*|fuck\w*|bre(?:d|eding)|naked|nude\w*|topless|virgin\w*|strip\w*|orgasm\w*|cum\w*|came inside|climax\w*|release|releas\w+ inside|blow(?:job|s|n)?|blew|oral|anal|threesome|foursome|orgy|kink\w*|spank\w*|thrust\w*|moan\w*|condoms?|rubbers?|pills?|birth control|contracept\w*|plan b|pregnancy tests?|pads?|tampons?|panty[ -]?liners?|menstrual cups?|lubricants?|lube|massage oils?|dildos?|raw|bare(?:back)?|filled her|inside (?:of )?her|from behind|ate (?:her|\w+(?: \w+)?) out|eat (?:her|\w+(?: \w+)?) out|go(?:es)? down on|went down on|suck\w*|lick\w*|swallow\w*|breasts?|ass|made love|love to her|slept with|sleep with|in bed|(?:the reader's|her|his|their) bed|intima\w+|claimed her|took (?:complete )?control|took charge|surrender\w*|submi\w+|dominat\w+|held her down|roughly|sore|lingerie|undress\w*|shower\w*|teas\w+ her (?:body|chest)|photos? from bed|stayed? the night|spend the night|shared a night|explicit\w*|erotic\w*|horny|arous\w*|hook(?:ed|ing)?[- ]?up)\b/i
+
+const behindDoors = (text: string) => intimate.test(text) || Object.values(accessoryNames).some(pattern => pattern.test(text))
 
 /** A text without its sentences about any of that. */
-const clean = (text: string | undefined) => (text?.match(/[^.!?\n]+[.!?]*\s*/g) ?? []).filter(one => !behindDoors.test(one)).join('').trim()
+const clean = (text: string | undefined) => (text?.match(/[^.!?\n]+[.!?]*\s*/g) ?? []).filter(one => !behindDoors(one)).join('').trim()
 
 /** What the writer is told of one of them. */
 function about(charId: string, state: State, date: number): string {
   const npc = character(charId)!
   const info = characterInfo(charId)!
-  const along = daysAlong(state, charId, date)
+  const along = expecting(charId, state) ? daysAlong(state, charId, date) : undefined
   const kids = kidsOf(charId, state)
   const family = state.families[charId]
-  const kept = info.memories.filter(({ desc }) => !behindDoors.test(desc)).slice(-8)
+  const kept = info.memories.filter(({ desc }) => !behindDoors(desc)).slice(-8)
   const sex = along === undefined ? undefined : knownSex(charId, state)
   return [
     `${npc.firstName.toUpperCase()} ${npc.lastName}: ${[npc.personality, npc.backstory].map(clean).filter(Boolean).join(' ')}`,
@@ -80,7 +85,7 @@ export function homeRequest(who: readonly string[], state: State = relationships
   const many = who.length > 1
   const names = listed(who)
   const others = [...new Set([...Object.keys(state.babies), ...Object.keys(state.pregnancies)])].filter(charId => !who.includes(charId) && character(charId)
-    && (kidsOf(charId, state).some(kid => kid.knows) || (has(state.pregnancies, charId) && has(state.told, charId) && state.decisions[charId]?.what !== 'end')))
+    && (kidsOf(charId, state).length || expecting(charId, state)))
   return {
     system: 'You write the last pages of a visual novel set at Venus University, on the edge of the city of Veridan. Everybody in it is an adult, apart from the small children, who are only ever children. Write narration in the second person and the present tense, dry and warm rather than sentimental, with small things only this story would have. The person called the reader is "you".',
     user: [

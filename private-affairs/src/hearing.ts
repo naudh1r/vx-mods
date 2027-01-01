@@ -70,7 +70,8 @@ export function hearingBooked(date: number, time: number): ReaderAppointment | u
   const state = relationships.read()
   if (!now || time !== 0 || date < now.date) return undefined
   const carriers = heldOn(date, true, state).filter(carrier => state.cases[carrier].letters.some(letter => letter.reader && letter.on <= now.date && calls(letter, state.cases[carrier])))
-  return carriers.length ? { title: again(carriers, date, state) && !asked(carriers, state) ? 'Second hearing' : 'Hearing', text: 'The Dean expects you in his office at 10:00 a.m.', with: carriers.filter(carrier => carrier !== reader) } : undefined
+  return carriers.length ? { title: again(carriers, date, state) && !asked(carriers, state) ? 'Second hearing' : 'Hearing', text: 'The Dean expects you in his office at 10:00 a.m.', with: carriers.filter(carrier => carrier !== reader &&
+    state.cases[carrier].letters.some(letter => letter.reader && letter.read && letter.on <= now.date && calls(letter, state.cases[carrier]))) } : undefined
 }
 
 /** The way to the hearing on the landing of its morning, which opens the window that asks who comes along. */
@@ -390,7 +391,7 @@ export function replyLanded({ reply, spot, at }: SceneReplyLanded) {
   const answers = (Array.isArray(raw) ? raw : []).flatMap(one => questions.includes(one?.question) && marks.includes(one.answer)
     ? [{ question: one.question as Question, mark: one.answer as Mark }] : [])
   stage.set({ ...now, hearing: { ...now.hearing, notes: [...now.hearing.notes, {
-    at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) ? { read: true as const } : {}), ...(reply[lastField] === true ? { last: true as const } : {}),
+    at, mood: moods.find(one => one === mood) ?? 'stern', answers, ...(spot.spot === 'continue' ? { turn: true as const } : {}), ...(Array.isArray(raw) && (!raw.length || answers.length > 0) ? { read: true as const } : {}), ...(reply[lastField] === true ? { last: true as const } : {}),
     ...(hersWays.some(one => one === reply[hersField]) ? { hers: reply[hersField] as Hers } : {}), ...(blames.some(one => one === reply[blameField]) ? { blame: reply[blameField] as Blame } : {}),
     ...(denials.some(one => one === reply[denialField]) ? { denial: reply[denialField] as Denial } : {}), ...(sides.some(one => one === reply[sideField]) ? { side: reply[sideField] as Side } : {})
   }] } })

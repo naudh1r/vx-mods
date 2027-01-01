@@ -103,7 +103,11 @@ function rollChances(season: Season, isDue: (chance: Chance, skipped: number) =>
     const theirs = Object.hasOwn(couples, carrier) && !couples[carrier].over ? couples[carrier] : undefined
     if (theirs) {
       const day = date - from.back
-      if (day < theirs.on || (day === theirs.on && seededRand(`${id}:couple:first:v1:${run}:${from.term}:${from.slot}:${carrier}`)() < 0.5)) {
+      const stamp = /^(\d+):(\d+)$/.exec(theirs.mark)
+      const order = stamp && Number.isSafeInteger(+stamp[1]) && Number.isSafeInteger(+stamp[2])
+        ? from.term - Number(stamp[1]) || from.slot - Number(stamp[2])
+        : day - theirs.on
+      if (order < 0 || (order === 0 && seededRand(`${id}:couple:first:v1:${run}:${from.term}:${from.slot}:${carrier}`)() < 0.5)) {
         couples[carrier] = { with: theirs.with, on: day, mark: `${from.term}:${from.slot}`, ...(theirs.fling ? { fling: true } : {}), doubt: { mine: true, ...(theirs.fling ? { he: true } : {}) } }
       }
       continue

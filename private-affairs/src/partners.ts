@@ -34,17 +34,17 @@ export function askPartners(request: StructuredRequest, cast: readonly Character
   const men = cast.filter(npc => genderOf(npc) === 'male').map(keyOf)
   const women = cast.filter(npc => genderOf(npc) === 'female').map(keyOf)
   if (!men.length || !women.length || !topic.test(transcript) || !properties || typeof properties !== 'object' || othersField in properties || !Array.isArray(required)) return request
-  const peers = cast.filter(peer).map(keyOf)
+  const participants = cast.map(keyOf)
   const text = { type: 'string' }
   const answer = { type: 'string', enum: ['yes', 'no', 'unclear'] }
   const rows = (fields: Record<string, object>) => ({ type: 'array', items: { type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false } })
   const supplies = /\b(?:condoms?|rubbers?|latex|wrapper|foil)\b/i.test(transcript)
   const asks = {
-    ...(peers.length ? { [withField]: rows({ who: { type: 'string', enum: peers }, kissed: answer, sex: answer, line: text }) } : {}),
+    [withField]: rows({ who: { type: 'string', enum: participants }, kissed: answer, sex: answer, line: text }),
     [othersField]: rows({ ...(supplies ? { supplier: { type: 'string', enum: ['', ...men, ...women] }, proof: text } : {}), man: { type: 'string', enum: men }, woman: { type: 'string', enum: women }, condom: { type: 'string', enum: ['none', 'worn', 'unclear'] }, finish: { type: 'string', enum: ['inside', 'outside', 'unclear'] }, line: text })
   }
   const rules = [
-    ...(peers.length ? [`For ${withField}, give one row for each of ${peers.join(', ')}, whatever acts lists: whether they and the reader kissed each other, and whether they had sex with each other. Kissing or sleeping with the same partner, even at the same moment, is not doing it with each other. Answer "unclear" only where SCENE SO FAR leaves it open. For a "yes", line is the narration or character line that shows it, copied word for word without its speaker; otherwise it is empty.`] : []),
+    `For ${withField}, give one row for each of ${participants.join(', ')}, whatever acts lists: whether they and the reader kissed each other, and whether they had sex with each other. Kissing or sleeping with the same partner, even at the same moment, is not doing it with each other. Answer "unclear" only where SCENE SO FAR leaves it open. For a "yes", line is the narration or character line that shows it, copied word for word without its speaker; otherwise it is empty.`,
     `For ${othersField}, give one row for every man and woman who had vaginal sex with each other in SCENE SO FAR, never one for the reader, and [] where there were none. line is the narration or character line that shows it best, copied the same way. finish is where he, and not the reader, finishes: "inside" her vagina, or "outside" where he pulls out first; line is then the one in which he does. condom is what he wears for it.${supplies ? ' For each new condom give its supplier (one of the pair) and proof (verbatim line showing use and source), both empty if unknown.' : ''}`
   ]
   return { ...request, user: [request.user, ...rules].join('\n'),
@@ -69,7 +69,7 @@ const byKey = (key: unknown) => rosterIds({ alumni: true }).map(charId => charac
 function wasWithReader(npc: Character, kind: 'kiss' | 'sex', ledger: object | null, alone = false): boolean {
   const row = rowsOf(ledger, withField).find(one => one.who === keyOf(npc)) as WithReader | undefined
   // Left out of the answer is left open, unless the act was with nobody else.
-  if (!peer(npc) || !ledger || !(withField in ledger) || (!row && alone)) return true
+  if (!ledger || !(withField in ledger) || (!row && (alone || !peer(npc)))) return true
   const said = !row ? 'unclear' : kind === 'kiss' && row.sex !== 'yes' ? row.kissed : row.sex
   if (said === 'no') return false
   if (said === 'yes' && shown(row?.line)) return true

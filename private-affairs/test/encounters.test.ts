@@ -275,3 +275,14 @@ it('previews partner supply without spending it and charges each partner per dis
   expect(relationships.read().stock.ann.total.classic).toBe(0)
   expect(relationships.read().stock.bea.total.classic).toBe(1)
 })
+
+it('charges shared reader evidence once, and separate changes twice', () => {
+  const first = 'You put on your classic condom.'
+  const charge = (second: string) => play(['Ann', 'Bea'].map((who, i) => ({
+    who, condom: 'classic', act: `You sink inside ${who}.`, line: i ? second : first
+  })), { cast: ['Ann', 'Bea'] })
+  const shared = charge(first)
+  expect(shared.left.classic).toBe(2)
+  expect([shared.outcomes.ann.percent, shared.outcomes.bea.percent]).toEqual([0, 0])
+  expect(charge('You put on a fresh classic condom.').left.classic).toBe(1)
+})
