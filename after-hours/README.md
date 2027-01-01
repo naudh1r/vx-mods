@@ -124,6 +124,15 @@ A Busy status for Bunnyboard, and a night in your room after the evening to text
 - Their parting words are part of the morning's narration, not a scene: nothing more is counted for
   them, and the landing after is the ordinary one.
 
+## 0.7.22
+
+- Staying over is up to you now. Unless you've already said so, somebody asks once and waits for
+  your answer. The scene then ends that same night, and the morning opens as usual.
+- You can both still change your mind. If somebody leaves or gets sent home after a fight, it no
+  longer counts as a stay-over.
+- When you text somebody the morning after a night together, they know you've already said goodbye
+  and gone home.
+
 ## 0.7.21
 
 - After Hours now declares support for Venus University 0.9.2 through 0.9.4.
