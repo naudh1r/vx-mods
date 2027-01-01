@@ -684,7 +684,8 @@ The landing keeps a button to reopen it.
 
 Compared Private Affairs `cfa0e8e` on the fork’s `main-next` at `6fc1f9e5`
 with [VE v0.9.4](https://github.com/venus-extracurriculars/build/tree/7e9fb48c2d34c01d41ada6bcb48035f09b75896b)
-(`7e9fb48c`). The patch has yet to be packaged.
+(`7e9fb48c`). The patch is built from the branch `ve-patch/0.9.4` of
+[naudh1r’s fork](https://github.com/naudh1r/venus-university/tree/ve-patch/0.9.4).
 
 The table covers the 46 registrations in `src/renderer.ts` and 72 runtime
 imports from `@vx/modkit` across `src/`. It counts each prompt and request

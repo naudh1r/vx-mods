@@ -2,6 +2,7 @@ name: Release a mod
 run-name: >-
   Release ${{ inputs.mod == 'after-hours' && 'After Hours' ||
               inputs.mod == 'emoji-extended' && 'Emoji Extended' ||
+              inputs.mod == 'private-affairs' && 'Private Affairs' ||
               inputs.mod }} ${{ inputs.version }}
 
 # Run from the Actions tab: builds one mod's folder at the head of main with vxmod, then publishes
@@ -17,12 +18,13 @@ on:
         options:
           - after-hours
           - emoji-extended
+          - private-affairs
       version:
         description: Version from the selected mod's package.json (without v)
         required: true
         type: string
       kit:
-        description: The branch of venus-extracurriculars/build whose kit builds it
+        description: The branch of venus-extracurriculars/build whose kit builds it (Private Affairs always uses its patched core)
         required: true
         default: core
 
@@ -58,8 +60,8 @@ jobs:
       - name: Check out the kit
         uses: actions/checkout@v4
         with:
-          repository: venus-extracurriculars/build
-          ref: ${{ inputs.kit }}
+          repository: ${{ inputs.mod == 'private-affairs' && 'naudh1r/venus-university' || 'venus-extracurriculars/build' }}
+          ref: ${{ inputs.mod == 'private-affairs' && 've-patch/0.9.4' || inputs.kit }}
           path: build
 
       - uses: actions/setup-node@v4
@@ -115,7 +117,7 @@ jobs:
             cat notes.md
             echo
             echo "sha256 \`${{ steps.pack.outputs.sha256 }}\`, ${{ steps.pack.outputs.size }} bytes."
-            echo "Built with \`vxmod\` from venus-extracurriculars/build at \`$kit\`."
+            echo "Built with \`vxmod\` from ${{ inputs.mod == 'private-affairs' && 'naudh1r/venus-university' || 'venus-extracurriculars/build' }} at \`$kit\`."
           } > body.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "${{ steps.pack.outputs.title }}" --notes-file body.md \

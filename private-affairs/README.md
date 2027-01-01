@@ -4,19 +4,43 @@ By **naudh1r**. This is an unofficial mod for Venus University.
 
 Private Affairs adds a shop, personal supplies and conversations about protection. Your choices together can lead to a pregnancy, and the people you meet have their own plans. Everyone you can date is an adult.
 
-## Before you start
+## What can happen
 
-**Back up your saves first.** You need Venus Extracurriculars (VE) v0.9.4, the Private Affairs core patch and the Private Affairs ZIP. The standard game is missing features the mod needs.
+- **Pregnancy.** Hers, or your own if you play a woman. She finds out in her own time and decides when to tell you.
+- **Big decisions.** Register it with the university, hide it or end it. She has her own opinion.
+- **Rumours.** People talk. Friends, lovers and exes react to what they hear.
+- **The Dean.** VU wants pregnancies registered. Hide one for too long and letters come. After that there may be a hearing.
+- **Expulsion.** You, she or both of you can be expelled. If it’s you, your playthrough ends.
+- **Who’s the father?** If there was somebody else, a DNA test can settle it.
+- **Campus couples.** Other students have relationships, pregnancies and hearings of their own.
+- **Life off campus.** Check-ups, Saturday visits, the birth and a child who grows up over the semesters.
+- **Her family.** Some are kind about it. Some aren’t.
+- **Different endings,** good and bad. They depend on how you treat the people involved.
 
-**TODO for the author — add the patch download and installation steps here.** The patch is still unavailable. Wait for it before following the steps below on a stock copy of VE.
+## Good to know first
 
-## Install and enable
+This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and being expelled. It can end a playthrough, so keep a save from before. You can turn it off in **Mods** whenever you like. What has already happened stays in your save.
 
-1. Once you have the patched game, extract the ZIP somewhere you can leave it. Keep the files together.
-2. Open **Mods → Sources**. Expand **For mod authors** and choose **Load a mod from a folder…**.
-3. Select the folder that contains `vxmod.json`. If you see another folder inside the first one, look there.
-4. Restart the game. Open **Mods → Installed** and turn on **Private Affairs**.
-5. Load your existing save or start a new game. You can keep playing with the characters you already know.
+## Install
+
+**Back up your saves first.** They’re in the `data` folder next to `Venus University.exe`.
+
+1. **Get the game ready.** You need the official Venus University 0.9.4 for Windows with **Venus Extracurriculars (VE) 0.9.4** installed over it.
+2. **Install the core patch.** Private Affairs needs a few things VE doesn’t have. Download `Private-Affairs-Core-Patch-VE-0.9.4.zip` from the [releases page](https://github.com/naudh1r/vx-mods/releases). Close the game, extract the zip into your game folder and run `Install.cmd`.
+3. **Add the source.** Start the game and open **Mods → Sources**. Choose **Add source** and paste this address:
+
+   ```text
+   https://raw.githubusercontent.com/naudh1r/vx-mods/main/vxsource.json
+   ```
+
+4. **Install the mod.** Open **Mods → Browse**, pick **Private Affairs** and install it. Then turn it on under **Installed**.
+5. Load your save or start a new game. You can keep playing with the characters you already know.
+
+**Does it say “Needs a newer game”?** Then the core patch isn’t installed.
+
+### Before you update VE
+
+Run the patch’s `Uninstall.cmd` first, and wait for the patch made for the new version. Until then, don’t play saves that use Private Affairs: without the patch, the game doesn’t know everything in them.
 
 ## Your first day
 
@@ -49,3 +73,7 @@ A female player’s own pregnancy has fewer features. The mod recognises convers
 **Where do I report a bug?**
 
 [Send a report to naudh1r](https://github.com/naudh1r/vx-mods/issues). Include your game and mod versions, what you did and what you expected. Keep private chats and saves out of public reports. The VE team doesn’t maintain this mod.
+
+## 1.0.0
+
+- First release. It needs Venus Extracurriculars 0.9.4 and the Private Affairs core patch.
