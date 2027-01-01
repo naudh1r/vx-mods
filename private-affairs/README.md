@@ -28,7 +28,7 @@ This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and
 **Back up your saves first.** They’re in the `data` folder next to `Venus University.exe`.
 
 1. **Get the game ready.** You need the official Venus University 0.9.4 for Windows with **Venus Extracurriculars (VE) 0.9.4** installed over it.
-2. **Install the core patch.** Private Affairs needs a few things VE doesn’t have. Download `Private-Affairs-Core-Patch-VE-0.9.4.zip` from the [releases page](https://github.com/naudh1r/vx-mods/releases). Close the game, extract the zip into your game folder and run `Install.cmd`.
+2. **Install the core patch.** Private Affairs needs a few things VE doesn’t have. Download `Private-Affairs-Core-Patch-VE-0.9.4.zip` from the [releases page](https://github.com/naudh1r/vx-mods/releases). Close the game, extract the whole zip anywhere and run `Install.cmd`. If it asks for your game folder (the one with `Venus University.exe` in it), drag the folder into the window or paste its path, then press Enter. Keep the extracted folder for `Uninstall.cmd`.
 3. **Add the source.** Start the game and open **Mods → Sources**. Choose **Add source** and paste this address:
 
    ```text
@@ -40,9 +40,11 @@ This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and
 
 **Does it say “Needs a newer game”?** Then the core patch isn’t installed.
 
-### Before you update VE
+### Before you update or uninstall VE
 
-Run the patch’s `Uninstall.cmd` first, and wait for the patch made for the new version. Until then, don’t play saves that use Private Affairs: without the patch, the game doesn’t know everything in them.
+Close the game and run the patch’s `Uninstall.cmd` first. If it asks for your game folder, drag it into the window or paste its path, as you did when installing. Your game goes back to plain VE 0.9.4, and your saves aren’t touched.
+
+After an update, wait for the patch made for the new version. Until then, don’t play saves that use Private Affairs: without the patch, the game doesn’t know everything in them.
 
 ## Your first day
 
