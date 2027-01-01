@@ -238,6 +238,11 @@
           ]
         }
       ]
+    },
+    {
+      "id": "private-affairs",
+      "repo": "https://github.com/naudh1r/vx-mods",
+      "releases": []
     }
   ]
 }

@@ -8,6 +8,7 @@ release is a tag with the mod's zip and `vxmod.json` attached.
 |---|---|---|
 | After Hours | [`after-hours/`](after-hours) | A Busy status, and a night in your room to text before you sleep |
 | Emoji Extended | [`emoji-extended/`](emoji-extended) | Every emoji on the phone, in place of the row of eight |
+| Private Affairs | [`private-affairs/`](private-affairs) | Nights together have consequences. Needs its own core patch: see its page |
 
 ## Installing
 
@@ -45,7 +46,8 @@ A mod's tests go in a `test/` folder beside its `src/`. They run inside the game
 [`build`](https://github.com/venus-extracurriculars/build) at `vxmods/<id>/`, runs all the mods'
 tests together with the game's Vitest setup, then packs and checks each mod with `vxmod`. It runs
 on every push and pull request against `core`, whose kit builds the releases, and once a week
-against `core` and `main`. Run it from the Actions tab to test against either. A test's folder
+against `core` and `main`. Private Affairs needs hooks VE doesn't have, so it is tested and built
+against the `ve-patch/0.9.4` branch of naudh1r's fork instead. Run it from the Actions tab to test against either. A test's folder
 never reaches the zip.
 
 In a test, `@vx/modkit/*` is the kit, as in the mod, and `@game/*` is the checkout's root, for the

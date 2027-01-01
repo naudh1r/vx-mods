@@ -1,0 +1,451 @@
+.vu-contact-card.pa-contact {
+  grid-column: 1 / -1;
+}
+
+.pa-contact .vu-contact-field {
+  padding-block: 12px;
+}
+
+.pa-contact .vu-contact-field + .vu-contact-field {
+  border-top: 1px solid color-mix(in srgb, var(--vu-text-muted) 30%, transparent);
+  padding-top: 24px;
+}
+
+.pa-contact strong {
+  font: 700 24px var(--font-body);
+  color: var(--vu-text);
+}
+
+.pa-contact span {
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}
+
+/* Who the reader is stands on the tab before this one already. */
+.vu-bb-scroll:has(.pa-player) > .vu-bb-me { display: none; }
+
+/* The card My stuff draws, at the size of the tiles around it. */
+.pa-owned, .pa-encounters { gap: 18px 22px; margin-bottom: 12px; }
+.pa-owned .vu-item, .pa-encounters .vu-item, .pa-choice .vu-item { --item-pocket: 80px; --paper-face: var(--vu-recessed); --paper-offset: 6px 5px; min-height: 76px; padding: 9px 16px 9px 0; }
+.pa-owned .vu-item-pocket, .pa-choice .vu-item-pocket { font-size: 34px; }
+.pa-owned .vu-item-name, .pa-encounters .vu-item-name, .pa-choice .vu-item-name { font-size: 16px; line-height: 1.25; }
+:is(.pa-owned, .pa-encounters, .pa-choice) .vu-item-body { justify-content: center; gap: 2px; }
+:is(.pa-encounters, .pa-choice) .vu-item-desc { font-size: 14px; line-height: 1.35; }
+.pa-encounters .vu-arch { width: 46px; height: 56px; margin-left: 10px; background: var(--vu-surface); }
+.pa-owned .vu-item-foot { min-height: 0; margin-top: 0; padding-top: 0; }
+.pa-choice [aria-pressed='true'] { --paper-face: var(--vu-accent); --paper-shadow: var(--vu-accent-shadow); }
+
+.pa-contact .pa-name-it { align-self: flex-start; margin-top: 10px; }
+
+.pa-owned:empty::before {
+  content: 'Nothing from Velvet yet.';
+}
+
+.pa-encounters:empty::before {
+  content: 'No encounters recorded yet.';
+}
+
+.pa-owned:empty::before,
+.pa-encounters:empty::before {
+  grid-column: 1 / -1;
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}
+
+.pa-cycle {
+  flex: none;
+  padding-block: 6px 12px;
+}
+
+.pa-days {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  margin-block: 10px 14px;
+}
+
+.pa-cycle .pa-days span {
+  flex: 1;
+  height: 7px;
+  border-radius: 6px;
+  background: var(--vu-border);
+}
+
+.pa-cycle .pa-days [data-past="true"] {
+  background: color-mix(in srgb, var(--vu-accent) 60%, var(--vu-surface));
+}
+
+.pa-cycle .pa-days [data-current="true"] {
+  height: 15px;
+  background: var(--vu-accent);
+}
+
+.pa-cycle dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.pa-cycle dt {
+  color: var(--vu-text-muted);
+  font: 700 12px var(--font-mono);
+  text-transform: uppercase;
+}
+
+.pa-cycle dd {
+  margin: 4px 0 0;
+  color: var(--vu-text);
+  font: 700 20px var(--font-body);
+}
+
+.pa-habit {
+  flex: none;
+  padding-block: 6px 12px;
+}
+
+.pa-habit-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 18px 22px;
+  margin-top: 14px;
+}
+
+.pa-choice { position: relative; display: grid; }
+.pa-choice .vu-item { border-block: 0; border-inline: 0; text-align: left; cursor: pointer; }
+.pa-choice .vu-item:disabled { opacity: 0.6; cursor: default; }
+.pa-choice [aria-pressed='true'] :is(.vu-item-name, .vu-item-desc) { color: var(--vu-accent-ink); }
+
+/* The whole of a choice, over what is below it for as long as the card is pointed at. */
+.pa-tip {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 20px;
+  z-index: 5;
+  width: 340px;
+  padding: 14px 18px;
+  border: 2.5px solid var(--vu-border);
+  border-radius: 0 20px 20px 20px;
+  background: var(--vu-surface);
+  box-shadow: 0 10px 30px #0004;
+  color: var(--vu-text-body);
+  font: 500 15px/1.5 var(--font-body);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease 120ms, visibility 0s linear 260ms;
+}
+.pa-choice:hover .pa-tip, .pa-choice:has(:focus-visible) .pa-tip { opacity: 1; visibility: visible; transition-delay: 120ms, 0s; }
+
+.pa-habit p {
+  margin: 10px 0 0;
+  color: var(--vu-text-muted);
+  font: 16px/1.5 var(--font-body);
+}
+
+.pa-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--vu-recessed);
+  padding: 12px 20px;
+  border-radius: 18px;
+}
+
+.pa-pills > div {
+  flex: 1 1 260px;
+}
+
+.pa-pills p {
+  color: var(--vu-text);
+  margin: 6px 0;
+}
+
+.pa-items {
+  margin: auto;
+  width: min(640px, 92%);
+  padding: 32px;
+  border-radius: 28px;
+  color: var(--vu-text);
+  background: var(--vu-surface);
+  font: 18px/1.45 var(--font-body);
+}
+.pa-items h2 { margin: 0; }
+.pa-items p { color: var(--vu-text-muted); }
+.pa-items .vu-btn--quiet {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 20px;
+  margin-bottom: 8px;
+  background: var(--vu-recessed);
+}
+.pa-items [aria-pressed="true"] { outline: 2px solid var(--vu-accent); }
+.pa-items .vu-btn--primary { margin: 16px 0 0 auto; display: block; padding: 10px 24px 10px 18px; font-size: 17px; }
+
+.pa-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 20px;
+}
+
+.pa-answers .vu-btn {
+  padding: 10px 22px 10px 18px;
+  font-size: 17px;
+  transform-origin: center;
+}
+
+.pa-letter {
+  position: relative;
+  margin: auto;
+  height: 96%;
+  aspect-ratio: 3 / 4;
+  background-size: 100% 100%;
+  box-shadow: 0 20px 60px #0008;
+  container-type: size;
+  color: #2b2024;
+}
+
+.pa-letter-text {
+  position: absolute;
+  inset: 7.5cqh 10cqw 16cqh;
+  font: 400 1.85cqh/1.6 var(--font-mono);
+}
+
+.pa-letter-text h2 {
+  margin: 0;
+  color: #7d2140;
+  font: 400 4.3cqh/1 var(--font-display);
+  text-align: center;
+}
+
+.pa-letter-text h3 {
+  margin: 1.3cqh 0 4cqh;
+  color: #7d2140;
+  font: 700 1.35cqh/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.pa-letter-text p { margin: 0 0 2cqh; }
+.pa-letter-text .pa-letter-date { text-align: right; }
+
+.pa-letter-sign {
+  position: absolute;
+  right: 14.5cqw;
+  bottom: 4.6cqh;
+  width: 26cqw;
+  font: 400 1.3cqh/1 var(--font-mono);
+  text-align: center;
+}
+
+.pa-letter .pa-letter-close {
+  position: absolute;
+  left: 9cqw;
+  bottom: 5.5cqh;
+  padding: 10px 24px 10px 18px;
+  font-size: 17px;
+}
+
+.pa-letter .pa-letter-go {
+  position: absolute;
+  left: 9cqw;
+  bottom: 11cqh;
+  padding: 10px 24px 10px 18px;
+  font-size: 17px;
+}
+
+.pa-items .vu-btn--quiet small { display: block; font-size: 0.8em; font-weight: 500; }
+
+.pa-pills .vu-btn--primary { padding: 10px 24px 10px 18px; font-size: 17px; }
+
+.pa-hearing h2 { margin-bottom: 8px; }
+.pa-hearing small { color: var(--vu-text-muted); font-size: 15px; }
+.pa-hearing .vu-btn--quiet:disabled { opacity: 0.55; }
+.pa-hearing .pa-hearing-warn { margin: 16px 0 0; font-size: 16px; }
+
+/* Who sits beside the reader at a hearing: those called in, and whoever may be brought, one of them picked. */
+.pa-summons { width: min(760px, 92%); }
+.pa-bench { display: flex; gap: 32px; margin: 22px 0 6px; }
+.pa-bench > div:last-child { flex: 1; }
+.pa-bench > div + div { padding-left: 32px; border-left: 1px solid var(--vu-border); }
+.pa-bench h3 { margin: 0 0 12px; font: 700 13px var(--font-mono); letter-spacing: 0.1em; text-align: center; text-transform: uppercase; color: var(--vu-text-muted); }
+.pa-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.pa-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 148px; padding: 12px 8px 10px; border: 0; border-radius: 18px; color: var(--vu-text); background: transparent; font: inherit; text-align: center; }
+button.pa-seat { background: var(--vu-recessed); cursor: pointer; transition: translate 160ms ease; }
+button.pa-seat:hover:not(:disabled) { translate: 0 -3px; }
+button.pa-seat:disabled { opacity: 0.55; cursor: default; }
+.pa-seat .pa-face { display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 700; }
+.pa-seat .vu-arch { width: 116px; height: 136px; background: var(--vu-surface); }
+.pa-seat .vu-crop-img { width: 100%; height: 100%; object-fit: cover; }
+div.pa-seat { width: auto; padding-inline: 0; }
+div.pa-seat .vu-arch { background: var(--vu-recessed); }
+.pa-seat small { font-size: 14px; line-height: 1.25; text-wrap: balance; }
+.pa-bench-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 20px; }
+.pa-items .pa-bench-foot .vu-btn { width: auto; margin: 0; padding: 10px 24px 10px 18px; font-size: 17px; }
+
+/* The Dean fills the stage as the office behind him does, so his desk stands on its floor. */
+.pa-dean { position: absolute; inset: 0; pointer-events: none; animation: pa-dean-in 700ms ease-out; }
+.pa-dean img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 400ms ease; }
+.pa-dean img[data-shown] { opacity: 1; }
+@keyframes pa-dean-in { from { opacity: 0; } }
+
+.vu-landing-tool:has(.pa-mail-new) { position: relative; }
+.pa-mail-new { top: -14px; left: -14px; padding: 1px 8px; font-size: 12px; }
+
+/* One size, as tall as My stuff is once it is full: more letters scroll inside it. */
+.vu-inv.pa-mail { height: calc(100% - 100px); }
+.pa-mail .vu-inv-grid { flex: 1 1 auto; }
+
+/* The reader's own answer, on the same paper drawn close enough to lose the office's frame, signature and seal. */
+.pa-reply { background-size: 113.6% 128.2%; background-position: 50% 27.3%; }
+.pa-reply .pa-letter-text { inset: 9cqh 11cqw 20cqh; font: 500 2.05cqh/1.65 var(--font-body); }
+.pa-reply .pa-letter-text .pa-letter-date { margin-bottom: 4cqh; }
+.pa-reply-note { position: absolute; left: 11cqw; right: 11cqw; bottom: 13cqh; margin: 0; font: 600 1.75cqh/1.4 var(--font-body); }
+.pa-reply-answers { position: absolute; left: 11cqw; bottom: 5.5cqh; display: flex; gap: 20px; }
+.pa-reply-answers .vu-btn { padding: 10px 24px 10px 18px; font-size: 17px; }
+
+.pa-expecting-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pa-expecting-top em {
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: var(--vu-highlight);
+  color: var(--vu-accent);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* From the first day to the last, with a mark where each trimester ends. */
+.pa-term { position: relative; height: 12px; margin: 14px 0 8px; border-radius: 999px; background: var(--vu-recessed); overflow: hidden; }
+.pa-term > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--vu-accent); }
+.pa-term > i { position: absolute; top: 0; bottom: 0; width: 2.5px; background: var(--vu-surface); }
+.pa-expecting dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 22px; align-items: center; margin: 0; }
+.pa-expecting dt { color: var(--vu-text-muted); font: 700 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.pa-expecting dd { margin: 0; color: var(--vu-text); font: 500 16px/1.5 var(--font-body); }
+.pa-faces { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.pa-contact .pa-face { display: inline-flex; align-items: center; gap: 9px; color: var(--vu-text); }
+.pa-contact .pa-face .vu-arch { width: 30px; height: 36px; }
+
+.pa-home-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.pa-items .pa-home-foot .vu-btn { width: auto; margin: 0; padding: 10px 24px 10px 18px; font-size: 17px; }
+
+/* Full-width trackers sit above the two reading columns in the contact's single scroller. */
+.pa-contact .vu-contact-scroll { container-type: inline-size; }
+.pa-contact .vu-contact-scroll > * { flex: none; }
+.pa-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  overflow-wrap: anywhere;
+}
+.pa-columns > section + section { padding: 12px 0 0 32px; border-left: 1px solid var(--vu-border); }
+.pa-columns > section + section > .vu-contact-field:first-child { padding-top: 0; }
+.pa-columns .vu-contact-field + .vu-contact-field { padding-top: 16px; }
+.pa-columns strong { font-size: 21px; }
+.pa-contact :is(.pa-cycle, .pa-expecting) { border-bottom: 1px solid var(--vu-border); padding: 4px 0 20px; }
+.pa-contact .pa-expecting { gap: 6px; }
+.pa-contact .pa-expecting dl { margin-top: 12px; }
+.pa-scale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--vu-text-body);
+  font: 600 15px/1.5 var(--font-body);
+}
+.pa-expecting .pa-term, .pa-pregnant .pa-term { background: var(--vu-border); margin: 8px 0 0; }
+.pa-history { list-style: none; margin: 16px 0 0 6px; padding: 0; }
+.pa-history li {
+  position: relative;
+  padding: 0 0 20px 22px;
+  border-left: 2px solid var(--vu-border);
+  color: var(--vu-text);
+  font: 700 17px/1.6 var(--font-body);
+}
+.pa-history li:last-child { border-color: transparent; padding-bottom: 0; }
+.pa-history li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vu-accent);
+}
+.pa-history b, .pa-agenda b, .pa-encounters small {
+  display: block;
+  color: var(--vu-accent);
+  font: 700 13px/1.6 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.pa-columns .pa-agenda { margin-bottom: 26px; }
+.pa-agenda > div {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--vu-border);
+  color: var(--vu-text);
+  font: 700 17px/1.5 var(--font-body);
+}
+.pa-agenda small { color: var(--vu-text-muted); font-size: 14px; }
+@container (max-width: 720px) {
+  .pa-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .pa-columns > section + section { border: 0; padding: 0; }
+}
+
+.pa-player { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); flex: none; }
+.pa-nav { display: flex; gap: 10px 30px; flex-wrap: wrap; border-bottom: 1px solid var(--vu-border); }
+.pa-nav button { padding: 0 0 10px; border-bottom: 3px solid transparent; }
+.pa-nav button[aria-pressed=true] { border-color: currentColor; }
+.pa-nav button:hover { color: var(--vu-accent); }
+.pa-player :is(.pa-cycle, .pa-pregnant) {
+  padding: 20px 28px;
+  background: var(--vu-recessed);
+  border-radius: 0 32px 32px 0;
+}
+.pa-player .pa-pregnant .pa-term { margin: 16px 0 8px; }
+.pa-player .pa-pregnant p { margin: 14px 0 0; }
+.pa-player .pa-owned, .pa-player .pa-encounters {
+  grid-template-columns: repeat(auto-fill, minmax(min(302px, 100%), 1fr));
+  margin: 14px 8px 6px 0;
+  overflow-wrap: anywhere;
+}
+.pa-player .pa-encounters .vu-item { padding-block: 14px; }
+.pa-player .pa-encounters .vu-item-body { gap: 4px; }
+.pa-encounters .vu-item-name { font-size: 18px; }
+.pa-choice:last-child .pa-tip { left: auto; right: 0; }
+.pa-stock, .pa-empty { color: var(--vu-text-body); font: 500 16px/1.5 var(--font-body); }
+.pa-stock b { margin-left: 8px; color: var(--vu-text); }
+.pa-initial {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--vu-accent);
+  font: 26px var(--font-display, var(--font-body));
+}
+.pa-choice .pa-tip { max-width: calc(100% - 20px); overflow-wrap: anywhere; }
+
+.pa-offering {
+  display: grid;
+  gap: 3px;
+  width: 104px;
+  color: var(--vu-text);
+  font: 700 17px/1.1 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pa-offering small {
+  font: 700 13px/1.1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--vu-accent);
+}

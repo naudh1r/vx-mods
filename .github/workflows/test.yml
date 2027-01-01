@@ -5,7 +5,8 @@ run-name: >-
 # Runs every mod's tests inside a checkout of venus-extracurriculars/build, all mods together,
 # then packs and checks each one with vxmod as a release would. On a push or pull request it tests
 # against core, whose kit builds the releases; once a week against core and main, so a change on
-# either shows here without a push.
+# either shows here without a push. Private Affairs needs hooks neither has, and is tested against
+# the patched core it is built from.
 on:
   push:
     branches: [main]
@@ -28,6 +29,8 @@ permissions:
 jobs:
   test:
     name: Against ${{ matrix.base }}
+    env:
+      ELSEWHERE: private-affairs
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -61,7 +64,7 @@ jobs:
           npm run build
 
       - name: Run the mods' tests
-        run: node mods/.github/test-mods.mjs build
+        run: node mods/.github/test-mods.mjs build $(cd mods && for d in */; do test -f "$d/package.json" && test "${d%/}" != "$ELSEWHERE" && echo "${d%/}"; done)
 
       - name: Pack and check each mod
         if: ${{ !cancelled() }}
@@ -71,6 +74,7 @@ jobs:
           for dir in */; do
             mod=${dir%/}
             test -f "$mod/package.json" || continue
+            test "$mod" != "$ELSEWHERE" || continue
             echo "::group::$mod"
             (
               cd "$mod"
@@ -80,3 +84,42 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+
+  patched:
+    name: Private Affairs on its patched core
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the mods
+        uses: actions/checkout@v4
+        with:
+          path: mods
+
+      - name: Check out the patched game
+        uses: actions/checkout@v4
+        with:
+          repository: naudh1r/venus-university
+          ref: ve-patch/0.9.4
+          path: build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the game and build the kit
+        working-directory: build
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd packages/modkit
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Run the mod's tests
+        run: node mods/.github/test-mods.mjs build private-affairs
+
+      - name: Pack and check the mod
+        working-directory: mods/private-affairs
+        run: |
+          node "$GITHUB_WORKSPACE/build/packages/modkit/bin/vxmod.mjs" pack
+          node "$GITHUB_WORKSPACE/build/packages/modkit/bin/vxmod.mjs" check release/*.zip
