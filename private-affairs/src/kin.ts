@@ -1,7 +1,7 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, scene, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
 import { charKeyOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { reader } from './conception'
-import { coming, familyNews, familyTold, noHome, taken, type FamilyTopic } from './family'
+import { coming, familyNews, familyTold, noHome, promised, taken, type FamilyTopic } from './family'
 import { id } from './mod'
 import { relationships, type Baby, type Effects, type First, type Parting, type State } from './preferences'
 
@@ -118,7 +118,7 @@ export function open(charId: string, state: State = relationships.read()): boole
 /** A child can only be given up before it is born or in its first weeks, and never against a promise. */
 const mayAdopt = (charId: string, date: number, state: State) => {
   const kid = kidOf(charId, state)
-  return !has(state.vows, charId) && (has(state.pregnancies, charId) || (!!kid && date - kid.on <= 42))
+  return !promised(charId, state) && (has(state.pregnancies, charId) ? has(state.told, charId) : !!kid && date >= kid.on && date - kid.on <= 42)
 }
 /** One whose family has given her up has none to go home to. */
 const paths = (charId: string, date: number, state: State): Parting['how'][] => ['someone', ...(noHome(charId, state) ? [] : ['family' as const]), ...(mayAdopt(charId, date, state) ? ['adoption' as const] : [])]
@@ -131,14 +131,31 @@ const unsaid = 'Never choose "adoption" unless she has said so herself.'
 const child = "(?:him|her|it|them|the (?:baby|child|kid)|(?:our|my) (?:baby|child|kid|son|daughter))"
 /** Giving the child to others in so many words. Moving house, a cat or her own childhood is none of it. */
 const adoption = new RegExp(`\\badopt(?!\\w* (?:a|an|the|some|another) (?:\\w+ )?(?:cat|kitten|dog|puppy|pet|rabbit|bunny))\\w*|\\bg[ia]v(?:e|en|ing) ${child} (?:up|away)\\b|\\b(?:a|another|some|any) (?:\\w+ )?(?:family|couple|parents)\\b[^.!?\\n]{0,40}\\b(?:raise|take|have|want|love|adopt|keep) ${child}\\b|\\b${child} (?:to|with|by) (?:a|another|some) (?:\\w+ )?(?:family|couple|parents)\\b`, 'i')
+const proposal = (text: string) => adoption.test(text.replace(/\b(?:(?:i|we) (?:was|were|got|am) (?:also |actually |both )?|i['’]m |being |having been |was |were )adopted\b|\badopt(?:ed|ing)? (?:myself|me|us)\b|\bmy (?:own )?adoption\b/gi, ''))
+
+// A string follows the pregnancy until birth. A number follows the child's birth date.
+export function adoptionTarget(charId: string, date: number, state: State) {
+  const pregnancy = state.pregnancies[charId]
+  if (pregnancy) return pregnancy.mark ?? String(pregnancy.since)
+  const baby = kidOf(charId, state)
+  return baby && date >= baby.on && date - baby.on <= 42 ? baby.on : undefined
+}
+
+function adopt(charId: string, target: Parting['target']) {
+  const state = relationships.read()
+  if (typeof target !== 'number' || !state.babies[charId]) return
+  const kids = state.babies[charId].map(kid => kid.on === target ? { ...kid, adopted: true as const } : kid)
+  relationships.set({ ...state, babies: { ...state.babies, [charId]: kids } })
+}
+
 /** Whether giving the child up is something she has brought up, in what she has just written or a little before. */
 function broughtUp(charId: string, response: object): boolean {
   const { texts, messages } = response as { texts?: unknown; messages?: unknown }
   const npc = character(charId)
   const key = npc && charKeyOf(npc.firstName, npc.lastName)
-  return [texts, messages].flat().some(text => typeof text === 'string' && adoption.test(text))
-    || !!scene()?.lines.some(({ speaker, text }) => speaker === key && adoption.test(text))
-    || !!conversation(charId)?.messages.slice(-20).some(({ sender, text }) => sender === 'contact' && adoption.test(text))
+  return [texts, messages].flat().some(text => typeof text === 'string' && proposal(text))
+    || !!scene()?.lines.some(({ speaker, text }) => speaker === key && proposal(text))
+    || !!conversation(charId)?.messages.slice(-20).some(({ sender, text }) => sender === 'contact' && proposal(text))
 }
 const choices = (charId: string, date: number, state: State) => paths(charId, date, state).map(how => `"${how}" is ${pathWords[how]}`).join('; ')
 const fallback: Record<Parting['how'], string> = { someone: 'living up the tram line with somebody who makes her laugh', family: 'living with her family, who look after her', adoption: 'finishing her degree at a university in another city' }
@@ -180,10 +197,10 @@ export function phrase(raw: unknown): string | undefined {
   return /^\w+ing\b/i.test(text) && text.length <= 140 && !/pregnan|\bbaby\b/i.test(text) ? text[0].toLowerCase() + text.slice(1) : undefined
 }
 /** Where she goes and what she does there. A child nobody spoke of giving up stays with her. */
-function lifeFrom(raw: unknown, now: unknown, charId: string, date: number, response: object): Pick<Parting, 'how' | 'now'> {
+function lifeFrom(raw: unknown, now: unknown, charId: string, date: number, response: object): Pick<Parting, 'how' | 'now' | 'target'> {
   const how = paths(charId, date, relationships.read()).find(one => one === raw && (one !== 'adoption' || broughtUp(charId, response)))
   const home = paths(charId, date, relationships.read()).includes('family') ? 'family' : 'someone'
-  return how ? { how, now: phrase(now) ?? fallback[how] } : { how: home, now: fallback[home] }
+  return how ? { how, ...(how === 'adoption' ? { target: adoptionTarget(charId, date, relationships.read()) } : {}), now: phrase(now) ?? fallback[how] } : { how: home, now: fallback[home] }
 }
 
 export function vowSaid({ charId }: Character, response: object, date: number): Pick<Effects, 'vow'> {
@@ -198,6 +215,7 @@ export function vowSaid({ charId }: Character, response: object, date: number): 
 export function applyVow(charId: string, { vow }: Pick<Effects, 'vow'>, date: number) {
   const state = relationships.read()
   if (!vow || !open(charId, state)) return
+  if (vow !== 'in' && vow.how === 'adoption' && !mayAdopt(charId, date, state)) return
   if (vow === 'in') {
     const { [charId]: _open, ...partings } = state.partings
     relationships.set({ ...state, vows: { ...state.vows, [charId]: 'new' }, partings })
@@ -269,10 +287,11 @@ export function settleKin({ before }: Pick<SlotSettled, 'before'>, there: readon
 /** The two go their ways, and nobody is to blame for it. */
 export function part(charId: string) {
   const state = relationships.read()
-  const { how, now, on } = state.partings[charId]
+  const { how, now, on, target } = state.partings[charId]
+  const child = how === 'adoption' ? target ?? adoptionTarget(charId, clock()?.date ?? on, state) : undefined
   const { left: _left, word: _word, asked: _asked, stood: _stood, misses: _misses, check: _check, ...away } = state.away[charId]
-  relationships.set({ ...state, away: { ...state.away, [charId]: { ...away, stand: 'parted' } }, partings: { ...state.partings, [charId]: { how, now, on, done: true } } })
-  if (how === 'adoption' && has(relationships.read().babies, charId)) putKid(charId, { adopted: true })
+  relationships.set({ ...state, away: { ...state.away, [charId]: { ...away, stand: 'parted' } }, partings: { ...state.partings, [charId]: { how, now, on, ...(child === undefined ? {} : { target: child }), done: true } } })
+  adopt(charId, child)
   change(charId, { now, parted: true, quiet: true, here: null })
 }
 
@@ -334,7 +353,7 @@ export const lifeSchema = (charId: string, date: number): Record<string, object>
   const [next, now] = lifeFields(charId)
   return { [next]: { type: 'string', enum: ['none', ...paths(charId, date, relationships.read())], description: '"none" for anybody whose entry has no rule for it.' }, [now]: { type: 'string', description: 'Empty for anybody whose entry has no rule for it.' } }
 }
-export function lifeOf(charId: string, reply: object, date: number): Pick<Parting, 'how' | 'now'> | undefined {
+export function lifeOf(charId: string, reply: object, date: number): Pick<Parting, 'how' | 'now' | 'target'> | undefined {
   const said = reply as Record<string, unknown>
   const [next, now] = lifeFields(charId)
   if (typeof said[next] !== 'string' || said[next] === 'none') return undefined
@@ -365,7 +384,7 @@ export function goesOnWithout(charId: string, reply: object, date: number) {
   const state = relationships.read()
   const { [charId]: _vow, ...vows } = state.vows
   relationships.set({ ...state, vows, partings: { ...state.partings, [charId]: { ...life, on: date, done: true, wrote: true } } })
-  if (life.how === 'adoption' && has(state.babies, charId)) putKid(charId, { adopted: true })
+  adopt(charId, life.target)
   change(charId, { now: life.now })
 }
 

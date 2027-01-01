@@ -351,7 +351,7 @@ export type Fate = { kind: 'together' | 'apart' | 'behind' | 'missed' | 'alone' 
 /** A promise, `new` until the half-day it was made in is over. */
 export type Vow = true | 'new'
 const isVow = (v: unknown): v is Vow => v === true || v === 'new'
-export type Parting = { how: 'someone' | 'family' | 'adoption'; now: string; on: number; until?: number; done?: true; wrote?: true
+export type Parting = { how: 'someone' | 'family' | 'adoption'; target?: string | number; now: string; on: number; until?: number; done?: true; wrote?: true
   /** Where it is her family who want her home, and that she has said so. */
   why?: 'family'; said?: true }
 /** Who may speak for a family. */
@@ -378,8 +378,8 @@ function familyOf(v: unknown): v is Family {
 }
 function parting(v: unknown): v is Parting {
   if (!v || typeof v !== 'object') return false
-  const { how, now, on, until, done, wrote, why, said } = v as Parting
-  return ['someone', 'family', 'adoption'].includes(how) && typeof now === 'string' && !!now && Number.isSafeInteger(on) && optional(until) && [done, wrote, said].every(flag) && (why === undefined || why === 'family')
+  const { how, now, on, until, done, wrote, why, said, target } = v as Parting
+  return (optional(target) || typeof target === 'string') && ['someone', 'family', 'adoption'].includes(how) && typeof now === 'string' && !!now && Number.isSafeInteger(on) && optional(until) && [done, wrote, said].every(flag) && (why === undefined || why === 'family')
 }
 /** `parted` is that the two have settled it between them. */
 export type Away = { last: number; stand?: 'heart' | 'over' | 'missed' | 'seen' | 'parted'; misses?: number; left?: number; word?: number
@@ -467,7 +467,7 @@ export type Of = { her: string; mark: string }
 const ofCouple = (v: unknown): v is Of | undefined => v === undefined || (!!v && typeof v === 'object' && typeof (v as Of).her === 'string' && typeof (v as Of).mark === 'string')
 /** What a reply let him know, to be filed once he can read it. */
 export type Effects = { cycle?: true; pills?: boolean; pillsWhy?: string; choice?: Preference; told?: true; check?: number
-  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; of?: Of; vow?: 'in' | Pick<Parting, 'how' | 'now'>; family?: Pick<Family, 'kind' | 'who' | 'heads'>; noDinner?: true }
+  decision?: What; goes?: number; news?: true; readerTold?: true; readerOver?: true; others?: string[]; how?: How[]; fathers?: string[]; talked?: true; couple?: 'told' | What; dna?: true; he?: true; of?: Of; vow?: 'in' | Pick<Parting, 'how' | 'now' | 'target'>; family?: Pick<Family, 'kind' | 'who' | 'heads'>; noDinner?: true }
 /** `ids` are the messages that say it: with all of them gone it was never said. */
 export type Held = { ids: string[]; shows: number; date: string; effects: Effects }
 
@@ -629,7 +629,7 @@ export const relationships = saveField<State>(id, {
     // A new semester brings new mornings, and what was missed stands.
     checks: Object.fromEntries(Object.entries(state.checks).map(([key, { next: _next, missed: _missed, ...one }]) => [key, one])),
     babies: Object.fromEntries(Object.entries(state.babies).map(([key, all]) => [key, all.map(({ open: _open, ...one }) => ({ ...one, on: one.on - back, ...(one.seen === undefined ? {} : { seen: one.seen - back }) }))])),
-    partings: Object.fromEntries(Object.entries(state.partings).map(([key, { until, ...one }]) => [key, { ...one, on: one.on - back, ...(until === undefined ? {} : { until: until - back }) }])),
+    partings: Object.fromEntries(Object.entries(state.partings).map(([key, { until, ...one }]) => [key, { ...one, ...(typeof one.target === 'number' ? { target: one.target - back } : {}), on: one.on - back, ...(until === undefined ? {} : { until: until - back }) }])),
     // A dinner nobody got to have is asked for again.
     families: Object.fromEntries(Object.entries(state.families).map(([key, { on, no: _no, ...one }]) => [key, { ...one, since: one.since - back, ...(on === undefined || !one.result ? {} : { on: on - back }) }])),
     // Theirs goes on through the break, and what comes of it there is done with by the first day.

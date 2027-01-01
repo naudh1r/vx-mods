@@ -124,6 +124,15 @@ it('keeps the baby off the feed and out of everything but an everyday picture it
   expect(text('The baby alone: asleep in a crib')).toEqual({ with: 'child', look: `The baby has a wisp of ${look.hair} hair.` })
   relationships.set({ ...relationships.read(), pregnancies: { ann: { since: now.date, paused: 0, by: reader, day: 14, mark: 'next' } } })
   expect(text('She holds the baby by the window')).toMatchObject({ look: `The baby has a wisp of ${look.hair} hair and ${look.eyes} eyes.` })
+  const kid = { ...babyOf('ann')!, name: 'Ann' }
+  relationships.set({ ...relationships.read(), babies: { ann: [kid] } })
+  for (const caption of ['My child', 'My little one', 'Holding ANN']) {
+    expect(text(caption)).toMatchObject({ with: 'family' })
+    expect(text(caption, 'ann', 'post')).toBe('none')
+  }
+  expect(text('Anniversary')).toBeUndefined()
+  relationships.set({ ...relationships.read(), babies: { ann: [{ ...kid, on: now.date - 365 }] } })
+  expect(text('Holding ann')).toBe('none')
   expect(text('In a baby blue dress')).toBeUndefined()
   expect([text('She holds the baby', 'bea'), text('She holds the baby', 'ann', 'post')]).toEqual(['none', 'none'])
 })

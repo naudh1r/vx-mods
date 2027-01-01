@@ -96,7 +96,7 @@ it('goes separate ways in good faith once she has agreed, and keeps a promise', 
 it('gives no child away against a promise, or once it is past its first weeks', () => {
   const says = (text: string) => { useGameStore.setState({ bunnyboard: { ...game().bunnyboard, conversations: { ann: { charId: 'ann', unread: 0, summary: null, messages: [{ id: 'm', sender: 'contact', text, date: 25, time: 1 }] } } } } as never) }
   const how = (baby: Partial<Baby> | null, promised = false, text = 'maybe adoption is right') => {
-    start({}, baby)
+    start({ stand: 'seen' }, baby)
     says(text)
     if (promised) relationships.set({ ...state(), vows: { ann: true } })
     slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
@@ -105,7 +105,19 @@ it('gives no child away against a promise, or once it is past its first weeks', 
   expect([how({ on: 5 }), how({ on: -60 }), how(null), how({ on: 5 }, true)]).toEqual([['adoption', true], ['family', undefined], ['adoption', undefined], ['family', undefined]])
   // Nor where she never spoke of it.
   expect(how({ on: 5 }, false, 'i miss campus')).toEqual(['family', undefined])
+  for (const history of ['I was adopted', 'adopted myself', 'my own adoption']) expect(how({ on: 5 }, false, history)[0]).toBe('family')
+  for (const offer of ['give her up', 'a family who would love our baby']) expect(how({ on: 5 }, false, offer)[0]).toBe('adoption')
   start({}, { on: 5 })
+  says('maybe adoption is right')
+  slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
+  expect(state().babies.ann[0].adopted).toBeUndefined()
+  start({ stand: 'seen' }, null)
+  relationships.set({ ...state(), babies: { ann: [{ ...kid, on: -470 }] } })
+  says('maybe adoption is right')
+  slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
+  expect(state().partings.ann.target).toBe('m')
+  expect(state().babies.ann[0].adopted).toBeUndefined()
+  start({ stand: 'seen' }, { on: 5 })
   says('maybe adoption is right')
   slot(26, 0, ['ann'], vow('out', 'adoption', 'studying law in another city'))
   expect(babyLines(ann, 30, 0, 'scene').join()).toContain('another family')
