@@ -19,7 +19,9 @@ Private Affairs adds a shop, personal supplies and conversations about protectio
 
 ## Good to know first
 
-This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and being expelled. It can end a playthrough, so keep a save from before. You can turn it off in **Mods** whenever you like. What has already happened stays in your save.
+This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and being expelled. It can end a playthrough, so save now and then.
+
+**It’s for new playthroughs.** Turn it on before you start one. That playthrough then keeps it to the end, through every semester. You can’t add it to a save you already have or take it out of one halfway.
 
 ## Install
 
@@ -34,7 +36,7 @@ This mod deals with unplanned pregnancy, ending a pregnancy, family conflict and
    ```
 
 4. **Install the mod.** Open **Mods → Browse**, pick **Private Affairs** and install it. Then turn it on under **Installed**.
-5. Load your save or start a new game. You can keep playing with the characters you already know.
+5. **Start a new playthrough.** It won’t run in the saves you already have.
 
 **Does it say “Needs a newer game”?** Then the core patch isn’t installed.
 

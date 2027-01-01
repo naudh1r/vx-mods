@@ -3,6 +3,13 @@
 Standalone mod by naudh1r. See [the player guide](README.md) for setup and
 [the core patch checklist](#core-patch-checklist) for compatibility.
 
+## One switch per playthrough
+
+The scope is `playthrough`. Letters, hearings, dinners and births keep dates of their own, and a
+hearing could be dodged by switching the mod off that morning. The record a playthrough starts
+with names its mods (`mods` in `playthrough.json`) and every next semester keeps them. To go on
+testing with a save from before, add `"private-affairs"` to that list by hand.
+
 ## Shopping at Velvet
 
 BunnyShop adds one package to My stuff per confirmed purchase. The 13 products
