@@ -26,7 +26,7 @@ const name = `${id}-${version}.zip`
 const bytes = readFileSync('release/' + name)
 mod.releases.unshift({
   version,
-  zip: `${mod.repo}/releases/download/${id}-v${version}/${name}`,
+  zip: `${manifest.source}/releases/download/${id}-v${version}/${name}`,
   size: bytes.length,
   sha256: createHash('sha256').update(bytes).digest('hex'),
   manifest,
