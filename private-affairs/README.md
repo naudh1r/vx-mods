@@ -11,7 +11,7 @@ Private Affairs adds a shop, personal supplies and conversations about protectio
 - **Rumours.** People talk. Friends, lovers and exes react to what they hear.
 - **The Dean.** VU wants pregnancies registered. Hide one for too long and letters come. After that there may be a hearing.
 - **Expulsion.** You, she or both of you can be expelled. If it’s you, your playthrough ends.
-- **Who’s the father?** If there was somebody else, a DNA test can settle it.
+- **Who’s the father?** If there was somebody else, a DNA test can settle it. A voluntary visit costs $200 the first time and $100 once Student Health has your DNA on file. A test the Dean requests is free.
 - **Campus couples.** Other students have relationships, pregnancies and hearings of their own.
 - **Life off campus.** Check-ups, Saturday visits, the birth and a child who grows up over the semesters.
 - **Her family.** Some are kind about it. Some aren’t.

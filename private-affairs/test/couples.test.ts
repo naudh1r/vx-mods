@@ -7,8 +7,8 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { READER_SPEAKER } from '@shared/types'
 import { expose, reader } from '../src/conception'
-import { applyCouple, askCouple, coupleLines, couplePosterNote, coupleText, shownOnPage } from '../src/couples'
-import { settleDoubts, testRow } from '../src/doubt'
+import { independentTests, paternityFor, applyCouple, askCouple, coupleLines, couplePosterNote, coupleText, shownOnPage } from '../src/couples'
+import { testCosts, settleTest, settleFather, settleDoubts, testRow } from '../src/doubt'
 import { heldOn } from '../src/hearing'
 import { lettersOf, paragraphs } from '../src/letters'
 import { giveSample, sampleDue } from '../src/proof'
@@ -101,13 +101,15 @@ it('keeps two of one man apart, and lets a second begin beside another', () => {
   const quiet: Couple = { with: 'bob', on: 5, mark: 'm', what: 'register', since: 30, told: true, out: 40 }
   relationships.set({ ...state(), couples: { ann: quiet, cara: { with: 'bob', on: 10, mark: 'n' } } })
   expect(coupleLines(cast[1], 60, '', 'scene')).toHaveLength(2)
+  expect(paternityFor('bob', 60, state()).map(row => row.her)).toEqual(['ann'])
   // With Ann there he says nothing of the one nobody knows about.
   expect(coupleLines(cast[1], 60, '', 'group', ['ann', 'bob'])).toEqual([])
   // A reply that does not say which of the two it is about settles neither.
   applyCouple('bob', { couple: 'hide' }, 60)
   expect(state().couples.cara.what).toBeUndefined()
   applyCouple('bob', { couple: 'hide', of: { her: 'cara', mark: 'n' } }, 60)
-  expect([state().couples.ann, state().couples.cara]).toEqual([quiet, { with: 'bob', on: 10, mark: 'n', told: true, what: 'hide', since: 60 }])
+  expect([state().couples.ann, state().couples.cara]).toEqual([quiet, { with: 'bob', on: 10, mark: 'n', told: true, disclosedOn: 60, what: 'hide', since: 60 }])
+  expect(paternityFor('bob', 60, state()).map(row => row.her).sort()).toEqual(['ann', 'cara'])
   let begun = 0
   for (let run = 0; run < 40; run++) {
     start(run)
@@ -384,4 +386,57 @@ it('keeps a private DNA result out of group context and ignores a group disclosu
   })
   expect(prompts[0].groups).toEqual(prompts[1].groups)
   expect(prompts[0].private).not.toEqual(prompts[1].private)
+})
+
+it('reuses one player profile across pregnancies and semesters, including a Dean request', () => {
+  both(true)
+  applyCouple('ann', { couple: 'told', dna: true }, 75)
+  expect(testCosts()).toBe(200)
+  stage.set({ item: null, dna: 'ann' })
+  settleTest(95)
+  settleTest(96)
+  expect(state().couples.ann.doubt?.test).toBe(95)
+  expect(testCosts()).toBe(100)
+  settleFather('ann', 102, 'spring')
+  settleFather('ann', 103, 'spring')
+  expect(state().results).toHaveLength(1)
+  expect(state().told.ann).not.toBe(state().results[0].date)
+  const ex = carryModSlices({}, { [id]: JSON.parse(JSON.stringify(state())) }, { term: 0, back: 155, characters: {} })
+  game().reset()
+  game().loadSave({ ...JSON.parse(JSON.stringify(game().toGameSave())), ex } as never, record, {})
+  expect(testCosts()).toBe(100)
+  expect(state().results).toHaveLength(1)
+  const date = called(true, ['unsure', 'agreed'])
+  expect(testCosts()).toBe(200)
+  giveSample('ann', date + 1)
+  giveSample('ann', date + 2)
+  expect(state().cases.ann.test?.given).toBe(date + 1)
+  expect(testCosts()).toBe(100)
+})
+
+it('keeps independent testing private, skips busy mornings and respects an agreement', () => {
+  both(true)
+  const ann = { ...state().couples.ann, doubt: { mine: true as const, he: true as const } }
+  relationships.set({ ...state(), couples: { ann } })
+  expect(paternityFor('bob', 95, state())).toEqual([])
+  independentTests(95, [])
+  const due = state().couples.ann.doubt!.offer!
+  expect(due).toBeGreaterThan(95)
+  const saved = state()
+  independentTests(due, ['bob'])
+  expect(state().couples.ann.doubt?.test).toBeUndefined()
+  applyCouple('ann', { dna: true }, due)
+  independentTests(due, [])
+  expect(state().couples.ann.doubt?.test).toBeUndefined()
+  relationships.set(saved)
+  independentTests(due, [])
+  expect(state().couples.ann.doubt?.test).toBe(due)
+  expect(state().dnaOnFile).toEqual({ bob: true })
+  expect(testCosts()).toBe(200)
+  expect(state().results).toEqual([])
+  applyCouple('ann', { couple: 'told' }, due)
+  expect(paternityFor('bob', due, state())).toHaveLength(1)
+  settleFather('ann', due + 7, 'spring')
+  expect(paternityFor('bob', due + 7, state())).toEqual([])
+  expect(state().results[0]).toMatchObject({ mine: true, informed: true })
 })

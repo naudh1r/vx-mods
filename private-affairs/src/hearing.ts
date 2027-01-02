@@ -213,7 +213,7 @@ function truths(carriers: readonly string[], date: number, state: State): string
     const other = own ? undefined : inDoubt(carrier, state)?.with ?? test?.other
     const either = other === undefined ? '' : `${nameOf(carrier)} was with both the reader and ${nameOf(other)}, whom she is dating, around the time it began, so the father could be either`
     const taken = own ? undefined : inDoubt(carrier, state)?.doubt.test
-    const samples = taken === undefined ? '' : `. The two gave samples for a DNA test at Student Health by themselves on ${longDate(taken, now.season)}, and nobody has the result yet`
+    const samples = taken === undefined ? '' : `. Student Health received the samples for a DNA test on ${longDate(taken, now.season)}, and nobody has the result yet`
     if (test && test.on < date && test.asked) {
       return [`${nameOf(carrier)} told the Dean at a hearing on ${longDate(test.on, now.season)}, without the reader there, that the reader may be the father. It was registered then.`,
         `${either}, and nobody can know which without a test.`, 'The Dean asked the reader for a sample by letter, and the reader never gave one.']
@@ -316,7 +316,7 @@ export const sceneRequest: NonNullable<NonNullable<ModHooks['requests']>['scene'
   if (opening) {
     turn.push(`Bring the reader into the office${cast.length ? ' with whoever has come along' : ''} and to a chair, have the Dean say in a sentence or two why they are here, and let him ask his first question. Stop there and leave the answer to the reader.`)
   } else if (decide && later) {
-    turn.push(`The Dean first answers what the reader has just said, then says that he decides nothing about the reader today: both have agreed to a DNA test. The pregnancy is registered here and now, that it came to a hearing goes on the record, and ${her} stays. ${until ? `${until}, and once he has it he will write to them` : `The reader has until ${by} to give a sample at Student Health, on any weekday morning, and once there is a result he will write to them`}. Nothing said in this reply changes it, and nobody says what the test will show. Set end_scene to true once it is said and taken in.`)
+    turn.push(`The Dean first answers what the reader has just said, then says that he decides nothing about the reader today: both have agreed to a DNA test. The pregnancy is registered here and now, that it came to a hearing goes on the record, and ${her} stays. ${until ? `${until}, and once he has it he will write to them` : `The reader has until ${by} to provide or authorize a sample at Student Health, on any weekday morning, and once there is a result he will write to them`}. Nothing said in this reply changes it, and nobody says what the test will show. Set end_scene to true once it is said and taken in.`)
   } else if (decide) {
     turn.push(`The Dean has heard enough. He first answers what the reader has just said, then gives his decision in his own words, with the reason he sees for it: ${out
       ? `the reader is expelled from Venus University, today, and that is final.${hers}`

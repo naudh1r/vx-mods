@@ -13,7 +13,7 @@ import { settleHonest } from './proof'
 import { settleSample } from './sample'
 import { settleChances, slotOf } from './conception'
 import { applyFamily, askFamily, familyLines, familySaid, settleFamily } from './family'
-import { applyVow, askVow, settleKin, vowLines, vowSaid } from './kin'
+import { askPromise, settlePromise, applyVow, askVow, settleKin, vowLines, vowSaid } from './kin'
 import { waiting } from './saturdays'
 import { applyCouple, carriesAnothers, coupleOf, coupleSaid, doubtSaid, settleCouples } from './couples'
 import { applyDecisions, askDecisions, askGroup, decideField, checkIn, decisionSaid, groupTold, keepRegister, newsField, readerLines, settleDecisions } from './decide'
@@ -185,7 +185,7 @@ export function ledgerRequest(request: StructuredRequest, { charKeys, state }: R
   if (!transcript) return request
   if (!dinner && !birth && !dna) request = askTransfers(request, charKeys, state.itemCounts, transcript)
   const cast = view.cast.flatMap(charId => character(charId) ?? [])
-  if (charKeys.length > 1) return askPartners(askRumors(askGroup(request, cast, transcript), cast, transcript), cast, transcript)
+  if (charKeys.length > 1) return askPartners(askRumors(askGroup(askPromise(request, cast, transcript), cast, transcript), cast, transcript), cast, transcript)
   if (charKeys.length !== 1 || view.cast.length !== 1) return request
   const npc = character(view.cast[0])
   if (!npc || charKeyOf(npc.firstName, npc.lastName) !== charKeys[0]) return request
@@ -464,6 +464,7 @@ function settleSlot(ctx: SlotSettled) {
   checkIn(before.date, before.time)
   if (!ledger || !closingCast.length) return advancePills(ctx)
   // Core applies the ledger before this hook. Only record dates for named participants.
+  settlePromise(ctx)
   settleTransfers(ctx)
   const participants = partnersIn(ledger)
   if (participants.size || 'privateAffairsItems' in ledger) settle(ctx, participants)

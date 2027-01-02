@@ -956,6 +956,20 @@ it('moves one purchased copy only once on a confirmed gift without a sex act, ev
   expect(relationships.read().term).toBe(1)
 })
 
+it('allows a terse direct acceptance but keeps the item on a refusal', () => {
+  game().reset()
+  const { npc } = discussion()
+  const recipient = charKeyOf(npc.firstName, npc.lastName)
+  useGameStore.setState({ inventory: [{ itemId: mask, count: 2 }] })
+  const offer = 'You can keep my blindfold.'
+  for (const acceptance of ['Fine, you keep it.', 'Fine.']) {
+    const sceneLog = [{ speaker: READER_SPEAKER, text: offer }, { speaker: recipient, text: acceptance }]
+    slotSettled({ before: { ...game(), sceneLog }, closingCast: [npc],
+      ledger: { acts: [], ...{ [transferField]: [{ item: 'blindfold', recipient, offer, acceptance }] } } }, spendPackage)
+    expect(game().inventory[0].count).toBe(acceptance === 'Fine.' ? 1 : 2)
+  }
+})
+
 it('keeps stock when a transfer lacks evidence, has competing recipients, is temporary or is reversed', () => {
   game().reset()
   const { npc } = discussion()

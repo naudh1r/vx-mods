@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { characterInfo, formatShortGameDate, useRosterIds, useCharacter, useCharacterInfo, useClock, useProfileImageUrl, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
+import { character, characterInfo, formatShortGameDate, useRosterIds, useCharacter, useCharacterInfo, useClock, useProfileImageUrl, type ProfileTab, type ProfileTabProps } from '@vx/modkit/renderer'
 import { affectionFor, relationshipTagOf } from '@vx/modkit/shared'
 import { PillStatus } from './PillStatus'
 import { HabitSetting } from './HabitSetting'
@@ -91,6 +91,7 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
     ].filter(Boolean)
     return [{ key, family, details, order: next < 0 ? bookings.length : next, date: last ? dayOf(last, now) ?? -1 : -1 }]
   }).sort((a, b) => a.order - b.order || b.date - a.date)
+  const pending = Object.entries(state.couples).filter(([, c]) => c.told && !c.over && c.doubt?.agreed && !c.doubt.solo && !c.doubt.independent && !c.doubt.dean)
   const family = partners.filter(person => person.family.length)
   return <div className="pa-player">
     <nav aria-label="Private Affairs" className="pa-nav">
@@ -100,6 +101,15 @@ function PlayerPanel({ itemCount }: ProfileTabProps) {
     {section === 'Overview' && <>
       <PlayerCycle />
       <PregnancyStatus />
+      {(state.dnaOnFile['@reader'] || state.results.length > 0 || pending.length > 0) && <section className="vu-contact-field">
+        <h4 className="vu-contact-sub">DNA tests</h4>
+        {state.dnaOnFile['@reader'] && <strong>DNA on file at Student Health</strong>}
+        {pending.map(([her, c]) => <span key={her}>{characterInfo(her)?.nameKnown ? character(her)?.firstName : 'Unknown'} · {c.doubt?.test === undefined
+          ? 'Agreed · Awaiting visit' : 'Awaiting result'}</span>)}
+        {state.results.slice().reverse().map(r => <span key={[r.term, r.her, r.mark].join('/')}>
+          {characterInfo(r.her)?.nameKnown ? character(r.her)?.firstName : 'Unknown'} · {r.mine ? 'You are the father' : 'Ruled out'} · {writtenOut(r.date, now)}{r.term !== state.term && ' · Semester ' + (r.term + 1)}
+        </span>)}
+      </section>}
       {now && <BookingList rows={bookings} now={now} />}
       {family.length > 0 && <section>
         <h4 className="vu-contact-sub">My family</h4>

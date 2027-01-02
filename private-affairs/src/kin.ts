@@ -1,5 +1,5 @@
 import { addMemory, character, characterInfo, clock, conversation, gameFacts, leaveCampus, scene, type SlotReport, type SlotSettled } from '@vx/modkit/renderer'
-import { charKeyOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
+import { READER_SPEAKER, charKeyOf, seededRand, type Character, type SceneLine, type StructuredRequest } from '@vx/modkit/shared'
 import { reader } from './conception'
 import { coming, familyNews, familyTold, noHome, promised, taken, type FamilyTopic } from './family'
 import { id } from './mod'
@@ -173,6 +173,31 @@ export function vowLines({ charId, firstName: name }: Character, date: number, t
   if (!topic.test(text)) return []
   if (has(state.vows, charId)) return [`The reader has promised ${name} to be there for good, as the father. She holds them to it.`]
   return [`What the reader is going to be to ${name} and the child is not settled between them. If the reader promises to be there for good, she believes it or not as she really would. If the reader lets her know that they cannot be, she takes it as she really would too, and may fight it. Only once she has come to accept it do the two stop, on decent terms, and then what comes next is hers to say, as fits her: ${paths(charId, date, state).map(how => pathWords[how]).join(', or ')}. She never settles it for the reader.`]
+}
+
+const groupField = 'privateAffairsPromise'
+const commitment = /\b(?:promis\w*|raise|raising|be there|stand by|father|dad|for good|always|forever|saturdays?)\b/i
+
+export function askPromise(request: StructuredRequest, cast: Character[], transcript: string) {
+  const schema = request.schema.schema
+  if (!Array.isArray(schema.required) || !schema.properties || typeof schema.properties !== 'object' ||
+      !commitment.test(transcript) || !cast.some(c => open(c.charId))) return request
+  return { ...request, user: request.user + '\nFor ' + groupField + ', copy the complete READER line without speaker label only if they address one person by name and promise lasting support as a parent, accepted by that person. Otherwise return an empty string.',
+    schema: { ...request.schema, schema: { ...schema, properties: { ...schema.properties, [groupField]: { type: 'string' } }, required: [...schema.required, groupField] } } }
+}
+
+export function settlePromise({ before, ledger, closingCast }: SlotSettled) {
+  if (!ledger || !(groupField in ledger) || closingCast.length < 2) return
+  const quote = ledger[groupField]
+  if (typeof quote !== 'string' || !commitment.test(quote) || /\b(?:maybe|might|not ready|cannot|can['’]?t|won['’]?t|don['’]?t|no promises)\b/i.test(quote) || ![...before.sceneLog, ...before.pendingLines].some(line =>
+    !line.status && line.speaker === READER_SPEAKER && line.text.trim() === quote.trim())) return
+  const words = quote.toLowerCase().split(/[^\p{L}\p{N}'-]+/u)
+  const named = closingCast.filter(c => words.includes(c.firstName.toLowerCase()))
+  if (named.length !== 1) return
+  const { charId } = named[0]
+  const state = relationships.read()
+  if (state.vows[charId] && !state.partings[charId] && state.away[charId]?.stand !== 'over') return
+  applyVow(charId, { vow: 'in' }, before.date)
 }
 
 const vowField = 'privateAffairsVow'

@@ -46,10 +46,12 @@ const reversed = /\b(?:return(?:s|ed|ing)?|take\w* back|(?:give|gives|gave|hand\
 function supported(lines: readonly SceneLine[], item: Accessory, recipient: Character, offer: string, acceptance: string) {
   const key = charKeyOf(recipient.firstName, recipient.lastName)
   const start = lines.findIndex(line => line.speaker === READER_SPEAKER && plain(line.text) === offer)
-  if (start < 0 || !permanent.test(offer) || temporary.test(offer) || !accepted.test(acceptance) || unsure.test(offer) || unsure.test(acceptance)) return false
+  if (start < 0 || !permanent.test(offer) || temporary.test(offer) || unsure.test(offer) || unsure.test(acceptance)) return false
   const end = lines.findIndex((line, i) => i > start && plain(line.text) === acceptance &&
     (line.speaker === key || (line.speaker === '' && named(line.text, recipient.firstName))))
   if (end < 0 || lines.slice(start + 1, end).some(line => line.speaker === READER_SPEAKER)) return false
+  if (!accepted.test(acceptance) && !(end === start + 1 && lines[end].speaker === key &&
+    /^fine[.!]?$/i.test(acceptance) && names[item].test(offer) && !offer.includes('?'))) return false
   if (lines.slice(start + 1).some(line => line.speaker === key &&
     /\b(?:you (?:can )?keep it|keep yours|it(?:'s| is) yours\W+keep it)\b/i.test(plain(line.text)))) return false
   const evidence = offer + ' ' + acceptance

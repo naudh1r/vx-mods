@@ -65,10 +65,13 @@ function change(carrier: string, more: Partial<NonNullable<Case['test']>>) {
 }
 
 export const giveSample = (carrier: string, date: number) => {
-  change(carrier, { given: date })
   const state = relationships.read()
+  const pending = state.cases[carrier]
+  if (!pending?.test || pending.closed || pending.test.given !== undefined || pending.test.refused) return
   const own = inDoubt(carrier, state)
-  if (own && own.doubt.test === undefined) relationships.set({ ...state, couples: { ...state.couples, [carrier]: { ...own, doubt: { ...own.doubt, agreed: true, test: date } } } })
+  relationships.set({ ...state, dnaOnFile: { ...state.dnaOnFile, [reader]: true },
+    cases: { ...state.cases, [carrier]: { ...pending, test: { ...pending.test, given: date } } },
+    couples: own && own.doubt.test === undefined ? { ...state.couples, [carrier]: { ...own, doubt: { ...own.doubt, agreed: true, test: date } } } : state.couples })
 }
 export const refuseSample = (carrier: string) => { change(carrier, { refused: true }) }
 
@@ -139,27 +142,27 @@ export function testParagraphs(carrier: string, { kind }: Letter, { test }: Case
       `Student Health has sent me the result of the DNA test. ${test.found === 'reader' ? `It shows that you are the father of ${her}’s child.` : `It shows that you are not the father of ${her}’s child.`}`,
       test.found === 'reader' ? test.asked ? 'The pregnancy is registered, and this office needs nothing more from you.' : 'You told me honestly that you could not be sure. The pregnancy is registered, and this office needs nothing more from you.'
         : 'As far as you are concerned, the matter is closed. Nothing of it goes on your record.',
-      test.found === 'reader' ? `I hope that you will be there for ${her}.` : 'Thank you for giving your sample.'
+      test.found === 'reader' ? `I hope that you will be there for ${her}.` : 'Thank you for your cooperation.'
     ]
   }
   if (kind === 'test' && test.given !== undefined && test.given <= test.on) {
     return [
       `At the hearing you told me that you ${test.unsure ? 'cannot be sure whether you are' : 'are not'} the father of ${her}’s child. The pregnancy itself is registered and needs nothing more.`,
-      `Student Health has confirmed that you both gave samples for a DNA test on ${longDate(test.given, season)}. I will wait for that result, and you do not have to give another sample.`,
+      `Student Health has confirmed that samples were submitted for a DNA test on ${longDate(test.given, season)}. I will wait for that result, and you do not have to give another sample.`,
       'I will write to you as soon as I have it.'
     ]
   }
   if (kind === 'test' && test.asked) {
     return [
       `At a hearing in this office, ${her} named you as a possible father of her child. The pregnancy itself is registered.`,
-      `Please give a sample for a DNA test at Student Health on any weekday morning until ${longDate(test.by, season)}. The university pays for it. ${her} has given hers. The result takes about a week and will be sent to me.`,
+      `Please provide or authorize a DNA sample at Student Health on any weekday morning until ${longDate(test.by, season)}. The university pays for it. ${her} has given hers. The result takes about a week and will be sent to me.`,
       'If you do not give one, you will be asked to explain yourself in person.'
     ]
   }
   if (kind === 'test') {
     return [
       `At the hearing you told me that you ${test.unsure ? 'cannot be sure whether you are' : 'are not'} the father of ${her}’s child, and you both agreed to a DNA test. The pregnancy itself is registered and needs nothing more.`,
-      `Please give your sample at Student Health on any weekday morning until ${longDate(test.by, season)}. ${her}’s is taken care of. The result takes about a week and will be sent to me.`,
+      `Please provide or authorize your sample at Student Health on any weekday morning until ${longDate(test.by, season)}. ${her}’s is taken care of. The result takes about a week and will be sent to me.`,
       ...(test.other ? [] : ['If there is anything you would like to tell me before then, you can write back. I would rather hear it from you.'])
     ]
   }
@@ -179,7 +182,7 @@ export function testGist({ test, letters }: Case, date: number, season: Season):
   if (letters.some(({ kind, on }) => kind === 'found' && on <= date)) return `the DNA test shows that the reader is ${test.found === 'reader' ? '' : 'not '}the father; the pregnancy is registered, and the Dean needs nothing more from the reader`
   if (test.asked) return `at a hearing on ${longDate(test.on, season)}, which the reader was not at, she named the reader as a possible father, and the Dean has asked the reader for a DNA test; ${came ? `the reader never gave a sample, and there is a hearing over it in the Dean's office on ${longDate(test.hearing!, season)} at 10 in the morning, which may end in the reader's expulsion` : test.given === undefined ? `the reader has until ${longDate(test.by, season)} to give a sample` : 'the result is not in yet'}`
   return `at the hearing on ${longDate(test.on, season)} the reader told the Dean that they ${test.unsure ? 'cannot be sure whether they are' : 'are not'} the father${test.backed ? ', and she backed them in it' : ''}, and both agreed to a DNA test at Student Health; the pregnancy is registered and her own place is safe. ${!came
-    ? `${test.given !== undefined && test.given <= test.on ? 'Both had already given their samples' : 'She has given her sample'}, and ${test.given === undefined ? test.refused ? 'the reader will not give one' : `the reader has until ${longDate(test.by, season)} to give one` : 'the result is not in yet'}`
+    ? `${test.given !== undefined && test.given <= test.on ? 'Samples had already been submitted' : 'She has given her sample'}, and ${test.given === undefined ? test.refused ? 'the reader will not give one' : `the reader has until ${longDate(test.by, season)} to give one` : 'the result is not in yet'}`
     : test.hearing! < date ? 'The second hearing has been held'
       : `${test.given === undefined ? 'The reader never gave a sample' : 'The result shows that the reader is the father'}, and there is a second hearing in the Dean's office on ${longDate(test.hearing!, season)} at 10 in the morning, which may end in the reader's expulsion`}`
 }

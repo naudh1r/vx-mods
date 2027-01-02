@@ -156,6 +156,8 @@ export type State = {
   /** Who has shared a partner with the reader on a night the two of them had together. */
   partners: Record<string, true>
   /** Whose child a test has found to be the reader's after all, and who else it could have been, until a report says so. */
+  dnaOnFile: Record<string, true>
+  results: { her: string; him: string; mark: string; mine: boolean; informed: boolean; term: number; date: string; tested: string }[]
   fathers: [string, string][]
   /** The babies the reader has, by their mother, the latest last. */
   babies: Record<string, Baby[]>
@@ -439,10 +441,10 @@ function blames(v: unknown): v is Blames {
  * rolls are drawn from. `told` is that one of the two has let the reader know, `say` that they have more to
  * tell, `fling` that the two were not dating, `out` the day campus learned of it and `news` what the next report has to say.
  */
-export type Couple = { with: string; on: number; mark: string; fling?: true; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
+export type Couple = { with: string; on: number; mark: string; fling?: true; disclosedOn?: number; told?: true; say?: true; what?: What; since?: number; out?: number; hearing?: number
   verdict?: 'warned' | 'him' | 'her' | 'both'; over?: { how: 'ended' | 'born'; on: number }; news?: typeof coupleNews[number]
   /** The reader could be the father as well: whether they are, whether a test has been agreed to, the day the samples were taken, whether he knows, that he has yet to take it to heart, that she has told the reader of the result, the day he makes it known, whether campus names the reader as well, and that the Dean has dealt with it. */
-  doubt?: { mine?: true; agreed?: true; test?: number; he?: true; sore?: true; said?: true; loud?: number; named?: true; dean?: true }
+  doubt?: { offer?: number; solo?: true; independent?: true; mine?: true; agreed?: true; test?: number; he?: true; sore?: true; said?: true; loud?: number; named?: true; dean?: true }
   /** The day he answers for it alone, once the reader is out of it. */
   trial?: number }
 const coupleNews = ['out', 'registered', 'warned', 'him', 'her', 'both', 'born', 'doubted', 'held', 'mine', 'his', 'cleared'] as const
@@ -533,7 +535,7 @@ export function foundOut(state: State): Pick<State, 'known' | 'confided' | 'hear
 }
 
 export const relationships = saveField<State>(id, {
-  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, families: {}, partners: {}, fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, stock: {}, gifts: [], outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
+  empty: { term: 0, chances: [], pregnancies: {}, told: {}, toldAt: {}, decisions: {}, endings: {}, confided: {}, heard: {}, rumors: {}, cases: {}, couples: {}, near: {}, vows: {}, partings: {}, asks: {}, families: {}, partners: {}, dnaOnFile: {}, results: [], fathers: [], babies: {}, record: {}, away: {}, blamed: {}, closing: [], held: {}, fresh: {}, rewrites: {}, checkups: {}, visits: {}, checks: {}, texted: {}, habit: 'ask', classic: 0, premium: 0, stock: {}, gifts: [], outcomes: {}, pills: {}, sharedPills: {}, pillsFrom: {}, pillsSaid: {}, pillsWhy: {}, sharedCycles: {}, overrides: {}, disclosed: {}, last: {} },
   normalize(value) {
     const data = value && typeof value === 'object' ? value as Partial<State> & { hushed?: unknown } : {}
     const pregnancies = entries(data.pregnancies, pregnancy)
@@ -565,13 +567,30 @@ export const relationships = saveField<State>(id, {
       heard: entries(data.heard, (v): v is true => v === true),
       rumors: entries(data.rumors, rumor),
       cases: Object.fromEntries(Object.entries(entries(data.cases, openCase)).filter(([key, one]) => one.closed || Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.couples, couple), key))),
-      couples: entries(data.couples, couple),
+      couples: Object.fromEntries(Object.entries(entries(data.couples, couple)).map(([key, raw]) => {
+        const { disclosedOn, doubt, ...rest } = raw
+        const own: Couple = { ...rest }
+        if (raw.told && Number.isSafeInteger(disclosedOn)) own.disclosedOn = disclosedOn
+        if (doubt) {
+          const { offer, independent, solo, ...kept } = doubt
+          own.doubt = kept
+          if (Number.isSafeInteger(offer)) own.doubt.offer = offer
+          if (independent === true && doubt.test !== undefined) own.doubt.independent = true
+          if (solo === true && doubt.test !== undefined) own.doubt.solo = true
+        }
+        return [key, own]
+      })),
       near: entries(data.near, nearOf),
       vows: ofChild(entries(data.vows, isVow)),
       partings: Object.fromEntries(Object.entries(entries(data.partings, parting)).filter(([key]) => Object.hasOwn(pregnancies, key) || Object.hasOwn(entries(data.away, awayFrom), key))),
       families: ofChild(entries(data.families, familyOf)),
       asks: entries(data.asks, (v): v is number => Number.isSafeInteger(v)),
       partners: entries(data.partners, (v): v is true => v === true),
+      dnaOnFile: data.dnaOnFile === undefined && Object.values(entries(data.cases, openCase)).some(c => c.test?.given !== undefined)
+        ? { '@reader': true } : entries(data.dnaOnFile, (v): v is true => v === true),
+      results: Array.isArray(data.results) ? data.results.filter(r => r && typeof r === 'object' &&
+        [r.her, r.him, r.mark, r.date, r.tested].every(s => typeof s === 'string' && s.length > 0) &&
+        typeof r.mine === 'boolean' && typeof r.informed === 'boolean' && Number.isSafeInteger(r.term)) : [],
       fathers: Array.isArray(data.fathers) ? data.fathers.filter(one => Array.isArray(one) && one.length === 2 && one.every(v => typeof v === 'string')) : [],
       babies,
       record: entries(data.record, (v): v is true => v === true),
@@ -637,7 +656,7 @@ export const relationships = saveField<State>(id, {
     families: Object.fromEntries(Object.entries(state.families).map(([key, { on, no: _no, ...one }]) => [key, { ...one, since: one.since - back, ...(on === undefined || !one.result ? {} : { on: on - back }) }])),
     // Theirs goes on through the break, and what comes of it there is done with by the first day.
     couples: Object.fromEntries(Object.entries(state.couples).filter(([, one]) => !one.over).map(([key, { say: _say, hearing, trial: _trial, verdict, ...one }]) => [key, {
-      ...one, on: one.on - back, ...(one.since === undefined ? {} : { since: one.since - back }), ...(one.out === undefined ? {} : { out: one.out - back }), ...(verdict ? { verdict, hearing: hearing! - back } : {}) }])),
+      ...one, on: one.on - back, ...(Number.isInteger(one.disclosedOn) ? { disclosedOn: one.disclosedOn! - back } : {}), ...(one.since === undefined ? {} : { since: one.since - back }), ...(one.out === undefined ? {} : { out: one.out - back }), ...(verdict ? { verdict, hearing: hearing! - back } : {}) }])),
     near: {},
     // The office starts over with the semester, but for whom it has told to leave.
     cases: Object.fromEntries(Object.entries(state.cases).filter(([, one]) => one.verdict).map(([key, one]) =>

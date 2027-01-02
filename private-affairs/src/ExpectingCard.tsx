@@ -39,7 +39,7 @@ export function Expecting({ charId, along, told, what, now, state }: {
   const week = Math.floor(along / 7) + 1
   const own = Object.hasOwn(state.cases, charId) ? state.cases[charId] : undefined
   const test = own && testStatus(own, now.date, now.season)
-  const dna = own?.test?.told ? 'Called off, as you owned up to the Dean' : test && (test[0] === 'DNA test by' ? `Your sample is due by ${longDate(test[1], now.season)}`
+  const dna = own?.test?.told ? 'Called off, as you owned up to the Dean' : test && (test[0] === 'DNA test by' ? `Provide or authorize your sample by ${longDate(test[1], now.season)}`
     : test[0] === 'Result' ? `The result comes on ${longDate(test[1], now.season)}` : `Second hearing on ${longDate(test[1], now.season)}`)
   const seen = checkUps(charId, along, what === 'register', now, state)
   const away = Object.hasOwn(state.away, charId)
@@ -55,6 +55,7 @@ export function Expecting({ charId, along, told, what, now, state }: {
       </div>
       <Progress along={along} now={now} />
       <dl>
+        <dt>Father</dt><dd>You{state.results.some(r => r.her === charId && r.mine && r.mark === state.pregnancies[charId]?.mark) && ' · DNA confirmed'}</dd>
         <dt>Told you</dt><dd>{writtenOut(told, now)}</dd>
         {sex && <><dt>Baby</dt><dd>It’s a {sex}</dd></>}
         {seen && <><dt>Check-ups</dt><dd>{seen}</dd></>}

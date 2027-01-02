@@ -3,12 +3,12 @@ import { genderOf } from '@vx/modkit/shared'
 import { CycleTracker } from './CycleTracker'
 import { Expecting } from './ExpectingCard'
 import { shownCycle } from './expecting'
-import { Card, Locked, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
+import { character, characterInfo, Card, Locked, useClock, useCharacterInfo, useCharacter, type ContactTab, type ContactTabProps, type ScreenTheme } from '@vx/modkit/renderer'
 import { awayStanding } from './away'
-import { shownOnPage } from './couples'
+import { paternityFor, shownOnPage } from './couples'
 import { ageOf, unnamed } from './birth'
 import { NamePanel } from './NamePanel'
-import { BookingList, sharedFamily, upcoming } from './ProfileDetails'
+import { Progress, BookingList, sharedFamily, upcoming } from './ProfileDetails'
 import { dayOf, writtenOut } from './dates'
 import { id } from './mod'
 import { npcCovered } from './pills'
@@ -69,7 +69,22 @@ function ContactDetails({ charId }: ContactTabProps) {
   const pills = npc && now && state.sharedPills[charId] === true ? { taking: state.pills[charId] === true, covered: npcCovered(npc, now.date, state), why: reasonLabel(state.pillsWhy[charId]) } : undefined
   const pillNote = pills && now && [pills.covered !== pills.taking && `${pills.taking ? 'Works from' : 'Wears off on'} ${longDate(state.pillsFrom[charId], now.season)}`, pills.why].filter(Boolean).join(' · ')
   const last = Object.hasOwn(state.last, charId) ? state.last[charId] : null
+  const fatherOf = now ? paternityFor(charId, now.date, state) : []
+  const pair = state.couples[charId]
   const history = [
+    ...(pair?.told && theirs?.result !== undefined && pair.doubt?.test !== undefined && now
+      ? [{ date: pair.doubt.test, when: longDate(pair.doubt.test, now.season), title: 'DNA test · Awaiting result' }] : []),
+    ...state.results.filter(r => r.her === charId || r.him === charId).flatMap(r => {
+      const mother = characterInfo(r.her)?.nameKnown ? character(r.her)?.firstName ?? 'Unknown' : 'Unknown'
+      const father = r.mine ? 'You are the father' : characterInfo(r.him)?.nameKnown ? (character(r.him)?.firstName ?? 'He') + ' is the father' : 'You are ruled out'
+      const entry = (when: string, title: string) => ({
+        key: [r.her, r.mark, r.term, title].join('/'), title,
+        date: r.term === state.term ? dayOf(when, now) : undefined,
+        when: writtenOut(when, now) + (r.term === state.term ? '' : ' · Semester ' + (r.term + 1))
+      })
+      return [entry(r.date, 'DNA result · ' + (charId === r.her ? father : mother + (r.mine ? ' · Ruled out' : ' · Father'))),
+        entry(r.tested, 'DNA test · ' + mother)]
+    }),
     ...state.gifts.filter(gift => gift.to === charId).map(gift => {
       const date = Math.floor(gift.slot / 2)
       return {
@@ -98,10 +113,20 @@ function ContactDetails({ charId }: ContactTabProps) {
         {unnamed(state).includes(charId) && <button type="button" className="vu-btn vu-btn--quiet pa-name-it" onClick={event => { setNaming(event.currentTarget.closest<HTMLElement>('[data-theme]')?.dataset.theme === 'night' ? 'night' : 'day') }}>{baby.name ? 'Change the name' : 'Name your baby'}</button>}
         {naming && <NamePanel theme={naming} arg={charId} onClose={() => { setNaming(undefined) }} />}
       </div>}
-      {theirs && <div className="vu-contact-field">
+      {fatherOf.length > 0 && <div className="vu-contact-field">
+        <h4 className="vu-contact-sub">Paternity</h4>
+        {fatherOf.map(row => <span key={row.her}>{row.mother} · {row.status} · Week {row.week}</span>)}
+      </div>}
+      {theirs && now && <div className="vu-contact-field pa-expecting">
         <h4 className="vu-contact-sub">Pregnancy</h4>
-        <strong>{theirs.him ? `${theirs.him} is the father` : 'Father not known yet'}</strong>
-        <span>{[`Week ${theirs.week}`, theirs.result !== undefined && `DNA result around ${longDate(theirs.result, now!.season)}`].filter(Boolean).join(' · ')}</span>
+        <div className="pa-expecting-top"><strong>Week {theirs.week}</strong></div>
+        <Progress along={now.date - pair.on} now={now} />
+        <dl>
+          <dt>Father</dt><dd>{theirs.him ?? 'Not known yet'}</dd>
+          {pair.told && Number.isSafeInteger(pair.disclosedOn) && <><dt>Told you</dt><dd>{longDate(pair.disclosedOn!, now.season)}</dd></>}
+          {theirs.result !== undefined ? <><dt>DNA test</dt><dd>Result around {longDate(theirs.result, now.season)}</dd></>
+            : pair.told && pair.doubt?.agreed && !pair.doubt.dean && pair.doubt.test === undefined && <><dt>DNA test</dt><dd>Agreed · Awaiting visit</dd></>}
+        </dl>
       </div>}
       <div className="pa-columns">
         <section>

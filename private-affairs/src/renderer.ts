@@ -230,6 +230,10 @@ registerHooks(id, {
         if (!state.createdScene) lines.push(...testLines(cast.map(one => one.charId)))
         if (!state.createdScene) lines.push(...cast.flatMap(npc => coupleLines(npc, state.date, query, cast.length > 1 ? 'group' : 'scene', cast.map(one => one.charId))))
         if (!state.createdScene) lines.push(...cast.flatMap(partnerLines))
+        if (cast.length > 1 && !state.createdScene && cast.some(npc => {
+          const family = relationships.read().families[npc.charId]
+          return family?.kind === 'furious' && !family.result && family.on === state.date
+        })) lines.push('Keep family matters private. No relatives arrive or take anyone away during this scene.')
         if (cast.length === 1 && !state.createdScene) lines.push(...vowLines(cast[0], state.date, query), ...familyLines(cast[0], state.date, query))
         if (!state.createdScene) lines.push(...queasyLines(cast, state.date, state.time))
         if (!away) lines.push(...clinicLines(query, state.bg))

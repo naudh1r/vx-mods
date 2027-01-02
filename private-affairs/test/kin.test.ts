@@ -1,3 +1,4 @@
+import { READER_SPEAKER } from '@vx/modkit/shared'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { character, charInfo, playthroughRecord } from '@game/test/fixtures'
 import { afterReachOut, modReachOut, setHookRules, slotSettled } from '@game/src/renderer/mods/hooks'
@@ -6,7 +7,7 @@ import { spendPackage } from '@game/src/renderer/stores/inventoryActions'
 import { carryModSlices } from '@game/packages/modkit/src/renderer/saveField'
 import { babyLines, laborOf } from '../src/birth'
 import { abandoned } from '../src/fallout'
-import { kidTrip, kinFieldOf, kinNews, vowLines } from '../src/kin'
+import { settlePromise, kidTrip, kinFieldOf, kinNews, vowLines } from '../src/kin'
 import { id } from '../src/mod'
 import { moveOut } from '../src/moving'
 import { relationships, type Away, type Baby } from '../src/preferences'
@@ -188,4 +189,22 @@ it('carries what was settled on campus over the break', () => {
   expect(over(vow('in')).away.ann.stand).toBe('heart')
   const ex = carryModSlices({}, { [id]: over(vow('out', 'family', 'living with her parents')) }, { term: 0, back: 155, characters: {} }) as Record<string, { data?: unknown }>
   expect(JSON.stringify(ex)).toContain('"parted"')
+})
+
+it('accepts only a real reader promise naming one eligible person in a group', () => {
+  start()
+  const other = character({ charId: 'bea', firstName: 'Bea' })
+  const run = (text: string, quote = text, speaker: string = READER_SPEAKER) => settlePromise({
+    before: { sceneLog: [{ speaker, text }], pendingLines: [], date: 40 },
+    closingCast: [ann, other], ledger: { privateAffairsPromise: quote }
+  } as never)
+  const line = 'Ann, I promise to be there for you and our child for good.'
+  run(line, line, 'bea')
+  run('Ann and Bea, I promise.')
+  run('Bea, I promise.')
+  run('Hello', line)
+  run('Ann, I cannot promise to be there.')
+  expect(state().vows).toEqual({})
+  run(line)
+  expect(state().vows).toEqual({ ann: 'new' })
 })

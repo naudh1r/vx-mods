@@ -128,8 +128,8 @@ export function decisionLine(npc: Character, along: number, where: 'scene' | 'gr
   // Registering is nothing to somebody the university has done with.
   if (has(state.away, charId)) return awayLine(npc, clock()?.date ?? 0, state) ?? ''
   const written = letterOf(charId)
-  const bounds = written ? `The Office of the Dean of Students has written to her: ${written}. ${where === 'group' ? 'She says nothing of that here. ' : ''}Do not bring in a birth, or a hearing taking place.`
-    : 'Do not bring in a birth or the university finding out.'
+  const bounds = (state.decisions[charId]?.what === 'hide' && where !== 'group' ? 'While enrolled, prenatal check-ups are at Student Health after registration. No private clinic appointments. ' : '') + (written ? `The Office of the Dean of Students has written to her: ${written}. ${where === 'group' ? 'She says nothing of that here. ' : ''}Do not bring in a birth, or a hearing taking place.`
+    : 'Do not bring in a birth or the university finding out.')
   const decision = has(state.decisions, charId) ? state.decisions[charId] : undefined
   if (!decision) {
     const open = openTo(along, lateFor(charId))
